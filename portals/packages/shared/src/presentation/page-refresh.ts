@@ -5,6 +5,19 @@ const REFRESH = "jadera:refresh-page",
 interface RefreshDetail {
   waitUntil(promise: Promise<unknown>): void;
 }
+/** Explicit code reloads can checkpoint drafts before unload/navigation guards run. */
+export function useReloadCheckpoint(save: () => unknown | Promise<unknown>) {
+  const latest = useRef(save);
+  latest.current = save;
+  useEffect(() => {
+    const prepare = (event: Event) =>
+      (event as CustomEvent<RefreshDetail>).detail.waitUntil(
+        Promise.resolve().then(() => latest.current()),
+      );
+    window.addEventListener("jadera:prepare-reload", prepare);
+    return () => window.removeEventListener("jadera:prepare-reload", prepare);
+  }, []);
+}
 let active: Promise<boolean> | undefined;
 export function refreshCurrentPage(): Promise<boolean> {
   if (active) return active;

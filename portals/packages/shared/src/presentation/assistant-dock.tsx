@@ -4,6 +4,7 @@ import {
   Button,
   Icon,
   ShellDock,
+  ShellHeader,
   ShellIconButton,
   Popover,
   PopoverTrigger,
@@ -78,7 +79,10 @@ export function AssistantDock({
   useEffect(() => {
     if (lastProject.current === projectId) return;
     if (busy) return;
-    drafts.current.set(conversation?.id || "new:" + (lastProject.current || "workspace"), draft);
+    drafts.current.set(
+      conversation?.id || "new:" + (lastProject.current || "workspace"),
+      draft,
+    );
     lastProject.current = projectId;
     if (!busy) {
       setConversation(undefined);
@@ -150,8 +154,7 @@ export function AssistantDock({
         drafts.current.delete(draftKey);
         drafts.current.delete(value.id);
         setDraft("");
-      }
-      else
+      } else
         setError(
           "\u56de\u7b54\u672a\u5b8c\u6210\uff0c\u8f93\u5165\u548c\u4f1a\u8bdd\u5df2\u4fdd\u7559\uff0c\u53ef\u4ee5\u91cd\u8bd5\u3002",
         );
@@ -183,182 +186,217 @@ export function AssistantDock({
   if (!open) return null;
   return (
     <>
-    {drawer && <button className="jadera-drawer-backdrop" aria-label={"\u5173\u95ed AI \u9762\u677f"} onClick={onClose} tabIndex={-1} />}
-    <div ref={panel} className="jadera-assistant-region" data-drawer={drawer} data-wide={wide}
-      role={drawer ? "dialog" : "complementary"} aria-modal={drawer || undefined}
-      aria-label={"AI \u52a9\u624b"} tabIndex={-1}>
-    <ShellDock
-      mode={wide ? "wide" : "narrow"}
-      className="jadera-assistant-dock"
-    >
-      <header className="jadera-dock-header">
-        <div className="jadera-ai-title">
-          <XiaoyuAvatar running={busy || conversation?.state === "running"} />
-          <strong>{"\u5c0f\u745c"}</strong>
-          <span>{"\u9010\u9879\u786e\u8ba4"}</span>
-        </div>
-        <div className="jadera-dock-actions">
-          <ShellIconButton
-            icon={wide ? "minimize" : "maximize"}
-            label={
-              wide ? "\u7a84\u5c4f\u6a21\u5f0f" : "\u5bbd\u5c4f\u6a21\u5f0f"
-            }
-            onClick={() => setWide(!wide)}
-          />
-          <ShellIconButton
-            icon="plus"
-                label={"\u65b0\u5bf9\u8bdd"}
-            disabled={busy}
-            onClick={fresh}
-          />
-          <Popover open={chooser} onOpenChange={setChooser}>
-            <PopoverTrigger asChild>
-              <ShellIconButton
-                icon="clock-counter-clockwise"
-                label={"\u5168\u90e8\u4f1a\u8bdd"}
-                disabled={busy}
-              />
-            </PopoverTrigger>
-            <PopoverContent align="end" className="jadera-session-picker">
-              <strong>{"\u5168\u90e8\u4f1a\u8bdd"}</strong>
-              {!sessions.length ? (
-                <p>{"\u8fd8\u6ca1\u6709\u4f1a\u8bdd"}</p>
-              ) : (
-                sessions.map((item) => (
-                  <Button
-                    key={item.id}
-                    variant="ghost"
-                    className="jadera-session-row"
-                    onClick={() => void select(item.id)}
-                  >
-                    <span>{item.title}</span>
-                    <small>
-                      {new Date(item.updatedAt).toLocaleDateString("zh-CN")}
-                    </small>
-                  </Button>
-                ))
-              )}
-            </PopoverContent>
-          </Popover>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <ShellIconButton
-                icon="more-vertical"
-                label={"\u66f4\u591a\u4f1a\u8bdd\u64cd\u4f5c"}
-                disabled={!conversation || busy}
-              />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => void archive()}>
-                {"\u5f52\u6863\u5f53\u524d\u4f1a\u8bdd"}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <ShellIconButton
-            icon="x"
-            label={"\u5173\u95ed AI \u9762\u677f"}
-            onClick={onClose}
-          />
-        </div>
-      </header>
-      <div className="jadera-ai-scope">
-        {conversation?.projectId
-          ? "\u9879\u76ee\u4f1a\u8bdd"
-          : projectName
-            ? "\u5f53\u524d\u9879\u76ee \u00b7 " + projectName
-            : "\u667a\u80fd\u5de5\u4f5c\u53f0"}
-        {conversation && <span>{conversation.title}</span>}
-      </div>
+      {drawer && (
+        <button
+          className="jadera-drawer-backdrop"
+          aria-label={"\u5173\u95ed AI \u9762\u677f"}
+          onClick={onClose}
+          tabIndex={-1}
+        />
+      )}
       <div
-        className="jadera-ai-transcript"
-        ref={list}
-        role="log"
-        aria-label={"AI \u4f1a\u8bdd"}
+        ref={panel}
+        className="jadera-assistant-region"
+        data-drawer={drawer}
+        data-wide={wide}
+        role={drawer ? "dialog" : "complementary"}
+        aria-modal={drawer || undefined}
+        aria-label={"AI \u52a9\u624b"}
+        tabIndex={-1}
       >
-        {!conversation?.messages.length ? (
-          <div className="jadera-ai-greeting">
-            <div>
-              <XiaoyuAvatar size={32} />
-            </div>
-            <h2>
-              {"\u6211\u4eec\u4ece\u54ea\u4efd\u6807\u4e66\u5f00\u59cb\uff1f"}
-            </h2>
-            <p>
-              {
-                "\u53ef\u4ee5\u4e00\u8d77\u68b3\u7406\u8d44\u6599\u3001\u63a8\u6572\u54cd\u5e94\u5185\u5bb9\uff0c"
-              }
-              <br />
-              {
-                "\u4e5f\u53ef\u4ee5\u76f4\u63a5\u8bf4\u8bf4\u4f60\u6b63\u5728\u5904\u7406\u7684\u95ee\u9898\u3002"
-              }
-            </p>
+        <ShellDock
+          mode={wide ? "wide" : "narrow"}
+          className="jadera-assistant-dock"
+        >
+          <ShellHeader
+            height="lg"
+            className="jadera-dock-header"
+            leading={
+              <div className="jadera-ai-title">
+                <XiaoyuAvatar
+                  running={busy || conversation?.state === "running"}
+                />
+                <strong>{"\u5c0f\u745c"}</strong>
+                <span>{"\u9010\u9879\u786e\u8ba4"}</span>
+              </div>
+            }
+            trailing={
+              <div className="jadera-dock-actions">
+                <ShellIconButton
+                  icon={wide ? "minimize" : "maximize"}
+                  label={
+                    wide
+                      ? "\u7a84\u5c4f\u6a21\u5f0f"
+                      : "\u5bbd\u5c4f\u6a21\u5f0f"
+                  }
+                  onClick={() => setWide(!wide)}
+                />
+                <ShellIconButton
+                  icon="plus"
+                  label={"\u65b0\u5bf9\u8bdd"}
+                  disabled={busy}
+                  onClick={fresh}
+                />
+                <Popover open={chooser} onOpenChange={setChooser}>
+                  <PopoverTrigger asChild>
+                    <ShellIconButton
+                      icon="clock-counter-clockwise"
+                      label={"\u5168\u90e8\u4f1a\u8bdd"}
+                      disabled={busy}
+                    />
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="jadera-session-picker">
+                    <strong>{"\u5168\u90e8\u4f1a\u8bdd"}</strong>
+                    {!sessions.length ? (
+                      <p>{"\u8fd8\u6ca1\u6709\u4f1a\u8bdd"}</p>
+                    ) : (
+                      sessions.map((item) => (
+                        <Button
+                          key={item.id}
+                          variant="ghost"
+                          className="jadera-session-row"
+                          onClick={() => void select(item.id)}
+                        >
+                          <span>{item.title}</span>
+                          <small>
+                            {new Date(item.updatedAt).toLocaleDateString(
+                              "zh-CN",
+                            )}
+                          </small>
+                        </Button>
+                      ))
+                    )}
+                  </PopoverContent>
+                </Popover>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <ShellIconButton
+                      icon="more-vertical"
+                      label={"\u66f4\u591a\u4f1a\u8bdd\u64cd\u4f5c"}
+                      disabled={!conversation || busy}
+                    />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => void archive()}>
+                      {"\u5f52\u6863\u5f53\u524d\u4f1a\u8bdd"}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <ShellIconButton
+                  icon="x"
+                  label={"\u5173\u95ed AI \u9762\u677f"}
+                  onClick={onClose}
+                />
+              </div>
+            }
+          />
+          <div className="jadera-ai-scope">
+            {conversation?.projectId
+              ? "\u9879\u76ee\u4f1a\u8bdd"
+              : projectName
+                ? "\u5f53\u524d\u9879\u76ee \u00b7 " + projectName
+                : "\u667a\u80fd\u5de5\u4f5c\u53f0"}
+            {conversation && <span>{conversation.title}</span>}
           </div>
-        ) : (
-          conversation.messages.map((message, i) => (
-            <article key={i} className={"jadera-ai-message " + message.role}>
-              <span>{message.role === "user" ? "\u4f60" : <XiaoyuAvatar />}</span>
-              <div>{message.content}</div>
-            </article>
-          ))
-        )}
-        {busy && (
-          <p role="status">
-            {
-              "\u6b63\u5728\u68b3\u7406\u2026 \u56de\u7b54\u4f1a\u968f\u4f1a\u8bdd\u4fdd\u7559\u3002"
-            }
-          </p>
-        )}
-        {conversation?.state === "failed" && !busy && (
-          <p role="status">
-            {
-              "\u4e0a\u6b21\u56de\u7b54\u672a\u5b8c\u6210\uff0c\u5df2\u6709\u5185\u5bb9\u5df2\u4fdd\u7559\u3002"
-            }
-          </p>
-        )}
-      </div>
-      <form
-        className="jadera-ai-composer"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send();
-        }}
-      >
-        {error && <p role="alert">{error}</p>}
-        <Textarea
-          aria-label={"\u53d1\u9001\u7ed9\u745c\u7ae0"}
-          placeholder={"\u8bf4\u8bf4\u4f60\u7684\u7f16\u6807\u4efb\u52a1\u2026"}
-          value={draft}
-          maxLength={12000}
-          disabled={busy}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (
-              e.key === "Enter" &&
-              !e.shiftKey &&
-              !e.nativeEvent.isComposing
-            ) {
+          <div
+            className="jadera-ai-transcript"
+            ref={list}
+            role="log"
+            aria-label={"AI \u4f1a\u8bdd"}
+          >
+            {!conversation?.messages.length ? (
+              <div className="jadera-ai-greeting">
+                <div>
+                  <XiaoyuAvatar size={32} />
+                </div>
+                <h2>
+                  {
+                    "\u6211\u4eec\u4ece\u54ea\u4efd\u6807\u4e66\u5f00\u59cb\uff1f"
+                  }
+                </h2>
+                <p>
+                  {
+                    "\u53ef\u4ee5\u4e00\u8d77\u68b3\u7406\u8d44\u6599\u3001\u63a8\u6572\u54cd\u5e94\u5185\u5bb9\uff0c"
+                  }
+                  <br />
+                  {
+                    "\u4e5f\u53ef\u4ee5\u76f4\u63a5\u8bf4\u8bf4\u4f60\u6b63\u5728\u5904\u7406\u7684\u95ee\u9898\u3002"
+                  }
+                </p>
+              </div>
+            ) : (
+              conversation.messages.map((message, i) => (
+                <article
+                  key={i}
+                  className={"jadera-ai-message " + message.role}
+                >
+                  <span>
+                    {message.role === "user" ? "\u4f60" : <XiaoyuAvatar />}
+                  </span>
+                  <div>{message.content}</div>
+                </article>
+              ))
+            )}
+            {busy && (
+              <p role="status">
+                {
+                  "\u6b63\u5728\u68b3\u7406\u2026 \u56de\u7b54\u4f1a\u968f\u4f1a\u8bdd\u4fdd\u7559\u3002"
+                }
+              </p>
+            )}
+            {conversation?.state === "failed" && !busy && (
+              <p role="status">
+                {
+                  "\u4e0a\u6b21\u56de\u7b54\u672a\u5b8c\u6210\uff0c\u5df2\u6709\u5185\u5bb9\u5df2\u4fdd\u7559\u3002"
+                }
+              </p>
+            )}
+          </div>
+          <form
+            className="jadera-ai-composer"
+            onSubmit={(e) => {
               e.preventDefault();
               void send();
-            }
-          }}
-        />
-        <div>
-          <span>
-            {
-              "\u5efa\u8bae\u4f9b\u4f60\u6838\u5bf9\uff0c\u5173\u952e\u5185\u5bb9\u7531\u4f60\u786e\u8ba4"
-            }
-          </span>
-          <Button
-            type="submit"
-            disabled={busy || !draft.trim()}
-            aria-label={"\u53d1\u9001\u6d88\u606f"}
+            }}
           >
-            <Icon name="arrow-up" size="sm" />
-          </Button>
-        </div>
-      </form>
-    </ShellDock>
-    </div>
+            {error && <p role="alert">{error}</p>}
+            <Textarea
+              aria-label={"\u53d1\u9001\u7ed9\u745c\u7ae0"}
+              placeholder={
+                "\u8bf4\u8bf4\u4f60\u7684\u7f16\u6807\u4efb\u52a1\u2026"
+              }
+              value={draft}
+              maxLength={12000}
+              disabled={busy}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (
+                  e.key === "Enter" &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing
+                ) {
+                  e.preventDefault();
+                  void send();
+                }
+              }}
+            />
+            <div>
+              <span>
+                {
+                  "\u5efa\u8bae\u4f9b\u4f60\u6838\u5bf9\uff0c\u5173\u952e\u5185\u5bb9\u7531\u4f60\u786e\u8ba4"
+                }
+              </span>
+              <Button
+                type="submit"
+                disabled={busy || !draft.trim()}
+                aria-label={"\u53d1\u9001\u6d88\u606f"}
+              >
+                <Icon name="arrow-up" size="sm" />
+              </Button>
+            </div>
+          </form>
+        </ShellDock>
+      </div>
     </>
   );
 }

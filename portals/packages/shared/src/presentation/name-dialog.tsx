@@ -1,14 +1,18 @@
 "use client";
+import {
+  WorkbenchDialogContent as DialogContent,
+  WorkbenchDialogHeader as DialogHeader,
+  WorkbenchDialogFooter as DialogFooter,
+} from "./dialog-layout";
 import { useState } from "react";
 import {
   Button,
+  Field,
+  FieldLabel,
   Dialog,
-  DialogContent,
-  DialogHeader,
   DialogTitle,
   DialogDescription,
   Input,
-  Label,
 } from "@vxture/design-system";
 export function NameDialog({
   title,
@@ -62,9 +66,13 @@ export function NameDialog({
             }
           }}
         >
-          <Label>
-            {"\u540d\u79f0"}
+          <Field>
+            <FieldLabel htmlFor={"name-dialog-field-0"}>
+              {"\u540d\u79f0"}
+            </FieldLabel>
             <Input
+              className="h-control-xl text-label"
+              id={"name-dialog-field-0"}
               aria-label={"\u540d\u79f0"}
               required
               maxLength={maxLength}
@@ -72,13 +80,22 @@ export function NameDialog({
               disabled={busy}
               onChange={(event) => setName(event.target.value)}
             />
-          </Label>
+          </Field>
           {error && <p role="alert">{error}</p>}
-          <div className="jadera-requirements-actions">
-            <Button type="submit" disabled={busy || !name.trim()}>
+          <DialogFooter className="jadera-requirements-actions">
+            <Button
+              size="xl"
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={onClose}
+            >
+              {"\u53d6\u6d88"}
+            </Button>
+            <Button size="xl" type="submit" disabled={busy || !name.trim()}>
               {busy ? "\u4fdd\u5b58\u4e2d\u2026" : "\u4fdd\u5b58\u540d\u79f0"}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

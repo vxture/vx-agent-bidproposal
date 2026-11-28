@@ -11,6 +11,8 @@ import { WorkbenchError } from "./identity";
 
 import type {BranchSnapshot} from "./compilation-branch";
 import type {CompilationStage} from "@bidproposal/shared/compilations";
+import type {VersionSettings,VersionInputs,ProposalInformation} from "@bidproposal/shared/proposal-configuration";
+export interface VersionInitialization {value:VersionSettings;inputs:VersionInputs;projectSnapshot:ProposalInformation}
 const prefix = "runtime_auth_compilation_";
 const planPrefix = "# Bid writing plan\n\n```json\n";
 interface Store {
@@ -26,6 +28,7 @@ interface Store {
   ): unknown;
 }
 interface Entry extends CompilationVersion {
+  setup?:VersionInitialization;
   requestId?: string;
   requirements?: WritingRequirements;
   selections?: { id: string; version: number }[];
@@ -51,7 +54,7 @@ export function writingRequirements(input: unknown): WritingRequirements {
     v.pages < 1 ||
     v.pages > 3000 ||
     !["none", "selective", "rich"].includes(v.figures) ||
-    !["metrics", "providers"].includes(v.mode) ||
+    !["metrics", "providers", "on-demand", "named", "anonymous"].includes(v.mode) ||
     !["very-high", "high", "normal", "low"].includes(v.quality) ||
     !["technical", "commercial", "combined"].includes(v.volume) ||
     typeof v.providers !== "string" ||
@@ -64,7 +67,7 @@ export function writingRequirements(input: unknown): WritingRequirements {
     pages: v.pages,
     figures: v.figures,
     mode: v.mode,
-    providers: v.mode === "metrics" ? "" : v.providers,
+    providers: v.mode === "metrics" || v.mode === "anonymous" ? "" : v.providers,
     quality: v.quality,
     volume: v.volume,
     brief: v.brief,
@@ -107,6 +110,7 @@ export class CompilationVersions {
       resource: { id: string; version: number },
     ) => Promise<unknown>,
     private readonly branch?: {available(id:string):CompilationStage[];restore(id:string,snapshot:BranchSnapshot):Promise<void>},
+    private readonly initialize?: (id:string,setup:VersionInitialization)=>Promise<void>,
   ) {}
   private groups(): Group[] {
     return this.store
@@ -262,6 +266,7 @@ export class CompilationVersions {
       requirements: unknown;
       selections: { id: string; version: number }[];
       snapshot?:BranchSnapshot;
+      setup?:VersionInitialization;
     },
   ) {
     if (
@@ -299,6 +304,7 @@ export class CompilationVersions {
         requirements,
         selections: input.selections,
         snapshot:input.snapshot,
+        setup:input.setup,
         ...(input.snapshot?{origin:{sourceId:input.snapshot.sourceId,stage:input.snapshot.stage,at:input.snapshot.at}}:{}),
       };
       group.items.push(entry);
@@ -330,10 +336,12 @@ export class CompilationVersions {
     }
     for (const resource of entry.selections ?? [])
       await this.pin(entry.id, resource);
+    if(entry.setup)await this.initialize?.(entry.id,entry.setup);
     entry.state = "ready";
     delete entry.requirements;
     delete entry.selections;
     delete entry.snapshot;
+    delete entry.setup;
     this.save(group);
   }
   async recover() {

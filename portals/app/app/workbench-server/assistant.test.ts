@@ -152,3 +152,22 @@ test("assistant records a failed inference without inventing a response and guar
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("proposal extraction validates source evidence and cannot choose identity or unrelated write fields",async()=>{
+ const {parseProposalExtraction,fillEmptyProposalFields}=await import('@bidproposal/shared/proposal-autofill');
+ const source='Project name: Tender A\nAgency: Service Agency\nBid submission: 2026-12-10 09:30';
+ const content=JSON.stringify({fields:[{field:'name',value:'Tender A',quote:'Project name: Tender A'},{field:'agency',value:'Service Agency',quote:'Agency: Service Agency'},{field:'deadline',value:'2026-12-10T09:30:00+08:00',quote:'Bid submission: 2026-12-10 09:30'}]});
+ const result=parseProposalExtraction(content,source);assert.equal(result.suggestions.length,3);
+ const {EMPTY_PROPOSAL}=await import('@bidproposal/shared/proposal-configuration');const current={...EMPTY_PROPOSAL,name:'Manual project',number:'BID-0001',ownerId:'current-person'};
+ const filled=fillEmptyProposalFields(current,result.suggestions);assert.equal(filled.name,'Manual project');assert.equal(filled.agency,'Service Agency');assert.equal(filled.ownerId,'current-person');assert.equal(filled.number,'BID-0001');assert.equal(current.agency,'');
+ for(const field of ['number','ownerId','__proto__'])assert.throws(()=>parseProposalExtraction(JSON.stringify({fields:[{field,value:'Tender A',quote:'Project name: Tender A'}]}),source));
+ assert.throws(()=>parseProposalExtraction(JSON.stringify({fields:[{field:'name',value:'Invented',quote:'Project name: Tender A'}]}),source));
+ assert.throws(()=>parseProposalExtraction(JSON.stringify({fields:[{field:'name',value:'Tender A',quote:'Made up quote'}]}),source));
+ assert.throws(()=>parseProposalExtraction(JSON.stringify({fields:[{field:'deadline',value:'2026-12-11T09:30:00+08:00',quote:'Bid submission: 2026-12-10 09:30'}]}),source));
+});
+
+test("proposal extraction uses existing inference without creating conversations or projects",async()=>{
+ const root=mkdtempSync(join(tmpdir(),'jadera-extract-')),storage=new SqliteStoragePort(root,{workspaceKeyHex:()=> 'ef'.repeat(32)});let prompt='';
+ const api=new AssistantSessions(storage.openLibraryStore('workspace-a','bidproposal').store,async(messages,p)=>{assert.equal(p.sub,principal.sub);prompt=messages[0]!.content;return JSON.stringify({fields:[{field:'name',value:'Source project',quote:'Project name: Source project'}]});});
+ try{const result=await api.extractProposal(principal,'Project name: Source project');assert.equal(result.suggestions[0]?.field,'name');assert.match(prompt,/source/);assert.equal(api.list(principal).length,0);assert.equal(api.activeCount,0);await assert.rejects(api.extractProposal(principal,''));const invalid=new AssistantSessions(storage.openLibraryStore('workspace-a','bidproposal').store,async()=>'{"fields":[{"field":"ownerId","value":"someone","quote":"someone"}]}');await assert.rejects(invalid.extractProposal(principal,'someone'),/\u53ef\u9760/);assert.equal(invalid.activeCount,0);}finally{storage.closeAll();rmSync(root,{recursive:true,force:true});}
+});

@@ -1,3 +1,4 @@
+import { configurationButton } from './configuration-link.mjs';
 /**
  * @package @bidproposal/workbench
  * @layer Presentation
@@ -74,10 +75,11 @@ export async function mountPlanning(bridge, workflow) {
     ],
     [
       'mode',
-      '\u7f16\u5199\u6a21\u5f0f',
+      '\u4f9b\u5e94\u5546\u5448\u73b0',
       [
-        ['metrics', '\u53ea\u5199\u6307\u6807'],
-        ['providers', '\u6307\u6807\u4e0e\u4f9b\u5e94\u5546'],
+        ['on-demand', '\u6309\u9700'],
+        ['named', '\u660e\u6807'],
+        ['anonymous', '\u6697\u6807'],
       ],
     ],
     ['providers', '\u4f9b\u5e94\u5546\u9009\u9879', null],
@@ -118,10 +120,11 @@ export async function mountPlanning(bridge, workflow) {
       el.min = 1;
       el.max = 3000;
     }
-    el.value = plan.value[key];
+    el.value = key === 'mode' ? ({metrics:'on-demand',providers:'named'}[plan.value.mode] || plan.value.mode) : plan.value[key];
     el.oninput = () => {
+      if (key === 'providers' && plan.value.mode === 'metrics') plan.change('mode', 'on-demand');
       plan.change(key, key === 'pages' ? Number(el.value) : el.value);
-      controls.providers.parentElement.hidden = plan.value.mode === 'metrics';
+      controls.providers.parentElement.hidden = plan.value.mode === 'anonymous';
       render();
     };
     wrap.append(el);
@@ -170,7 +173,7 @@ export async function mountPlanning(bridge, workflow) {
   form.append(templateLabel);
   panel.append(templateHelp);
   controls.template = templateSelect;
-  controls.providers.parentElement.hidden = plan.value.mode === 'metrics';
+  controls.providers.parentElement.hidden = plan.value.mode === 'anonymous';
   const note = document.createElement('p');
   note.textContent =
     '\u76ee\u5f55\u521d\u7a3f\u6309\u5df2\u786e\u8ba4\u9700\u6c42\u5206\u7ec4\uff0c\u6bcf\u7ae0\u6700\u591a 8 \u9879\u9700\u6c42\uff0c\u53ef\u4fee\u6539\u7ae0\u540d\u540e\u786e\u8ba4\u3002\u667a\u80fd\u89c4\u5212\u9700\u5ba1\u6838\u6a21\u578b\u7ed3\u679c\uff1b\u9875\u6570\u4ee5\u5b9e\u9645\u8bd5\u6392\u4e3a\u51c6\u3002';
@@ -449,7 +452,9 @@ export async function mountPlanning(bridge, workflow) {
     'primary',
   );
   confirmShortcut.onclick = () => run(confirmCurrent);
-  composer.append(briefLabel, constraints, confirmShortcut, model, note, say);
+  const configurationSummary = text('p', (plan.value.brief || "\u5c1a\u672a\u586b\u5199\u7f16\u5199\u8981\u6c42") + ' \u00b7 ' + plan.value.pages + " \u9875", 'muted');
+  if(typeof bridge.configure === 'function')composer.append(configurationSummary, configurationButton(bridge, () => saver.flush()), confirmShortcut, model, note, say);
+  else composer.append(briefLabel, constraints, confirmShortcut, model, note, say);
   const grid = document.createElement('div');
   grid.className = 'planning-studio-grid';
   grid.append(comparison, composer);

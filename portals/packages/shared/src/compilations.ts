@@ -2,7 +2,7 @@
 export interface WritingRequirements {
   pages: number;
   figures: "none" | "selective" | "rich";
-  mode: "metrics" | "providers";
+  mode: "on-demand" | "named" | "anonymous" | "metrics" | "providers";
   providers: string;
   quality: "very-high" | "high" | "normal" | "low";
   volume: "technical" | "commercial" | "combined";
@@ -11,12 +11,20 @@ export interface WritingRequirements {
 export const DEFAULT_REQUIREMENTS: WritingRequirements = {
   pages: 80,
   figures: "selective",
-  mode: "metrics",
+  mode: "on-demand",
   providers: "",
   quality: "high",
   volume: "combined",
   brief: "",
 };
+/** Legacy values remain readable; new forms use supplier presentation semantics. */
+export const supplierMode = (mode: WritingRequirements["mode"]) =>
+  mode === "providers" ? "named" : mode === "metrics" ? "on-demand" : mode;
+export const SUPPLIER_MODE_LABELS = {
+  "on-demand": "\u6309\u9700",
+  named: "\u660e\u6807",
+  anonymous: "\u6697\u6807",
+} as const;
 export interface CompilationVersion {
   id: string;
   number: number;

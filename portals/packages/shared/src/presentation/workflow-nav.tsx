@@ -10,8 +10,13 @@ import React, {
   type ReactNode,
 } from "react";
 import {
-  Icon, Progress, ShellSidebarNav,
-  Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
+  Icon,
+  Progress,
+  ShellSidebarNav,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
 } from "@vxture/design-system";
 import { workflowStageIcons } from "./workflow-icons";
 export interface WorkflowStep {
@@ -57,19 +62,36 @@ const duration = (start?: string, end?: string) => {
 const fullTime = (value?: string) => {
   if (!value || !Number.isFinite(Date.parse(value))) return "\u2014";
   const date = new Date(value);
-  return date.toLocaleDateString("zh-CN", {
-    year: "numeric", month: "long", day: "numeric",
-  }) + " - " + date.toLocaleTimeString("zh-CN", {
-    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
-  });
+  return (
+    date.toLocaleDateString("zh-CN", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    }) +
+    " - " +
+    date.toLocaleTimeString("zh-CN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    })
+  );
 };
 const fullDuration = (start?: string, end?: string) => {
   if (!start || !end) return "\u2014";
-  const seconds = Math.max(0, Math.round((Date.parse(end) - Date.parse(start)) / 1000));
+  const seconds = Math.max(
+    0,
+    Math.round((Date.parse(end) - Date.parse(start)) / 1000),
+  );
   if (!Number.isFinite(seconds)) return "\u2014";
-  return Math.floor(seconds / 3600) + " \u5c0f\u65f6 " +
-    Math.floor((seconds % 3600) / 60) + " \u5206\u949f " +
-    (seconds % 60) + " \u79d2";
+  return (
+    Math.floor(seconds / 3600) +
+    " \u5c0f\u65f6 " +
+    Math.floor((seconds % 3600) / 60) +
+    " \u5206\u949f " +
+    (seconds % 60) +
+    " \u79d2"
+  );
 };
 function WorkflowLink({
   href,
@@ -159,14 +181,16 @@ function WorkflowLink({
               tabIndex={0}
             >
               <span className="jadera-step-range">
-              <span>
-                <Icon name="play" size="xs" />
-                <time dateTime={step.startedAt}>{time(step.startedAt)}</time>
-              </span>
-              <span>
-                <Icon name="stop" size="xs" />
-                <time dateTime={step.completedAt}>{time(step.completedAt)}</time>
-              </span>
+                <span>
+                  <Icon name="play" size="xs" />
+                  <time dateTime={step.startedAt}>{time(step.startedAt)}</time>
+                </span>
+                <span>
+                  <Icon name="stop" size="xs" />
+                  <time dateTime={step.completedAt}>
+                    {time(step.completedAt)}
+                  </time>
+                </span>
               </span>
               <span className="jadera-step-duration" title={"\u8017\u65f6"}>
                 <Icon name="timer" size="xs" />
@@ -177,7 +201,10 @@ function WorkflowLink({
           <TooltipContent side="right" className="jadera-step-time-tooltip">
             <div>{"\u5f00\u59cb\uff1a" + fullTime(step.startedAt)}</div>
             <div>{"\u5b8c\u6210\uff1a" + fullTime(step.completedAt)}</div>
-            <div>{"\u8017\u65f6\uff1a" + fullDuration(step.startedAt, step.completedAt)}</div>
+            <div>
+              {"\u8017\u65f6\uff1a" +
+                fullDuration(step.startedAt, step.completedAt)}
+            </div>
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
@@ -228,7 +255,7 @@ export function WorkflowNavigation({
           domainName=""
           sections={[
             {
-              title: "\u7f16\u5236\u6d41\u7a0b",
+              title: "\u7f16\u5236\u7248\u672c",
               items: [
                 ...(versionSelector
                   ? [
@@ -241,15 +268,18 @@ export function WorkflowNavigation({
                   : []),
                 {
                   href: "#ws/" + projectId + "/overview",
-                  label: "\u7f16\u5199\u914d\u7f6e",
+                  label: "\u7248\u672c\u8be6\u60c5",
                   icon: "settings",
                 },
-                ...steps.map((step, i) => ({
-                  href: "#ws/" + projectId + "/product/" + step.id,
-                  label: step.label,
-                  icon: workflowStageIcons[i]!,
-                })),
               ],
+            },
+            {
+              title: "\u7f16\u5236\u6d41\u7a0b",
+              items: steps.map((step, i) => ({
+                href: "#ws/" + projectId + "/product/" + step.id,
+                label: step.label,
+                icon: workflowStageIcons[i]!,
+              })),
             },
           ]}
           collapsed={collapsed}

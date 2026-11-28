@@ -39,6 +39,8 @@ export interface ProjectRecord {
 export interface ProjectCardData {
   id: string;
   name: string;
+  shortName?: string;
+  number?: string;
   createdAt: string;
   archivedAt?: string;
   workspaceId?: string;
@@ -100,7 +102,7 @@ function ProjectCard({
           <span>{project.versionLabel || "\u6807\u4e66\u9879\u76ee"}</span>
           {current && <small>{"\u5f53\u524d\u9879\u76ee"}</small>}
         </span>
-        <strong title={project.name}>{project.name}</strong>
+        <strong title={project.name}>{project.shortName||project.name}</strong>
         <span className="jadera-project-summary-row">
         <span className="jadera-project-owner">
           <UserAvatar src={(project.owner || project.creator)?.avatarSrc} alt={(project.owner || project.creator)?.name} className="size-icon-lg" />
@@ -183,7 +185,7 @@ export function ProjectCollection({
   catalog: boolean;
   currentId?: string;
   onOpen: (id: string) => void;
-  onCreate: (name: string) => Promise<void>;
+  onCreate: () => void;
   onCatalog: () => void;
   onReload: () => void;
   onContinue?: () => void;
@@ -194,11 +196,6 @@ export function ProjectCollection({
   const [query, setQuery] = useState(""),
     [scope, setScope] = useState("current"),
     [mode, setMode] = useState<"cards" | "list">("cards");
-  const [creating, setCreating] = useState(false),
-    [name, setName] = useState(""),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  useRefreshGuard(creating||busy);
   const rows = useMemo(
     () =>
       projects
@@ -222,22 +219,6 @@ export function ProjectCollection({
         ),
     [projects, catalog, query, scope],
   );
-  const create = async () => {
-    if (!name.trim() || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      await onCreate(name.trim());
-      setCreating(false);
-      setName("");
-    } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "\u521b\u5efa\u672a\u5b8c\u6210",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <main className="jadera-home-scroll" data-page-scroll>
       <ContentWidthContainer className="jadera-home-wrap">
@@ -245,7 +226,7 @@ export function ProjectCollection({
           <ViewHeader className="mb-lg" icon="file-text" title={"\u6807\u4e66\u9879\u76ee"} description={"\u9009\u62e9\u4e00\u4efd\u6807\u4e66\uff0c\u63a5\u7740\u5df2\u6709\u8fdb\u5c55\u7ee7\u7eed\u3002"} action={<Button
               size="xl"
               disabled={state !== "ready"}
-              onClick={() => setCreating(true)}
+              onClick={onCreate}
             >
               <Icon name="plus" size="sm" />
               {"\u65b0\u5efa\u6807\u4e66"}
@@ -264,7 +245,7 @@ export function ProjectCollection({
                 <Button
                   size="xl"
                   disabled={state !== "ready"}
-                  onClick={() => setCreating(true)}
+                  onClick={onCreate}
                 >
                   <Icon name="plus" size="sm" />
                   {"\u65b0\u5efa\u6807\u4e66"}
@@ -280,39 +261,6 @@ export function ProjectCollection({
             {companion}
           </section>
         )}
-        {creating && (
-          <form
-            className="jadera-project-create"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void create();
-            }}
-          >
-            <Label htmlFor="jadera-project-name">
-              {"\u6807\u4e66\u540d\u79f0"}
-            </Label>
-            <Input
-              id="jadera-project-name"
-              required
-              maxLength={120}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              autoFocus
-            />
-            <Button disabled={busy || !name.trim()} type="submit">
-              {busy ? "\u521b\u5efa\u4e2d\u2026" : "\u521b\u5efa\u6807\u4e66"}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => setCreating(false)}
-            >
-              {"\u53d6\u6d88"}
-            </Button>
-          </form>
-        )}
-        {error && <p role="alert">{error}</p>}
         {state === "loading" ? (
           <p role="status">{"\u6b63\u5728\u8bfb\u53d6\u9879\u76ee\u2026"}</p>
         ) : state === "failed" ? (

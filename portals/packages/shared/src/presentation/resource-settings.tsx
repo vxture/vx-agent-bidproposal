@@ -1,20 +1,24 @@
 "use client";
+import {
+  WorkbenchDialogContent as DialogContent,
+  WorkbenchDialogHeader as DialogHeader,
+  WorkbenchDialogFooter as DialogFooter,
+} from "./dialog-layout";
 import { useCallback, useEffect, useState } from "react";
 import {
   Button,
+  Field,
+  FieldLabel,
   Icon,
   Input,
-  Label,
   NativeSelect,
   Dialog,
-  DialogContent,
-  DialogHeader,
   DialogTitle,
   DialogDescription,
 } from "@vxture/design-system";
 import type { ResourceType, ResourcePerson } from "../resources";
 import type { ResourceRequest } from "./resource-collection";
-import {usePageRefresh,useRefreshGuard} from "./page-refresh";
+import { usePageRefresh, useRefreshGuard } from "./page-refresh";
 import { ResourcePersonLabel } from "./resource-person";
 export function ResourceTypeSettings({
   request,
@@ -47,7 +51,11 @@ export function ResourceTypeSettings({
     }
   }, [request]);
   usePageRefresh(load);
-  useRefreshGuard(!!editor||!!remove||busy,()=>setError("\u8bf7\u5148\u5b8c\u6210\u6216\u5173\u95ed\u7c7b\u578b\u7f16\u8f91\uff0c\u518d\u5237\u65b0\u3002"));
+  useRefreshGuard(!!editor || !!remove || busy, () =>
+    setError(
+      "\u8bf7\u5148\u5b8c\u6210\u6216\u5173\u95ed\u7c7b\u578b\u7f16\u8f91\uff0c\u518d\u5237\u65b0\u3002",
+    ),
+  );
   useEffect(() => {
     setData(undefined);
     void load();
@@ -172,7 +180,7 @@ export function ResourceTypeSettings({
           if (!open && !busy) setEditor(undefined);
         }}
       >
-        <DialogContent className="jadera-type-dialog">
+        <DialogContent width="md" className="jadera-type-dialog">
           <DialogHeader>
             <DialogTitle>
               {editor === "new"
@@ -210,20 +218,28 @@ export function ResourceTypeSettings({
               });
             }}
           >
-            <Label>
-              {"\u7c7b\u578b\u540d\u79f0"}
+            <Field>
+              <FieldLabel htmlFor={"resource-settings-field-0"}>
+                {"\u7c7b\u578b\u540d\u79f0"}
+              </FieldLabel>
               <Input
+                className="h-control-xl text-label"
+                id={"resource-settings-field-0"}
                 required
                 maxLength={40}
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 disabled={busy}
               />
-            </Label>
+            </Field>
             {collection === "knowledge" && (
-              <Label>
-                {"\u5c01\u9762\u6837\u5f0f"}
+              <Field>
+                <FieldLabel htmlFor={"resource-settings-field-1"}>
+                  {"\u5c01\u9762\u6837\u5f0f"}
+                </FieldLabel>
                 <NativeSelect
+                  className="h-control-xl text-label"
+                  id={"resource-settings-field-1"}
                   value={style}
                   disabled={busy}
                   onChange={(e) =>
@@ -235,11 +251,12 @@ export function ResourceTypeSettings({
                     {"\u8d44\u8d28\u8bc1\u4e66"}
                   </option>
                 </NativeSelect>
-              </Label>
+              </Field>
             )}
             {error && <p role="alert">{error}</p>}
-            <footer>
+            <DialogFooter>
               <Button
+                size="xl"
                 type="button"
                 variant="ghost"
                 disabled={busy}
@@ -247,10 +264,10 @@ export function ResourceTypeSettings({
               >
                 {"\u53d6\u6d88"}
               </Button>
-              <Button type="submit" disabled={busy || !label.trim()}>
+              <Button size="xl" type="submit" disabled={busy || !label.trim()}>
                 {busy ? "\u4fdd\u5b58\u4e2d\u2026" : "\u4fdd\u5b58"}
               </Button>
-            </footer>
+            </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
@@ -260,7 +277,7 @@ export function ResourceTypeSettings({
           if (!open && !busy) setRemove(undefined);
         }}
       >
-        <DialogContent className="jadera-type-dialog">
+        <DialogContent width="md" className="jadera-type-dialog">
           <DialogHeader>
             <DialogTitle>{"\u5220\u9664\u7c7b\u578b"}</DialogTitle>
             <DialogDescription>
@@ -272,8 +289,9 @@ export function ResourceTypeSettings({
             </DialogDescription>
           </DialogHeader>
           {error && <p role="alert">{error}</p>}
-          <footer>
+          <DialogFooter>
             <Button
+              size="xl"
               variant="ghost"
               disabled={busy}
               onClick={() => setRemove(undefined)}
@@ -281,6 +299,7 @@ export function ResourceTypeSettings({
               {"\u53d6\u6d88"}
             </Button>
             <Button
+              size="xl"
               disabled={busy}
               onClick={() =>
                 void execute(async () => {
@@ -298,7 +317,7 @@ export function ResourceTypeSettings({
             >
               {busy ? "\u5220\u9664\u4e2d\u2026" : "\u786e\u8ba4\u5220\u9664"}
             </Button>
-          </footer>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </section>
@@ -312,7 +331,7 @@ export function ResourceMemberDirectory({
   const [items, setItems] = useState<ResourcePerson[]>(),
     [error, setError] = useState(false),
     [retry, setRetry] = useState(0);
-  usePageRefresh(()=>setRetry(value=>value+1));
+  usePageRefresh(() => setRetry((value) => value + 1));
   useEffect(() => {
     const controller = new AbortController();
     setError(false);

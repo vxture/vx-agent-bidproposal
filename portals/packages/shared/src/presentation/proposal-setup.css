@@ -1,0 +1,569 @@
+.jadera-proposal-page {
+  container: proposal-form / inline-size;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
+  padding-block: 24px;
+  font-size: 14px;
+  color: var(--foreground);
+}
+.jadera-proposal-page::-webkit-scrollbar { display: none; }
+.jadera-proposal-frame {
+  width: 100%;
+  box-sizing: border-box;
+  padding-inline: clamp(20px, 4cqw, 48px);
+  margin-inline: auto;
+}
+.jadera-proposal-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+  gap: 48px;
+  align-items: start;
+  margin-top: 16px;
+}
+.jadera-proposal-fields {
+  min-width: 0;
+}
+.jadera-setup-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.jadera-setup-section {
+  padding-bottom: 28px;
+  margin-bottom: 28px;
+  border-bottom: 1px dashed var(--border);
+}
+.jadera-setup-section > header {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  min-height: 32px;
+}
+.jadera-setup-section > header h2,
+.jadera-proposal-summary > h2 {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  margin: 0;
+}
+.jadera-setup-section > header > span,
+.jadera-setup-section h2 small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+  margin-inline-start: 8px;
+}
+.jadera-setup-section > header > div {
+  display: flex;
+  gap: 8px;
+}
+.jadera-setup-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 28px;
+}
+.jadera-setup-grid > label,
+.jadera-setup-grid > [data-slot="field"],
+.jadera-setup-section .jadera-requirements-fields > [data-slot="field"] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  min-width: 0;
+  font-weight: 500;
+}
+.jadera-setup-grid input,
+.jadera-setup-grid select,
+.jadera-setup-section .jadera-requirements-fields input,
+.jadera-setup-section .jadera-requirements-fields select {
+  height: 32px;
+  min-height: 32px;
+  font-size: 14px;
+  width: 100%;
+}
+.jadera-setup-grid textarea,
+.jadera-setup-section textarea {
+  font-size: 14px;
+  line-height: 22px;
+}
+.jadera-setup-wide {
+  grid-column: 1/-1;
+}
+.jadera-setup-section .jadera-requirements-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.jadera-setup-section .jadera-requirements-wide {
+  grid-column: 1/-1;
+}
+.jadera-setup-section-heading { margin-bottom: 20px; }
+.jadera-setup-section-heading button { flex-shrink: 0; }
+@container proposal-form (max-width: 760px) {
+  .jadera-setup-section .jadera-requirements-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container proposal-form (max-width: 480px) {
+  .jadera-setup-section .jadera-requirements-fields { grid-template-columns: minmax(0, 1fr); }
+}
+.jadera-setup-help,
+.jadera-proposal-summary > p,
+.jadera-setup-notice {
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--muted-foreground);
+  margin: 12px 0 0;
+}
+.jadera-proposal-summary {
+  padding-inline-start: 24px;
+  border-inline-start: 1px dashed var(--border);
+  min-width: 0;
+}
+.jadera-proposal-summary dl {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: 12px;
+  margin: 20px 0;
+  font-size: 12px;
+  line-height: 20px;
+}
+.jadera-proposal-summary dt {
+  color: var(--muted-foreground);
+}
+.jadera-proposal-summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.jadera-setup-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0 max(48px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+}
+.jadera-setup-footer > .jadera-setup-actions {
+  flex: 1;
+}
+.jadera-setup-actions > .jadera-setup-feedback {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+}
+.jadera-setup-actions > button { flex-shrink: 0; }
+.jadera-setup-info-heading { margin-bottom: 20px; }
+.jadera-setup-info-heading .jadera-setup-feedback { max-width: 220px; }
+.jadera-setup-header-actions-form { padding-bottom: max(48px, env(safe-area-inset-bottom)); }
+.jadera-setup-section header button,
+.jadera-proposal-version-list > div > button:last-child {
+  height: 32px;
+  min-height: 32px;
+  font-size: 14px;
+}
+.jadera-setup-feedback p {
+  font-size: 12px;
+  line-height: 20px;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted-foreground);
+}
+.jadera-setup-feedback [role="alert"],
+.jadera-proposal-confirm [role="alert"] {
+  color: var(--destructive);
+}
+.jadera-setup-inputs {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.jadera-setup-inputs li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.jadera-setup-inputs li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.jadera-setup-inputs small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 20px;
+  margin-top: 4px;
+}
+.jadera-setup-check {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 8px;
+  font-size: 14px;
+}
+.jadera-setup-project-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 28px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.jadera-setup-project-context > span,
+.jadera-setup-project-context > small {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.jadera-setup-project-context > small {
+  width: 100%;
+}
+.jadera-proposal-confirm dl {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 12px;
+}
+.jadera-proposal-confirm dd {
+  margin: 0;
+}
+.jadera-setup-resource-list {
+  max-height: 50dvh;
+  overflow: auto;
+}
+.jadera-setup-resource-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.jadera-setup-resource-list > div > label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.jadera-setup-resource-list > div > span { flex: 0 0 112px; }
+.jadera-proposal-readonly {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 28px;
+  margin: 0;
+}
+.jadera-proposal-readonly > div {
+  min-width: 0;
+}
+.jadera-proposal-readonly dt {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  margin-bottom: 6px;
+}
+.jadera-proposal-readonly dd {
+  font-size: 14px;
+  line-height: 22px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.jadera-proposal-version-list > div {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.jadera-proposal-version-list > div > button:first-child {
+  justify-content: flex-start;
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: 8px;
+}
+.jadera-proposal-version-list > div > button:first-child span {
+  text-align: left;
+  min-width: 0;
+}
+.jadera-proposal-version-list strong {
+  display: block;
+  font-size: 14px;
+}
+.jadera-proposal-version-list small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-weight: 400;
+  margin-top: 4px;
+}
+.jadera-proposal-version-list [data-selected] strong {
+  color: var(--primary);
+}
+@media (max-width: 1000px) {
+  .jadera-proposal-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .jadera-proposal-summary {
+    padding: 20px 0 0;
+    border-inline-start: 0;
+    border-top: 1px dashed var(--border);
+  }
+}
+@media (max-width: 560px) {
+  .jadera-setup-grid,
+  .jadera-setup-section .jadera-requirements-fields,
+  .jadera-proposal-readonly {
+    grid-template-columns: minmax(0, 1fr);
+  }
+    .jadera-setup-footer {
+    flex-wrap: wrap;
+  }
+  .jadera-setup-actions > .jadera-setup-feedback {
+    min-width: 0;
+  }
+  .jadera-setup-section > header {
+    flex-wrap: wrap;
+  }
+  .jadera-proposal-version-list > div {
+    gap: 8px;
+  }
+}
+
+/* Creation keeps its full content width; the summary is a separate third tab. */
+.jadera-proposal-setup-shell {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.jadera-proposal-setup-shell > .jadera-proposal-page {
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+}
+.jadera-proposal-configuration-layout {
+  display: block;
+  margin-top: 16px;
+}
+.jadera-proposal-configuration-layout [hidden],
+.jadera-proposal-autofill[hidden] {
+  display: none !important;
+}
+.jadera-proposal-review {
+  border-inline-start: 0;
+  padding: 0;
+  max-width: 100%;
+  margin-bottom: 28px;
+}
+.jadera-proposal-review dl {
+  grid-template-columns: 110px minmax(0, 1fr);
+  font-size: 14px;
+  gap: 20px;
+}
+.jadera-owner-select, .jadera-deadline-date { width: 100%; height: 32px; min-height: 32px; font-size: 14px; font-weight: 400; }
+.jadera-owner-select .jadera-resource-person { flex-wrap: nowrap; overflow: hidden; }
+.jadera-owner-select .jadera-resource-person > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.jadera-deadline-picker { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 8px; min-width: 0; }
+.jadera-deadline-picker > input { min-width: 0; }
+.jadera-proposal-autofill {
+  flex: 0 0 360px;
+  width: 360px;
+  min-height: 0;
+  background: var(--card);
+  overflow: hidden;
+}
+.jadera-proposal-autofill > .jadera-assistant-dock {
+  position: static;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.jadera-proposal-autofill-body {
+  overflow: auto;
+  min-height: 0;
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-size: 14px;
+  line-height: 22px;
+}
+.jadera-proposal-autofill-body h2 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  margin: 0;
+  font-family: var(--font-sans);
+}
+.jadera-proposal-autofill-body > p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 20px;
+}
+.jadera-proposal-autofill-body textarea {
+  font-size: 14px;
+  line-height: 22px;
+  min-height: 180px;
+  resize: vertical;
+}
+.jadera-autofill-submit {
+  height: 32px;
+  min-height: 32px;
+  font-size: 14px;
+  align-self: flex-end;
+}
+.jadera-proposal-autofill [role="alert"] {
+  color: var(--destructive-text);
+  font-size: 12px;
+}
+.jadera-proposal-autofill [role="status"] {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.jadera-autofill-results h3 {
+  font-size: 14px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+}
+.jadera-autofill-results section {
+  padding-block: 14px;
+  border-top: 1px dashed var(--border);
+}
+.jadera-autofill-results label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.jadera-autofill-results small {
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.jadera-autofill-results p {
+  margin: 6px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.jadera-autofill-results details {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.jadera-autofill-results blockquote {
+  margin: 8px 0;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--border);
+  white-space: pre-wrap;
+}
+@media (max-width: 1200px) {
+  .jadera-proposal-autofill {
+    flex-basis: 320px;
+    width: 320px;
+  }
+  .jadera-proposal-setup-shell .jadera-proposal-frame {
+    padding-inline: 24px;
+  }
+  }
+@media (max-width: 800px) {
+  .jadera-proposal-setup-shell {
+    flex-direction: column-reverse;
+  }
+  .jadera-proposal-autofill {
+    flex: 0 0 auto;
+    width: 100%;
+    max-height: 36dvh;
+    border-inline-start: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .jadera-proposal-autofill > .jadera-assistant-dock {
+    max-height: 36dvh;
+    border-inline-start: 0;
+  }
+  .jadera-proposal-autofill-body {
+    padding: 12px 20px;
+  }
+  .jadera-proposal-autofill-body textarea {
+    min-height: 90px;
+  }
+  .jadera-proposal-setup-shell .jadera-setup-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .jadera-proposal-setup-shell > .jadera-proposal-page {
+    height: auto;
+  }
+}
+.jadera-setup-grid .jadera-project-description { min-height: 32px; padding-block: 4px; resize: none; overflow: hidden; }
+.jadera-setup-grid [data-slot="field-label"], .jadera-setup-section .jadera-requirements-fields [data-slot="field-label"] { min-height: 20px; font-size: 14px; line-height: 20px; font-weight: 500; }
+.jadera-proposal-fields > .jadera-setup-section:last-child { padding-bottom: 16px; margin-bottom: 0; border-bottom: 0; }
+
+
+.jadera-creation-tabs { margin: 16px 0 24px; padding-bottom: 12px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.jadera-creation-tabs::-webkit-scrollbar { display: none; }
+.jadera-creation-step-number { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1px solid currentColor; border-radius: 50%; font-size: 12px; line-height: 1; flex: none; }
+.jadera-proposal-heading { margin-bottom: 20px; }
+.jadera-proposal-heading > .jadera-setup-actions { max-width: 100%; }
+.jadera-tender-intake { padding: 20px; margin-bottom: 24px; border: 1px dashed var(--border); border-radius: var(--radius-md); background: color-mix(in srgb, var(--primary) 3%, var(--background)); min-width: 0; }
+.jadera-tender-intake > .jadera-proposal-heading { margin-bottom: 0; }
+.jadera-tender-file { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 14px; margin-top: 16px; }
+.jadera-tender-file small { font-size: 12px; color: var(--muted-foreground); }
+.jadera-tender-file strong { overflow-wrap: anywhere; }
+.jadera-tender-intake > :is(.jadera-tender-file,[role]) { margin-inline-start: calc(var(--spacing-icon-xl) + var(--space-md)); min-width: 0; }
+.jadera-tender-intake > [role] { margin-top: 12px; font-size: 12px; line-height: 20px; }
+.jadera-tender-intake > [role=alert] { color: var(--destructive-text); }
+
+.jadera-creation-issues { margin-block: 0 24px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 12px; }
+.jadera-creation-issues > p { margin: 0 0 8px; color: var(--destructive-text); }
+.jadera-creation-issues ul { list-style: none; padding: 0; margin: 0; }
+.jadera-creation-issues button { width: 100%; height: auto; min-height: 32px; justify-content: flex-start; white-space: normal; text-align: start; font-size: 12px; }
+
+/* Creation actions belong to the main frame, independently of step content. */
+.jadera-proposal-page.jadera-proposal-creation-page {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-block: 0;
+}
+.jadera-proposal-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
+  padding-block: 24px 40px;
+}
+.jadera-proposal-scroll::-webkit-scrollbar { display: none; }
+.jadera-creation-footer {
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.jadera-creation-footer .jadera-setup-actions { border-top: 1px solid var(--border); padding-block: 12px max(20px, env(safe-area-inset-bottom)); background: var(--background); }
+.jadera-creation-footer [data-setup-action="primary"] { width: 168px; }
+@container proposal-form (max-width: 480px) {
+  .jadera-creation-footer .jadera-setup-actions { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
+  .jadera-creation-footer [data-setup-action="cancel"] { grid-area: 1 / 1; margin: 0; }
+  .jadera-creation-footer [data-setup-action="feedback"] { grid-area: 1 / 2; }
+  .jadera-creation-footer [data-setup-action="draft"] { grid-area: 1 / 3; }
+  .jadera-creation-footer [data-setup-action="previous"] { grid-area: 2 / 1; }
+  .jadera-creation-footer [data-setup-action="primary"] { grid-area: 2 / 2 / 3 / 4; justify-self: end; max-width: 100%; }
+}
+
+.jadera-proposal-setup-shell { --jadera-section-inset: calc(var(--spacing-icon-xl) + var(--space-md)); }
+.jadera-proposal-fields > .jadera-setup-section,
+.jadera-proposal-review { padding-inline-start: var(--jadera-section-inset); }
+.jadera-proposal-fields > .jadera-setup-section > [data-proposal-heading],
+.jadera-proposal-review > [data-proposal-heading] { margin-inline-start: calc(-1 * var(--jadera-section-inset)); }

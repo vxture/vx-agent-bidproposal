@@ -24,6 +24,8 @@ import { runtimeContract } from "./contract";
 import { EMPTY_ENTITLEMENT } from "../entitlement/types";
 import type { StorageObservation } from "../usage/lib/gauge";
 import { DEFAULT_REQUIREMENTS } from "@bidproposal/shared/compilations";
+import { EMPTY_PROPOSAL, firstVersion, proposalCreationIssues, versionBidIdentity } from "@bidproposal/shared/proposal-configuration";
+import { validateVersion, normalizeProposalDraft } from "./proposal-configuration";
 import { importResource, managedResource, updateResource } from "./resource-management";
 
 const principal: Principal = {
@@ -1622,4 +1624,136 @@ test("stage branches freeze preceding results, preserve revision bindings and or
   assert.equal(service.documents.get(pending.id,"bidproposal","bid_requirements")!.markdown,matrix,"restart uses reserved snapshot, not later source edits");
   assert.equal((await service.compilations.list(pid)).items.find(item=>item.id===pending.id)?.state,"ready");assert.equal(service.documents.get(child,"bidproposal","bid_plan")!.revision,4);assert.equal((await service.compilations.list(pid)).items[1].origin?.stage,"chapters");
  }finally{service.close();rmSync(root,{recursive:true,force:true});}
+});
+
+test("final creation collects issues across steps and accepts corrected configuration",()=>{
+ const input={requestId:"12121212-1212-4212-8212-121212121212",project:{...EMPTY_PROPOSAL},version:{...firstVersion(),label:"",scopeMode:"lots" as const,requirements:{...DEFAULT_REQUIREMENTS,pages:0}},inputs:{files:[],selections:[]}};
+ const issues=proposalCreationIssues(input);
+ for(const field of ["project.name","project.ownerId","inputs.tender","version.label","version.ownerId","version.lot","version.requirements.pages"])assert.ok(issues.some(issue=>issue.field===field),field);
+ assert.ok(issues.every(issue=>issue.step===1||issue.step===2));
+ const corrected={...input,project:{...input.project,name:"Complete bid",ownerId:principal.sub},version:{...firstVersion(principal.sub),scopeMode:"lots" as const,lot:"Lot A"},inputs:{files:[{name:"tender.md",role:"tender" as const,base64:Buffer.from("# Tender").toString("base64")}],selections:[]}};
+ assert.deepEqual(proposalCreationIssues(corrected),[]);
+ const invalid={...corrected,project:{...corrected.project,number:"invalid number",deadline:"invalid date"},version:{...corrected.version,title:"x".repeat(121),documentName:"x".repeat(81),requirements:{...DEFAULT_REQUIREMENTS,pages:1.5,brief:"x".repeat(4001)}}};
+ const fields=proposalCreationIssues(invalid).map(issue=>issue.field);
+ for(const field of ["project.number","project.deadline","version.requirements.pages","version.requirements.brief","version.title","version.documentName"])assert.ok(fields.includes(field),field);
+ assert.deepEqual(proposalCreationIssues({...corrected,inputs:{...corrected.inputs,files:[...corrected.inputs.files,{name:"template.md",role:"template",base64:"eA=="}]}}).map(issue=>issue.step),[3]);
+ assert.equal(proposalCreationIssues({...corrected,version:{...corrected.version,requirements:{...DEFAULT_REQUIREMENTS,pages:3000}},inputs:{...corrected.inputs,selections:[{id:"resource",version:1},{id:"resource",version:2}]}})[0].field,"inputs.selections");
+});
+
+test("draft schema normalizes legacy and partial values without allowing malformed structures",()=>{
+ const draft={requestId:"90909090-9090-4090-8090-909090909090",step:4,project:{name:"",bidder:"Legacy company"},version:{label:"",requirements:{...DEFAULT_REQUIREMENTS,pages:0}},inputs:{files:[],selections:[]},unexpected:"ignored"};
+ const value=normalizeProposalDraft(draft);assert.equal(value.schemaVersion,1);assert.equal(value.step,4);assert.equal(value.project.name,"");assert.equal(value.version.label,"");assert.equal(value.version.requirements.pages,0);assert.equal(value.version.bidder,"Legacy company");assert.equal("bidder" in value.project,false);assert.equal("unexpected" in value,false);assert.equal(value.startStage,"overview");assert.deepEqual(normalizeProposalDraft(value),value);
+ for(const patch of [{schemaVersion:2},{step:6},{requestId:"bad"},{project:[]},{version:{requirements:[]}},{inputs:{files:"bad",selections:[]}},{version:{label:42}},{startStage:"bad"},{reuseLibrary:"true"}])assert.throws(()=>normalizeProposalDraft({...draft,...patch}));
+ assert.throws(()=>normalizeProposalDraft({...draft,inputs:{files:[{name:"tender.md",role:"tender",base64:"bad"}],selections:[]}}));
+ assert.throws(()=>normalizeProposalDraft({...draft,inputs:{files:[],selections:[{id:"resource",version:0}]}}));
+});
+
+test("bid identity belongs to each version, preserves frozen legacy values and survives editing/branch/reopen",async()=>{
+ const root=mkdtempSync(join(tmpdir(),"bid-version-identity-"));let service=make(root);const a=access({...principal,displayName:"Author"});
+ const input={requestId:"56565656-5656-4656-8656-565656565656",project:{...EMPTY_PROPOSAL,name:"Identity bid",ownerId:principal.sub,bidder:"Wrong shared bidder"},version:{...firstVersion(principal.sub),bidder:"Bidder A",authorizedRepresentative:"Person A"},inputs:{files:[{name:"tender.md",role:"tender" as const,base64:Buffer.from("# Tender").toString("base64")}],selections:[]}};
+ const get=async(id:string)=>(await(await call(service,["projects",id,"version-configuration"],"GET",undefined,a)).json());
+ const save=async(id:string,current:any,value:any)=>(await(await call(service,["projects",id,"version-configuration"],"PUT",{revision:current.revision,planRevision:current.planRevision,deliveryRevision:current.deliveryRevision,value},a)).json());
+ const plan=(id:string)=>JSON.parse(service.documents.get(id,"bidproposal","bid_plan")!.markdown.slice("# Bid writing plan\n\n```json\n".length,-5));
+ try{
+  const created=await(await call(service,["projects"],"POST",input,a)).json(),pid=created.id;
+  let first=await get(pid);assert.equal(first.value.bidder,"Bidder A");assert.equal(first.value.authorizedRepresentative,"Person A");
+  const info=await(await call(service,["projects",pid,"project-configuration"],"GET",undefined,a)).json();assert.equal("bidder" in info.value,false,"new identity is not stored as shared project data");
+  assert.deepEqual(plan(pid).versionInformation,{bidder:"Bidder A",authorizedRepresentative:"Person A"});assert.equal("bidder" in plan(pid).projectInformation,false);
+  const group=await(await call(service,["projects",pid,"compilations"],"GET",undefined,a)).json();
+  const child=(await(await call(service,["projects",pid,"compilations"],"POST",{revision:group.revision,requestId:"78787878-7878-4878-8878-787878787878",sourceId:pid,startStage:"analysis",version:{...first.value,label:"V02",bidder:"Bidder B",authorizedRepresentative:"Person B"},inputs:{files:[],selections:[]}},a)).json()).selectedId;
+  let second=await get(child);assert.equal(second.value.bidder,"Bidder B");assert.equal(second.value.authorizedRepresentative,"Person B");assert.equal((await get(pid)).value.bidder,"Bidder A");assert.deepEqual(plan(child).versionInformation,{bidder:"Bidder B",authorizedRepresentative:"Person B"});
+  second=await save(child,second,{...second.value,bidder:"Bidder C",authorizedRepresentative:"Person C"});assert.equal(second.value.bidder,"Bidder C");assert.equal((await get(pid)).value.authorizedRepresentative,"Person A");assert.deepEqual(plan(child).versionInformation,{bidder:"Bidder C",authorizedRepresentative:"Person C"});
+  second=await save(child,second,{...second.value,bidder:"",authorizedRepresentative:""});assert.equal(second.value.bidder,"");assert.equal(second.value.authorizedRepresentative,"");
+  await assert.rejects(save(child,second,{...second.value,authorizedRepresentative:"x".repeat(81)}));assert.equal((await get(child)).revision,second.revision);
+  const row=service.documents.get(pid,"bidproposal","runtime_auth_version_configuration")!,legacy=JSON.parse(row.markdown);delete legacy.value.bidder;delete legacy.value.authorizedRepresentative;legacy.projectSnapshot.bidder="Frozen bidder";service.documents.put(pid,"bidproposal","runtime_auth_version_configuration",JSON.stringify(legacy),row.revision);
+  const planRow=service.documents.get(pid,"bidproposal","bid_plan")!,legacyPlan=plan(pid);delete legacyPlan.versionInformation;legacyPlan.projectInformation.bidder="Plan legacy bidder";service.documents.put(pid,"bidproposal","bid_plan","# Bid writing plan\n\n```json\n"+JSON.stringify(legacyPlan)+"\n```\n",planRow.revision);
+  first=await get(pid);assert.equal(first.value.bidder,"Frozen bidder","frozen version snapshot takes priority over other legacy fallbacks");first=await save(pid,first,{...first.value,bidder:"",authorizedRepresentative:""});assert.equal(first.value.bidder,"");
+  service.close();service=make(root);assert.equal((await get(child)).value.bidder,"");assert.equal((await get(pid)).value.bidder,"");assert.equal((await get(pid)).projectSnapshot.bidder,"Frozen bidder","legacy source data remains intact");
+  assert.deepEqual(versionBidIdentity({}, {bidder:"Legacy"}),{bidder:"Legacy",authorizedRepresentative:""});assert.equal(versionBidIdentity({bidder:""},{bidder:"Legacy"}).bidder,"");
+  const issues=proposalCreationIssues({...input,version:{...input.version,bidder:"x".repeat(161),authorizedRepresentative:"x".repeat(81)}});assert.deepEqual(issues.map(issue=>[issue.step,issue.field]),[[2,"version.bidder"],[2,"version.authorizedRepresentative"]]);
+ }finally{service.close();rmSync(root,{recursive:true,force:true});}
+});
+
+test("two-step proposal creation keeps drafts private and atomically exposes a project and first version",async()=>{
+ const root=mkdtempSync(join(tmpdir(),"bid-proposal-create-"));let service=make(root);const a=access({...principal,displayName:"Author"});
+ const project={number:"",name:"New bid",shortName:"Bid short",tenderNumber:"TN-2026-01",customer:"Customer",agency:"Tender Agency",bidder:"Bidder",ownerId:principal.sub,deadline:"2026-12-10T09:00:00+08:00",description:"Common project information"};
+ const input={requestId:"12121212-1212-4212-8212-121212121212",project,version:{label:"V01 Technical",ownerId:principal.sub,lot:"Lot A",title:"Technical response",documentName:"Technical bid",requirements:{...DEFAULT_REQUIREMENTS,pages:150,volume:"technical",brief:"Version-specific intent"}},inputs:{files:[{name:"tender.md",role:"tender",base64:Buffer.from("# Tender original").toString("base64")}],selections:[]}};
+ try{
+  const draft=await(await call(service,["proposal-draft"],"PUT",{revision:0,value:input},a)).json();assert.equal(draft.revision,1);assert.equal((await(await call(service,["projects"],"GET",undefined,a)).json()).items.length,0);
+  const other=access({...principal,sub:"another-member"});assert.equal((await(await call(service,["proposal-draft"],"GET",undefined,other)).json()).value,null);
+  const noTender={...input,inputs:{files:[],selections:[]}};
+  await assert.rejects(call(service,["projects"],"POST",noTender,a),/\u62db\u6807\u6587\u4ef6/);
+  assert.equal((await service.runtime.listProjects()).length,0,"invalid final configuration cannot create a hidden container");
+  assert.equal(service.storage.openLibraryStore(service.scope().workspaceId,"bidproposal").store.listProductDocuments("bidproposal","runtime_auth_creation_").length,0,"invalid final configuration cannot reserve a creation");
+  const incompleteDraft=await(await call(service,["proposal-draft"],"PUT",{revision:1,value:{...noTender,project:{...project,name:""}}},a)).json();
+  assert.equal(incompleteDraft.revision,2,"incomplete configurations can still be drafted");
+  await call(service,["proposal-draft"],"PUT",{revision:2,value:input},a);
+  await assert.rejects(call(service,["projects"],"POST",{...input,version:{...input.version,requirements:{...input.version.requirements,pages:0}}},a));assert.equal((await(await call(service,["projects"])).json()).items.length,0);
+  const reference=await(await call(service,["library"],"POST",{name:"case.md",category:"case",base64:Buffer.from("# Fixed evidence").toString("base64")},a)).json();
+  for(let attempt=0;attempt<100&&service.library.get(service.scope(),reference.id)?.versions[0]?.reading?.state!=="completed";attempt++)await new Promise(done=>setTimeout(done,10));
+  input.inputs.selections.push({id:reference.id,version:1} as never);
+  const created=await(await call(service,["projects"],"POST",input,a)).json(),pid=created.id;
+  const list=(await(await call(service,["projects"])).json()).items;assert.equal(list.length,1);assert.equal(list[0].shortName,"Bid short");const firstInfo=await(await call(service,["projects",pid,"project-configuration"])).json();assert.equal(firstInfo.value.agency,"Tender Agency");assert.match(list[0].number,/^BID-\d{8}-\d{4}$/);
+  const first=await(await call(service,["projects",pid,"version-configuration"])).json();assert.equal(first.value.label,"V01 Technical");assert.equal(first.value.requirements.pages,150);assert.equal(first.files.length,1);assert.equal(first.files[0].role,"tender");assert.equal(first.selections[0].version,1);assert.equal(first.projectSnapshot.tenderNumber,"TN-2026-01");assert.equal(service.documents.get(pid,"bidproposal","bid_delivery_settings")!.markdown.includes("Technical response"),true);
+  const duplicate=await(await call(service,["projects"],"POST",input,a)).json();assert.equal(duplicate.id,pid);assert.equal((await service.runtime.listProjects()).length,1);
+  const info=await(await call(service,["projects",pid,"project-configuration"])).json();await call(service,["projects",pid,"project-configuration"],"PUT",{revision:info.revision,value:{...info.value,name:"Renamed common project",tenderNumber:"TN-CHANGED"}},a);
+  const after=await(await call(service,["projects",pid,"version-configuration"])).json();assert.equal(after.projectSnapshot.tenderNumber,"TN-2026-01");assert.equal(after.value.requirements.pages,150);await assert.rejects(call(service,["projects",pid,"project-configuration"],"PUT",{revision:info.revision,value:info.value},a));
+  const versions=await(await call(service,["projects",pid,"compilations"])).json();const newInput={requestId:"23232323-2323-4232-8232-232323232323",revision:versions.revision,sourceId:pid,startStage:"overview",reuseLibrary:false,version:{...input.version,label:"V02 Commercial",requirements:{...DEFAULT_REQUIREMENTS,pages:60,volume:"commercial"}},inputs:{files:[],selections:[]}};
+  const child=(await(await call(service,["projects",pid,"compilations"],"POST",newInput,a)).json()).selectedId;assert.notEqual(child,pid);
+  let second=await(await call(service,["projects",child,"version-configuration"])).json();assert.equal(second.value.requirements.pages,60);assert.equal(second.projectSnapshot.tenderNumber,"TN-CHANGED");assert.equal(second.files.length,0);
+  const changed=await(await call(service,["projects",child,"version-configuration"],"PUT",{revision:second.revision,planRevision:second.planRevision,deliveryRevision:second.deliveryRevision,value:{...second.value,requirements:{...second.value.requirements,pages:75}}},a)).json();assert.equal(changed.value.requirements.pages,75);assert.equal((await(await call(service,["projects",pid,"version-configuration"])).json()).value.requirements.pages,150);
+  await assert.rejects(call(service,["projects",child,"version-configuration"],"PUT",{revision:second.revision,planRevision:second.planRevision,deliveryRevision:second.deliveryRevision,value:second.value},a));
+  service.close();service=make(root);second=await(await call(service,["projects",child,"version-configuration"])).json();assert.equal(second.value.requirements.pages,75);assert.equal((await(await call(service,["proposal-draft"],"GET",undefined,a)).json()).value.project.name,"New bid");
+ }finally{service.close();rmSync(root,{recursive:true,force:true});}
+});
+
+test("interrupted initial proposal is hidden and retries the same reserved container after reopen",async()=>{
+ const root=mkdtempSync(join(tmpdir(),"bid-proposal-retry-"));let service=make(root);const a=access({...principal,displayName:"Author"});
+ const input={requestId:"34343434-3434-4434-8434-343434343434",project:{name:"Interrupted bid",ownerId:principal.sub},version:{label:"V01",ownerId:principal.sub,requirements:DEFAULT_REQUIREMENTS},inputs:{files:[{name:"tender.md",role:"tender",base64:Buffer.from("# Keep original").toString("base64")}],selections:[]}};
+ try{const ensure=service.ensureCompilationContainer.bind(service);service.ensureCompilationContainer=async(id,name)=>{await ensure(id,name);throw Error("Injected interruption");};await assert.rejects(call(service,["projects"],"POST",input,a),/Injected/);assert.equal((await(await call(service,["projects"])).json()).items.length,0);assert.equal((await service.runtime.listProjects()).length,1);service.close();service=make(root);const created=await(await call(service,["projects"],"POST",input,a)).json();assert.equal((await(await call(service,["projects"])).json()).items.length,1);assert.equal((await service.runtime.listProjects()).length,1);assert.equal((await(await call(service,["projects",created.id,"version-configuration"])).json()).files.length,1);}finally{service.close();rmSync(root,{recursive:true,force:true});}
+});
+test("tender metadata retrieval bounds model context and excludes long technical content",async()=>{
+ const {ProposalSnippets,readProposalSource}=await import('./proposal-source');
+ const snippets=new ProposalSnippets();snippets.add('Project name: Tender A\nTender number: TN-01\nPurchaser: Customer\n'+('Technical requirements only\n'.repeat(5000)));snippets.add('Bid submission deadline: 2026-12-10 09:30\nProcurement agency: Agency');
+ const selected=snippets.result();assert.ok(selected.length<=6000);assert.match(selected,/Tender A/);assert.match(selected,/2026-12-10/);assert.match(selected,/Agency/);assert.ok(!selected.includes('Technical requirements only\n'.repeat(20)));assert.ok(snippets.characters>100000);
+ await assert.rejects(readProposalSource(async(_bytes,_format,start,unit)=>{start({engine:{name:'test'},total:1});unit({index:0,text:'',markdown:'',location:{page:1},tables:[],images:[],flags:[]});},{name:'scan.pdf',role:'tender',base64:Buffer.from('scan').toString('base64')}),/\u6587\u5b57/);
+});
+
+test("tender-first extraction sends only bounded snippets, reuses the same file result and creates no project",async()=>{
+ const root=mkdtempSync(join(tmpdir(),'bid-proposal-extract-')),service=make(root);let calls=0,sent='';
+ const original=service.assistant.extractProposal.bind(service.assistant);service.assistant.extractProposal=async(_principal,source)=>{calls++;sent=source;return {suggestions:[{field:'name',value:'Sample bid',quote:'Project name: Sample bid'}],source:'ai'};};
+ try{const file={name:'tender.md',role:'tender',base64:Buffer.from('Project name: Sample bid\nTender number: TN-01\n'+('Technical details\n'.repeat(10000))+'\nBid submission: 2026-12-10 09:30').toString('base64')};const first=await(await call(service,['host','proposal-extract-file'],'POST',{file})).json();assert.equal(first.suggestions[0].value,'Sample bid');assert.ok(first.document.excerptCharacters<=6000);assert.ok(first.document.characters>150000);assert.ok(sent.length<=6000);await call(service,['host','proposal-extract-file'],'POST',{file});assert.equal(calls,1);assert.equal((await service.runtime.listProjects()).length,0);assert.equal((await(await call(service,['proposal-draft'])).json()).value,null);
+ const numberA=(await(await call(service,['host','proposal-number'],'POST',{})).json()).number,numberB=(await(await call(service,['host','proposal-number'],'POST',{})).json()).number;assert.notEqual(numberA,numberB);assert.match(numberA,/^BID-\d{8}-\d{4}$/);
+ }finally{service.assistant.extractProposal=original;service.close();rmSync(root,{recursive:true,force:true});}
+});
+
+test("supplier presentation persists per version and anonymous mode clears supplier names", async () => {
+  const root = mkdtempSync(join(tmpdir(), "bid-supplier-presentation-")), service = make(root);
+  try {
+    const a = access(), project = await service.run(a, () => service.create("Presentation", a.entitlement));
+    let revision = 0;
+    for (const mode of ["on-demand", "named", "anonymous", "metrics", "providers"] as const) {
+      const response = await (await call(service, ["projects", project.id, "compilation-brief"], "PUT", {
+        revision, value: { ...DEFAULT_REQUIREMENTS, mode, providers: "Vendor A", brief: "Scoped writing" },
+      })).json();
+      revision = response.revision;
+      const saved = await (await call(service, ["projects", project.id, "compilation-brief"])).json();
+      assert.equal(saved.value.mode, mode);
+      assert.equal(saved.value.providers, ["anonymous", "metrics"].includes(mode) ? "" : "Vendor A");
+    }
+    await assert.rejects(call(service, ["projects", project.id, "compilation-brief"], "PUT", {
+      revision, value: { ...DEFAULT_REQUIREMENTS, mode: "unknown" },
+    }), /Invalid compilation/);
+    assert.equal((await (await call(service, ["projects", project.id, "compilation-brief"])).json()).revision, revision);
+  } finally { service.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test("version response scope choices preserve legacy scope and reject incomplete selection", () => {
+  const base = { label: "V01", ownerId: principal.sub, requirements: DEFAULT_REQUIREMENTS };
+  assert.equal(validateVersion({ ...base, scopeMode: "all", lot: "Stale scope" }).lot, "");
+  assert.equal(validateVersion({ ...base, scopeMode: "lots", lot: "Lot 2" }).lot, "Lot 2");
+  assert.equal(validateVersion({ ...base, lot: "Legacy response" }).scopeMode, "custom");
+  assert.equal(validateVersion({ ...base, scopeMode: "custom", lot: "Delivery only" }).lot, "Delivery only");
+  assert.throws(() => validateVersion({ ...base, scopeMode: "lots", lot: "" }));
+  assert.throws(() => validateVersion({ ...base, scopeMode: "other", lot: "" }));
 });

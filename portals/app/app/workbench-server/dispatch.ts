@@ -16,6 +16,7 @@ import { projectRecord } from "@bidproposal/shared/project-records";
 import { managedResource, updateResource, importResource, resourceReferences } from "./resource-management";
 import { resourceTypes, changeResourceTypes, rememberResourceMember, resourceMembers } from "./resource-configuration";
 import { allowChatTurn } from "../chat/rate-limit";
+import {createProposal,proposalDraft,projectConfiguration,saveProjectConfiguration,versionConfiguration,saveVersionConfiguration,reserveProposalNumber} from "./proposal-configuration";
 import { WorkbenchError, type WorkbenchAccess } from "./identity";
 
 // --- Explicit request and response boundary -------------------------------
@@ -192,6 +193,9 @@ export async function dispatch(
     return download(service, access, path[1]!);
   const host = path[0] === "host";
   const segments = host ? path.slice(1) : path;
+  if(segments.join("/")==="proposal-extract-file"&&method==="POST"){const body=await jsonBody(request,30*1024*1024),rate=allowChatTurn("proposal-file:"+access.principal.workspaceId+":"+access.principal.sub);if(!rate.allowed)throw new WorkbenchError(429,"RATE_LIMIT","Please wait before extracting again");return json(await service.extractProposalFile(body.file,access.principal,request.signal));}
+  if(segments.join("/")==="proposal-extract"&&method==="POST"){const body=await jsonBody(request,64*1024),rate=allowChatTurn("proposal-extract:"+access.principal.workspaceId+":"+access.principal.sub);if(!rate.allowed)throw new WorkbenchError(429,"RATE_LIMIT","Please wait before extracting again");return json(await service.assistant.extractProposal(access.principal,text(body,"source")));}
+  if(segments.join("/")==="proposal-number"&&method==="POST")return json(await service.configurationMutation(async()=>reserveProposalNumber(service)));
   if (segments[0] === "assistant") {
     const id = segments[1];
     if (method === "GET" && segments.length <= 2)
@@ -237,6 +241,7 @@ export async function dispatch(
     }
     return missing();
   }
+  if(segments[0]==="proposal-draft"&&segments.length===1&&["GET","PUT"].includes(method)){const body=method==="GET"?{}:await jsonBody(request,30*1024*1024);return json(await service.configurationMutation(async()=>proposalDraft(service,access.principal,method,body)));}
   if (segments[0] === "projects" && segments.length === 1) {
     if (method === "GET")
       return json({
@@ -263,9 +268,10 @@ export async function dispatch(
         elsewhere: 0,
       });
     if (method === "POST") {
-      const body = await jsonBody(request);
+      const body = await jsonBody(request,30*1024*1024);
       if (body.product !== undefined && body.product !== "bidproposal")
         return missing();
+      if(body.project!==undefined)return json(await service.configurationMutation(()=>createProposal(service,body,access)),201);
       return json(
         await service.create(text(body, "name"), access.entitlement, access.principal.displayName),
         201,
@@ -315,7 +321,7 @@ export async function dispatch(
 
   const projectPath = rest.join("/");
   const allowed = [
-    /^(?:project|grants|bindings|tool-policy|context|audit|archive|restore|export|state-request|state|files|library|library-selection|readings|jobs|tasks|renders|compilations|compilation-brief)$/,
+    /^(?:project|grants|bindings|tool-policy|context|audit|archive|restore|export|state-request|state|files|library|library-selection|readings|jobs|tasks|renders|compilations|compilation-brief|project-configuration|version-configuration)$/,
     /^documents\/[A-Za-z0-9_-]{1,80}$/,
     /^files\/[A-Za-z0-9_-]{1,100}$/,
     /^project\/transition$/,
@@ -376,6 +382,8 @@ const projectHandlers: Record<
   string,
   (context: ProjectRequest) => Promise<Response>
 > = {
+  "project-configuration": async({service,pid,method,request,access})=>{if(method==="GET")return json(await projectConfiguration(service,pid));if(method==="PUT"){const body=await jsonBody(request);return json(await service.configurationMutation(()=>saveProjectConfiguration(service,pid,body.value,int(body,"revision"),access.principal)));}return missing();},
+  "version-configuration": async({service,pid,method,request,access})=>{if(method==="GET")return json(await versionConfiguration(service,pid));if(method==="PUT"){const body=await jsonBody(request,30*1024*1024);return json(await service.configurationMutation(()=>saveVersionConfiguration(service,pid,body,access.principal)));}return missing();},
   project: projectRequest,
   compilations: compilationsRequest,
   "compilation-brief": compilationBriefRequest,
@@ -408,7 +416,7 @@ async function compilationsRequest({
   if (method === "PATCH")
     return json(await service.renameCompilation(pid, await jsonBody(request)));
   if (method === "POST") {
-    const body = await jsonBody(request);
+    const body = await jsonBody(request,30*1024*1024);
     return json(
       typeof body.retryId === "string"
         ? await service.retryCompilation(pid, body.retryId)

@@ -1,4 +1,6 @@
+@import "./proposal-setup.css";
 @import "./workspace.css";
+@import "./dialog-layout.css";
 /* B7 product presentation. Shared by browser and native host integrations. */
 .jadera-header {
   padding-inline: 24px;
@@ -1455,15 +1457,6 @@ button.jadera-reference-project:hover{color:var(--primary);text-decoration:under
 
 .jadera-resource-card .jadera-resource-latest{flex:none;padding:0 4px;font-size:10px;line-height:16px;font-weight:500;letter-spacing:.02em}
 
-.jadera-resource-import-dialog{width:min(520px,calc(100vw - 32px));max-width:520px}
-.jadera-resource-import-dialog form{display:flex;flex-direction:column;gap:20px;min-width:0;font-size:14px}
-.jadera-import-type{display:grid;grid-template-columns:80px minmax(0,1fr);gap:16px;align-items:center}
-.jadera-import-type select{height:32px}
-.jadera-import-picker{display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px;border:1px dashed var(--border);border-radius:var(--radius-md);background:var(--muted);min-width:0;text-align:center}
-.jadera-import-picker strong{max-width:100%;overflow-wrap:anywhere;font-size:14px;font-weight:500}
-.jadera-import-picker p{margin:0;color:var(--muted-foreground);font-size:12px}
-.jadera-resource-import-dialog footer{display:flex;justify-content:flex-end;gap:12px}
-.jadera-resource-import-dialog footer button{height:32px;min-height:32px;font-size:14px}
 .jadera-import-progress{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--muted-foreground)}
 .jadera-import-progress progress{width:80px}
 .jadera-creator-picker{max-width:360px;display:grid;gap:8px}
@@ -1476,12 +1469,6 @@ button.jadera-reference-project:hover{color:var(--primary);text-decoration:under
 .jadera-settings-table th,.jadera-settings-table td{padding:12px 16px;border-bottom:1px solid var(--border)}
 .jadera-settings-row-actions{display:flex;gap:12px}
 .jadera-settings-row-actions button{height:32px;font-size:12px}
-.jadera-type-dialog{max-width:440px}
-.jadera-type-dialog form,.jadera-type-dialog label{display:flex;flex-direction:column;gap:16px}
-.jadera-type-dialog label{gap:8px;font-size:14px}
-.jadera-type-dialog input,.jadera-type-dialog select{height:32px}
-.jadera-type-dialog footer{display:flex;justify-content:flex-end;gap:12px}
-.jadera-type-dialog footer button{height:32px;font-size:14px}
 .jadera-management-entries{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:24px}
 .jadera-management-entries>button{display:flex;align-items:center;gap:16px;text-align:left;border:1px solid var(--border);border-radius:var(--radius-md);padding:24px;background:var(--card)}
 .jadera-management-entries>button:hover{background:var(--muted)}

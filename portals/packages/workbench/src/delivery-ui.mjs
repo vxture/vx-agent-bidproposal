@@ -1,3 +1,4 @@
+import { configurationButton } from './configuration-link.mjs';
 /**
  * @package @bidproposal/workbench
  * @layer Presentation
@@ -141,7 +142,7 @@ export async function mountDelivery(bridge, workflow) {
       'muted',
     ),
   );
-  side.append(setting);
+
   const saver = autoSave(() => run.saveSettings(), {
     onState: (state, e) =>
       (saveState.textContent =
@@ -189,7 +190,10 @@ export async function mountDelivery(bridge, workflow) {
       'muted',
     ),
   );
-  side.append(headerFields);
+const configurationSummary = el('section', '', 'delivery-setting');
+  configurationSummary.append(el('h2',"\u6210\u679c\u914d\u7f6e"), el('p',run.settings.title), el('p',run.settings.template?.name || '\u6807\u51c6 A4 \u6392\u7248','muted'), configurationButton(bridge, () => saver.flush()));
+  if(typeof bridge.configure === 'function')side.append(configurationSummary);
+  else side.append(setting,headerFields);
   const preflight = el('details', '', 'delivery-checks');
   preflight.open = true;
   const checkSummary = el('summary', '\u4ea4\u4ed8\u524d\u68c0\u67e5'),
