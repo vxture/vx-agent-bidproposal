@@ -1,0 +1,34 @@
+/* Product-wide dialog composition; sizes and controls remain published DS variants. */
+.jadera-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  min-height: min(24rem, calc(100dvh - 48px));
+  max-height: calc(100dvh - 48px);
+  width: calc(100vw - 48px);
+  overflow-y: auto;
+  font-size: 14px;
+  line-height: 22px;
+}
+.jadera-dialog[data-dialog-layout="spacious"] {
+  min-height: min(32rem, calc(100dvh - 48px));
+}
+.jadera-dialog-header { flex: none; padding-inline-end: var(--space-xl); text-align: start; }
+.jadera-dialog > form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-lg);
+  min-height: 0;
+}
+.jadera-dialog [data-slot="field-label"] { font-size: 14px; line-height: 20px; }
+.jadera-dialog .jadera-dialog-footer {
+  flex: none;
+  margin-top: auto;
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--border);
+  gap: var(--space-sm);
+}
+.jadera-dialog [role="alert"] { color: var(--destructive-text); font-size: 12px; }
+.jadera-dialog [role="status"] { font-size: 12px; }
+.jadera-dialog .jadera-setup-resource-list { flex: 1; min-height: 0; overflow-y: auto; }

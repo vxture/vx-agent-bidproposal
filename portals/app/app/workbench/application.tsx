@@ -40,15 +40,14 @@ import {
   AssistantDock,
   WorkflowNavigation,
   CompilationSelector,
-  CompilationRequirements,
   useContainerWidth,
   type ProjectCardData,
 } from "@bidproposal/shared/presentation";
 import { ProjectWorkspace } from "./project-workspace";
+import {ProposalPage} from "./proposal-page";
 import { WorkspaceSearch } from "./workspace-search";
 import { SessionRecovery } from "./session-recovery";
 import { compilationRequest, useCompilations } from "./compilation-client";
-import { requirementsComplete } from "@bidproposal/shared/compilations";
 import { ResourceCollection } from "./resource-collection";
 import { assistantClient } from "./assistant-client";
 import { ResourceProgress } from "./resources";
@@ -212,11 +211,14 @@ function Workspace({ access }: { access: AccessState }) {
       : "product";
   const section = parts[3] && stages.includes(parts[3]) ? parts[3] : "analysis";
   const library = parts[0] === "#library" || parts[0] === "#knowledge",
+    proposalPage = parts[0] === "#projects" && !!parts[1],
     catalog = hash === "#projects",
     management = parts[0] === "#admin",
     adminPage = ["account", "members", "resource-types", "template-types"].includes(parts[1] || "")
       ? parts[1]!
       : "overview";
+  const proposalAssistant=proposalPage&&(parts[1]==="new"||parts[2]==="edit");
+  useEffect(()=>{if(proposalAssistant)setAssistantOpen(true);},[proposalAssistant,hash]);
   const [lastProject, setLastProject] = useState<string>();
   const user = "user" in access ? access.user : undefined;
   const lastKey =
@@ -238,6 +240,7 @@ function Workspace({ access }: { access: AccessState }) {
     }
     window.location.hash = href;
   }, []);
+  useEffect(()=>{if(projectId&&tab==="overview"&&logicalProjectId)navigate("#projects/"+logicalProjectId+"/versions/"+projectId);},[projectId,tab,logicalProjectId,navigate]);
   const projectsLoaded=useRef(false);
   const reload = useCallback(async (notify=false) => {
     try {
@@ -346,6 +349,7 @@ function Workspace({ access }: { access: AccessState }) {
         const parsed = productNavigation(event.data.items);
         if (parsed) setItems(parsed);
       }
+      if(event.data?.ns==="bid.configure"&&event.data.projectId===projectId&&logicalProjectId)navigate("#projects/"+logicalProjectId+"/versions/"+projectId+"/edit");
       if (
         event.data?.ns === "bid.review" &&
         event.data.projectId === projectId &&
@@ -359,7 +363,7 @@ function Workspace({ access }: { access: AccessState }) {
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
-  }, [projectId]);
+  }, [projectId,logicalProjectId,navigate]);
   useEffect(() => {
     if (!projectId || tab !== "product") return;
     if (!logicalProjectId) return;
@@ -411,11 +415,19 @@ function Workspace({ access }: { access: AccessState }) {
     }
     navigate("#ws/" + selectedId + "/product/" + resume);
   };
+  const openVersion=async(id:string)=>{
+    try {
+      const versions=await loadCompilations(id),origin=versions.items.find(item=>item.id===id)?.origin;
+      let resume:string=origin?.stage&&origin.stage!=="overview"?origin.stage:"analysis";
+      try{const saved=localStorage.getItem(lastKey+":"+id);if(saved&&stages.includes(saved))resume=saved;}catch{/* Use this version's configured starting stage. */}
+      navigate("#ws/"+id+"/product/"+resume);
+    }catch{navigate("#ws/"+id+"/product/analysis");}
+  };
   const page = projectId
     ? "business"
     : library
       ? "knowledge"
-      : catalog
+      : catalog || proposalPage
         ? "projects"
         : management
           ? "admin"
@@ -574,11 +586,6 @@ function Workspace({ access }: { access: AccessState }) {
               collapsed={collapsed}
               onToggle={() => setCollapsed(!collapsed)}
               pending={pending}
-              completeness={
-                compilation.brief
-                  ? requirementsComplete(compilation.brief.value)
-                  : undefined
-              }
               versionSelector={
                 <CompilationSelector
                   key={projectId}
@@ -589,7 +596,8 @@ function Workspace({ access }: { access: AccessState }) {
                   loading={compilation.loading}
                   failed={compilation.failed}
                   onReload={() => void compilation.reload()}
-                  onSelect={(id) => navigate("#ws/" + id + "/overview")}
+                  onSelect={(id) => navigate("#projects/"+logicalProjectId+"/versions/"+id)}
+                  onNew={()=>navigate("#projects/"+logicalProjectId+"/versions/new")}
                   onRetry={async (id) => {
                     const result = await compilationRequest<{
                       selectedId: string;
@@ -645,7 +653,7 @@ function Workspace({ access }: { access: AccessState }) {
           }
         >
           <div className="jadera-work-area" ref={workRegion.ref}>
-            {projectId ? (
+            {proposalPage ? <ProposalPage key={hash} route={hash} assistantOpen={assistantOpen} onAssistantClose={()=>setAssistantOpen(false)} currentPerson={{id:user!.sub,name:displayNameFor(user,"\u5f53\u524d\u6210\u5458"),avatarSrc:user?.picture||undefined}} onNavigate={navigate} onChanged={reload} onOpen={id=>void openVersion(id)}/> : projectId ? (
               <ProjectWorkspace
                 key={projectId}
                 api={api}
@@ -663,32 +671,8 @@ function Workspace({ access }: { access: AccessState }) {
                 versionLabel={versionLabel}
                 archived={projectArchived}
                 onProjectChanged={reload}
-                onRename={async (projectName) => {
-                  await compilationRequest(projectId, "compilations", {
-                    method: "PATCH",
-                    body: JSON.stringify({
-                      projectName,
-                      revision: compilation.data?.revision,
-                    }),
-                  });
-                  await compilation.reload();
-                  await reload();
-                }}
-                requirementsView={
-                  <CompilationRequirements
-                    key={projectId}
-                    snapshot={compilation.brief}
-                    loading={compilation.loading}
-                    failed={compilation.failed}
-                    versionLabel={versionLabel}
-                    readOnly={projectArchived}
-                    onReload={() => void compilation.reload()}
-                    onSave={async (value, revision) => {
-                      await compilation.save(value, revision);
-                      setPlanRefresh((count) => count + 1);
-                    }}
-                  />
-                }
+                onEditProject={()=>navigate("#projects/"+logicalProjectId+"/edit")}
+                onEditVersion={()=>navigate("#projects/"+logicalProjectId+"/versions/"+projectId+"/edit")}
               />
             ) : library || page === "templates" ? (
               <ResourceCollection
@@ -762,14 +746,8 @@ function Workspace({ access }: { access: AccessState }) {
                 state={state}
                 catalog={catalog}
                 currentId={lastProject}
-                onOpen={(id) => void open(id)}
-                onCreate={async (name) => {
-                  const value = await api.createProject(
-                    BRAND.productCode,
-                    name,
-                  );
-                  await open(value.id);
-                }}
+                onOpen={(id) => navigate("#projects/"+id)}
+                onCreate={()=>navigate("#projects/new")}
                 onCatalog={() => navigate("#projects")}
                 onReload={() => void reload()}
                 onContinue={
@@ -806,14 +784,14 @@ function Workspace({ access }: { access: AccessState }) {
                 }
               />
             )}
-            <AssistantDock
+            {!proposalAssistant&&<AssistantDock
               drawer={workRegion.width !== undefined && workRegion.width <= 1100}
               open={assistantOpen}
               onClose={() => setAssistantOpen(false)}
               client={assistantClient}
               projectId={projectId}
               projectName={projectName}
-            />
+            />}
             <PageScrollHint scopeRef={workRegion.ref} frameRef={frame} frameActive={!!projectId && tab === "product"}/>
           </div>
         </ShellPageContainer>

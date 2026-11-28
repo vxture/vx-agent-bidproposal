@@ -1,5 +1,14 @@
 # Agent entry point
 
+Release candidate 2026-11-28: owner accepted the five-step project/first-version
+creation flow and authorized implementation plus publication. Current working
+branch codex/project-version-creation retains all reviewed changes after v0.3.15.
+Project information is shared; bidder/authorized representative belong to each
+version. Drafts are private, schema-versioned and restore their active step. Final
+creation is validated, confirmation-gated and idempotent. No SQL/env/platform or
+RUYIN changes. Contract: docs/30-design/10-proposal-configuration.md. Evidence and
+remaining release gates: docs/70-workplan/220-resource-workbench.md.
+
 Live 2026-11-26: Web v0.3.10 / 0657777d deployed by protected run
 45792898664 after PR #51 and exact-main checks/Sonar passed. Platform already
 provides organization short name and logo claims; Jadera now consumes them.

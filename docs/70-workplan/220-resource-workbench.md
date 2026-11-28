@@ -599,3 +599,410 @@ outside the product release. No platform, worker01 or RUYIN checkout changes.
 The full platform member roster and Office session adapter remain unavailable;
 the product keeps the explicit known-member scope and fail-closed Office behavior.
 Local tests and DOM checks do not establish visual browser acceptance.
+
+## Project and compilation configuration separation (2026-11-28, local only)
+
+Owner approves an independent two-step creation flow: project information first,
+then the first compilation's configuration. Submit creates the project and V01
+together; intermediate input remains a scoped draft, never a project-list item.
+Subsequent versions use a dedicated version page without re-entering or changing
+project information. Project details are read-only with explicit project/version
+editing; the six execution stages remain separate from configuration.
+
+Project-wide fields include business number, full/short name, tender number,
+customer, bidder, responsible person, deadline and description. Compilation fields
+include label, responsible person, lot/scope, writing requirements, exact source
+and resource selections, source/start stage and delivery settings. Each version
+pins its own inputs; project edits do not rewrite historical delivery settings.
+Use published DS controls and content width, 32px controls, 14px labels and draft
+guards. Keep uploads in a dialog. Validate and persist both levels, enforce CAS,
+scope and idempotent initialization, and preserve legacy projects. Synchronize
+the existing local preview and HTML kit. No release is authorized for this batch.
+
+### Implementation and local verification
+
+Implemented a dedicated two-step project/first-version page, a separate subsequent
+version page, read-only project/version details and explicit editors for each level.
+Project information and version settings have separate persisted revisions. Initial
+creation reserves an idempotent container and hides interrupted initialization from
+project lists; retry after encrypted reopen completes the same project. Private
+workspace/member-scoped drafts remain outside the formal list. Version input pins,
+source originals, delivery settings and project snapshots remain version-local.
+Planning/writing receive the version's response scope and project snapshot; Web
+planning/export show a summary and link to the dedicated configuration editor.
+Native adapters retain their existing configuration surface until they expose that
+host navigation capability. Version details are separate from the six workflow steps.
+
+340 app tests, 115 shared workflow tests and seven desktop adapter tests pass;
+all workspace type checks and the Web workflow asset build pass. Focused tests
+cover drafts, scope, idempotency, interrupted creation/reopen, independent revisions,
+fixed resource pins, source originals and unchanged historical delivery snapshots.
+DOM/CSS interaction checks cover two-step state retention, upload dialog, draft
+save, creation confirmation, read-only details and subsequent version editing.
+These checks do not establish visual/pixel browser acceptance.
+
+The existing local preview uses the shared components with interaction-only project
+samples retained in the browser session. It does not write production projects.
+The real durable server path is covered by the service tests above. Existing
+knowledge/template preview data is retained. Vxtpl v2.0.0 now includes 46 offline
+examples and 129 checksummed files; five kit tests and the new two-step/standalone
+version interaction checks pass. No commit, push, PR, tag or deployment performed.
+
+### Creation form review (2026-11-28, local only)
+
+Owner requests project name/tender number, short name/editable automatic number,
+customer/agency, responsible person/bid time, then description in that row order.
+Move the side summary to a third Configuration summary tab. Open AI assistance
+by default. Pasted excerpts supply validated suggestions through the existing
+product gateway; apply blank fields automatically, preserve manual edits and
+require explicit selection for replacements. Source text is data, never commands.
+Extraction cannot create projects or guess missing facts. Distinguish local
+extraction demonstrations from live AI. Mirror the offline kit and local preview.
+No publication is authorized.
+
+### Free creation navigation and final validation (2026-11-28, local only)
+
+Remove prerequisite validation from all five creation tabs and Next actions,
+including native form constraints. Empty/incomplete configurations remain
+navigable and draftable. At Create proposal, collect project, first-version,
+file and output-format issues together, with links to the relevant step. Keep
+the tender requirement at final creation, confirmation, server-side validation,
+and retry protection before project/container writes. Mirror the offline kit.
+No publication is authorized.
+
+Implemented final aggregate validation in the shared configuration module and
+reused it before server creation writes. Tabs and Next no longer validate, and
+creation disables native form validation so hidden/required/range controls cannot
+block navigation. The final summary lists all detected issues with step links;
+failed creation focuses that list, and issue links focus the target step. Drafts
+accept incomplete values. Existing project/version editing behavior remains.
+
+Shared/Web type checks, ASCII and diff checks pass; all 28 service tests pass.
+The final-validation regression verifies missing tender rejection before a
+container or creation reservation exists, incomplete draft persistence, and the
+existing successful/idempotent creation and interrupted retry. DOM interactions
+verify empty tabs and Next across all five steps, invalid range/required values
+without intermediate blocking, six simultaneous issues, correction links/focus,
+retained values, removed-original revalidation and confirmed creation. Existing
+five-step and shared-heading/dialog interactions also pass. The offline example
+passes the same navigation/error/correction flow; all five kit tests and the
+46-example/129-file inventory pass. Preview rebuilt. These are DOM/CSS checks;
+browser pixel acceptance and publication are not included.
+
+### Shared creation presentation review (2026-11-28, local only)
+
+Unify five-step section headings through one DS-backed heading composition with
+icon, title, second-line description and end-aligned actions. Replace the zero-
+padding ghost-button step navigation with DS Tabs, including padded targets,
+keyboard navigation and retained validation. Use shared dialog layout adapters
+over DS DialogContent/Header/Footer for all five presentation modules that render
+dialogs: proposal setup, resource import, compilation controls, rename and type
+settings. Centralize spacing, viewport bounds and bottom actions; keep content
+and business behavior at each callsite. No new visual foundation or publication.
+
+Implemented ProposalSectionHeading over DS Stack/SectionHeader for every heading
+in the five-step flow, including tender and summary. All use icon/title/second-line
+description with consistent spacing; actions align with the description bottom.
+The step switcher now uses DS Tabs and padded 32px targets. Manual keyboard
+activation and explicit tab/panel associations remain. The earlier prerequisite
+validation is superseded by the final-only validation recorded above.
+
+WorkbenchDialogContent/Header/Footer centralize viewport-safe standard/spacious
+geometry, title spacing and bottom actions across all five dialog-rendering shared
+modules. Upload/import, resource selection, create/discard, rename, compilation
+create and type create/edit/delete use this composition; controls use DS xl and
+the upload selector retains DS action. Removed per-dialog width/footer overrides
+and the zero-padding legacy step styles. Offline kit mirrors shared heading/tab/
+panel presentation and its existing version/folder remains unchanged.
+
+Shared/Web types and diff checks pass. Local DOM/CSS interaction checks cover all
+five heading variants, DS tab padding and keyboard validation, tab/panel links,
+all listed dialogs and cancellation, upload/reselect/metadata, five-step field
+retention and final confirmation. Five kit tests, inventory and offline creation
+interaction pass. Browser pixel acceptance is not claimed. Rebuilt local preview;
+no commit, push or publication performed.
+
+Implemented five creation steps: project, first-version configuration, version
+resources, output format, summary. Steps retain the same draft object and only
+final confirmation creates the project/version. Section headers use DS icons.
+Response scope offers all lots, specified lots and custom scope, with mandatory
+details for the latter two and compatible reads of older free-text scopes.
+Six short controls use three columns, reducing by content-container width.
+
+Supplier presentation adds on-demand, named and anonymous options while accepting
+legacy metrics/providers values. On-demand supplies an explicit allowlist to the
+writing context; named includes specified suppliers; anonymous clears the supplier
+field, omits bidder identity from the model project context and carries an explicit
+anonymous-output instruction into planning and writing. No generated-document
+anonymity acceptance against a live model is claimed in this local UI batch.
+
+Shared/Web/workflow types pass. 27 service tests, all 116 workflow tests and the
+five offline-kit tests pass. Local DOM/CSS checks cover five-step navigation,
+material/format isolation, DS icon headings, three-column short controls, scope
+choices/validation, supplier selection/clearing, draft retention, step back and
+final confirmation. Matching offline interaction passes. Preview rebuilt locally;
+no commit, push, tag or publication performed.
+### Tender-first creation clarification (2026-11-28)
+
+Owner requires uploading the tender before entering project configuration. Add
+upload/read/extract at the start of step one, retain the file in the draft and
+first-version inputs, and require it before advancing. Deterministic local text
+retrieval selects only project metadata excerpts (maximum 6000 characters) for
+one AI extraction. Do not run analysis, planning or generation during creation.
+Cache extraction per workspace/member/file hash for 15 minutes to avoid repeat
+model calls. No model tokens are used by the offline document reader or keyword
+retrieval; this does not promise a fixed token saving or complete text extraction
+from scanned files. Parsing failure preserves the selected file and manual/paste
+fallback. A full requirement analysis remains a distinct later workflow task.
+### Tender-first local acceptance
+
+Implemented upload/read/extract at the beginning of step one with the requested
+field order, agency persistence, an editable reserved business number and default
+AI assistance. The third tab owns the former side summary. Model suggestions are
+validated against exact supplied quotes; blank-only application preserves manual
+changes, with explicit selection for replacement. Offline reader and deterministic
+retrieval do not invoke AI. Model input is limited to 6000 characters of selected
+metadata snippets, with duplicate lines removed. Same-member/file results reuse
+an in-memory 15-minute cache. Original files remain in the draft/first version.
+
+344 application tests, 115 workflow tests and seven desktop adapter tests pass;
+all workspace types pass. Focused tests cover grounded extraction, identity/write
+field rejection, explicit time normalization, bounded snippets, cached extraction,
+no project creation during parsing and unreadable-source refusal. Local DOM/CSS
+checks cover real Markdown upload/reading, field filling, manual protection,
+explicit replacement, default AI and the third summary tab. Local inference uses
+an explicitly labeled field-recognition demonstration; live gateway/model quality
+and browser pixel acceptance are not claimed. The offline kit's 46 examples,
+129-file checksums and five tests pass, plus matching interaction checks. No
+commit, push or publication performed; existing preview resources are retained.
+
+### Creation controls review (2026-11-28, local only)
+
+Rename step one to Create project. Consolidate supported formats, size limit and
+metadata extraction scope into one upload subtitle. Move editable automatic-number
+guidance to a keyboard-accessible DS tooltip, preserving two-column alignment.
+Use the published DS DatePicker with a time Input, retaining the existing time
+when changing the date and clearing both together. Replace owner native selects
+with DS Select plus UserAvatar/display names for project and version owners.
+Preserve historical owner references without displaying internal identifiers.
+Reserve at least 48px below footer actions with device-safe-area support. Mirror
+these controls and rules in the existing offline kit. No publication authorized.
+
+### Field composition and compact footer review (2026-11-28, local only)
+
+The wrapped file-purpose label shrank because DS Label is an inline label with
+flex layout, not a form-field container. The installed DS already provides Field
+and FieldLabel, including a labeled grid orientation for full-width controls.
+Migrate 25 wrapped controls across project/version setup, compilation controls,
+resource import, rename and type configuration to these published components.
+Keep checkbox labels as inline labels and connect field labels to control IDs.
+Use FieldLabel's built-in hint for automatic-number guidance.
+
+Keep draft feedback inside the action row immediately before Save draft, with
+single-line truncation and full-text title. It must not add a form row after save.
+Project description starts at one 32px row and grows with content or width changes,
+including extracted text; clearing collapses it again. Reduce field/section gaps
+while retaining at least 48px below actions. Mirror the existing HTML kit locally.
+
+Shared and Web type checks pass. Local DOM/CSS interaction checks cover the six
+creation corrections, avatar/member selection, keyboard tooltip, DS calendar
+date/time preservation and clear, FieldLabel/control association, inline draft
+feedback without new form rows, one-line description growth/clear, original-file
+upload and the third summary tab. Source remains ASCII and diff checks pass.
+The offline kit passes its five tests, 46-example/129-file inventory and matching
+creation interaction checks. Preview is rebuilt at the existing local address;
+these checks do not establish browser pixel acceptance. No publication performed.
+
+### Published DS control sizes (2026-11-28, local only)
+
+Owner clarifies that DS supports 32px controls directly; default 24px is not a
+component limitation. Use Button/FileTrigger size="xl" (32px/label typography),
+the public control-xl/label utilities for NativeSelect, DialogContent width="lg"
+and DialogFooter. Remove local import-dialog width, form spacing, select height
+and footer button height/font definitions. Apply the same published sizing to
+tender upload and the existing resource/template import dialog. No new base
+component, DS source modification or release is required.
+
+Shared/Web types and diff checks pass. Local DOM/CSS checks verify tender and
+template import use the published lg dialog width, xl file/action controls,
+control-xl select and DS footer. Open/cancel interaction passes; obsolete custom
+width/height/font selectors are absent. Offline kit inventory and five tests pass.
+Browser pixel acceptance remains with the owner; changes are local and unpublished.
+
+### Project information heading actions (2026-11-28, local only)
+
+Move the first-step Cancel, Save draft and Next actions into DS SectionHeader's
+action slot beside Check project information. Its description slot owns the
+project-wide scope text on the second line. Retain inline draft/error feedback
+before Save draft, with single-line truncation. Render one action group only;
+remove the first-step duplicate bottom footer and preserve content-bottom safety
+space. Project editing uses the same heading; later steps keep their existing
+step actions. Mirror the current offline kit without publishing.
+
+Shared/Web type checks pass. Local interaction checks verify DS title/action
+placement, second-row scope text, one xl action group, inline draft status, tender
+upload and step forward/back with retained fields. Offline heading/creation
+interaction, five kit tests and the 46-example/129-file inventory pass. These
+are DOM/CSS checks, not browser pixel acceptance. Preview is rebuilt locally.
+
+### Heading grid, AI seam and scroll guidance (2026-11-28, local only)
+
+Use the supplied Yucer screenshot as a visual reference for a full-width global
+header with the AI dock beginning immediately below it. In Jadera, remove the
+proposal wrapper's duplicate left border and keep ShellDock as the border owner.
+Scope the proposal dock to static positioning so common narrow-screen drawer CSS
+cannot detach it from its own column. Both general chat and proposal assistance
+use the published ShellHeader lg slot layout (56px), without competing custom
+height/padding rules. Align proposal AI body insets to the same semantic spacing.
+
+Replace the SectionHeader internal grid-row override with a DS Stack end-aligned
+business layout: the untouched SectionHeader is the left column and actions the
+right. Hide empty feedback so it does not create a double gap between buttons.
+Retain native overflow scrolling in the proposal main page, hide its system
+scrollbar and use the existing framework PageScrollHint for more/end guidance.
+No Yucer source changes, production data writes or publication are included.
+
+Shared/Web type checks and diff checks pass. DOM/CSS interaction checks verify
+untouched SectionHeader internals, the end-aligned outer Stack, hidden empty
+feedback, both AI ShellHeader instances, one dock border and static proposal dock
+positioning. Simulated main scrolling switches the framework hint between more
+and end, centered on main content rather than the AI pane. AI scrolling does not
+change the main hint. Draft saving, tender upload, manual field retention and step
+forward/back still pass. Offline interaction, five kit tests and inventory pass.
+These are not browser pixel checks. Preview CSS hot updates now require the script
+revision to match, preventing new styles from being paired with an old DOM during
+structural updates; the existing Load update action keeps those changes together.
+
+First-step tender upload no longer shows File purpose or its fixed disabled
+selector. The entry point already fixes the tender role; later version-original
+upload keeps editable role selection. The information section heading is Project
+information, without the Check prefix. Mirrored in the local offline example.
+
+The tender section title is Tender file; upload/change remain action labels.
+Its file metadata and extraction feedback use the same grid text column as the
+title, including narrow-screen button wrapping. Fixed-purpose tender intake hides
+the redundant role row; subsequent version-original intake keeps role selection.
+
+### Upload empty-state review (2026-11-28, local only)
+
+Owner requests a generous upload dialog with the published DS EmptyState, icon,
+compact centered file selection action and a bottom action row. Replace the
+full-width FileTrigger and hand-written resource picker with DS EmptyState for
+both proposal originals and resource/template import. Use the existing DS action
+size (48px) for the file selector and keep selected filename/size in the state
+content, never as a stretched button label. Retain lg dialog width and provide
+viewport-bounded 512px minimum layout, flexible body and bottom-aligned DS footer.
+Keep file limits, role/type selection, validation and final upload behavior.
+Mirror the local offline example and do not publish.
+
+Shared/Web type checks and diff checks pass. Local DOM/CSS checks verify DS
+EmptyState icon/content and action-size selector without full-width styling,
+selected filename/size, bottom DS footer, tender upload/extraction, reopen reset
+and shared template import. The full five-step creation interaction still passes.
+Offline five-step interaction, inventory and five kit tests pass. Browser pixel
+acceptance is not claimed. Preview rebuilt; no publication performed.
+
+### Version configuration review (2026-11-28, local only)
+
+Owner requests response-scope choices under This-version writing configuration,
+three short controls per row, four-character figure labels, Supplier presentation
+with on-demand/named/anonymous behavior, and Writing requirements without a repeated
+version prefix. Use DS SectionHeader and icons for the setup sections. Separate
+this-version resources as creation step three, output format as step four and
+move the summary to step five. Retain version-local persistence, drafts and final
+creation confirmation; preserve legacy saved writing modes when reading them.
+Supplier presentation must reach planning/writing context, not only the labels.
+No publication is authorized.
+
+### Stable creation actions (2026-11-28, local only)
+
+Use one bottom action area for all five creation steps, outside the scrolling
+content and confined to the main column. Remove the first-step heading exception.
+Keep a stable primary-button width, a disabled Previous action on step one, and
+inline status before Save draft. Reserve footer space in the layout rather than
+covering fields or AI content. Narrow layouts use the same two action rows across
+steps. Preserve free navigation, final validation, drafts and confirmation.
+Mirror the offline kit and do not publish.
+
+Implemented one layout-reserved footer outside the main scroll container. All
+five steps retain the same action nodes, primary width and Previous slot; the
+external submit button follows the active panel's form. Footer controls, divider
+and background use the same content-width container and horizontal insets as the
+page. The footer does not span the AI column or overlay fields. Section content
+now starts beneath heading text using the DS icon-width plus gap; the icon hangs
+in the left column across fields, materials, formats, summary and feedback.
+
+The local preview update action previously returned silently when dirty-page
+guards rejected refresh. Explicit update now checkpoints an incomplete creation
+draft before navigation, waits for the saved state and uses a revision URL while
+preserving route/query. Busy readers and failed checkpoints retain the page and
+report a retryable reason. Normal refresh/navigation still protect unsaved data;
+later edits restore protection. This does not change production refresh behavior.
+
+Shared/Web type checks and diff checks pass. DOM interactions verify one stable
+footer and submit association across all five steps, free navigation, final
+aggregate validation/confirmation, draft checkpoint before unload, failure
+retention and restored guards after edits. The update-client simulation verifies
+checkpoint ordering, revised-URL navigation and visible retry errors. Five kit
+tests, inventory and offline final-creation interactions pass. Browser control is
+unavailable in this chat, so in-app click/pixel acceptance remains unverified.
+Local preview rebuilt; no publication performed.
+
+### Version-local bid identity (2026-11-28, local only)
+
+Move Bidder and Authorized representative to the version configuration step.
+The First compilation version section keeps version name/owner on row one and
+Bidder/Authorized representative as the two items on row two (owner refinement).
+Both belong to each compilation version, not shared project information or an
+editable summary. Persist and validate them with version settings, show them
+read-only in the summary/details, and pass the chosen version values to planning
+and writing. Legacy bidder values fall back from the frozen version snapshot;
+an explicitly cleared value stays empty. Branches may set their own identity
+without altering earlier versions. Anonymous writing excludes both identities
+from its structured context. Mirror the offline kit; do not publish.
+
+Implemented version-owned bidder/authorizedRepresentative fields, length checks,
+read-only summaries/details and legacy draft/frozen-snapshot fallback. Project
+editing preserves historic data without offering the legacy bidder as shared
+configuration. New creation, version edits and stage branches write the selected
+identity to versionInformation in the plan, and identity changes invalidate plan
+approval. Writing tasks carry the selected version identity, while anonymous
+structured context omits both fields and legacy project identity keys.
+
+Shared/Web type checks pass. All 29 service tests and 14 focused planning/writing
+tests pass, including version isolation, stage branching, legacy snapshot fallback,
+clear/save/reopen, final field limits and writing-context identity. DOM checks
+verify the exact four-field order (two columns), version draft persistence,
+read-only summary and legacy draft recovery without refilling explicitly cleared
+values. Five kit tests, inventory and offline final-creation checks pass. Local
+preview and kit updated; no publication. Pixel acceptance remains user-reviewed.
+
+## Creation-flow implementation and release authorization (2026-11-28)
+
+Owner accepts the creation flow and authorizes completing the necessary data
+structures and publishing the accumulated project/version creation changes.
+This supersedes local-only restrictions for the changes after v0.3.15. Retain the
+five-step UI and version-local identity. Add versioned encrypted-document records,
+bounded draft shape normalization and restored draft step, formal field ownership
+and endpoint/persistence documentation, regression verification and the existing
+protected PR/main/tag/environment release path. No platform, worker01, RUYIN or
+production schema/configuration changes. Preserve all existing project records,
+original files, resources and historical output; snapshot the current state and
+retain the v0.3.15 rollback image before deployment.
+
+Implementation verification: the draft and project/version/reservation records now
+carry schemaVersion 1; legacy reads normalize without overwriting the originals.
+Draft step is saved and restored, unknown fields are discarded and malformed
+shapes cannot be persisted. Empty required fields and incomplete final ranges
+remain draftable. Formal storage and API contract: 30-design/10-proposal-configuration.md.
+All 472 unique tests pass (349 app, 116 workflow, 7 native adapters), all package
+types and six governance checks pass; the focused 30 service tests include draft
+normalization. The production baseline is healthy v0.3.15 / 99ffde9d. Local host
+SSH timed out, so direct per-record production inventory is unavailable. Release
+uses the existing protected workflow and retained volumes, with no schema/env
+changes. Protected CI/build, exact-main verification and live acceptance follow.
+
+PR #63 first CI build and Sonar passed. The Linux test scan additionally included
+the newly tracked CSS file and caught a missing --bidproposal- custom-property
+prefix; corrected --bidproposal-section-inset without changing the layout or
+weakening the existing check. Focused design-system tests pass; CI rerun follows.

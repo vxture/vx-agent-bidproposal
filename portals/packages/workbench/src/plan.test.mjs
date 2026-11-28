@@ -8,6 +8,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PlanSession } from './plan.mjs';
+
+test('supplier presentation is version-local, anonymous context omits identity, and legacy modes remain readable', () => {
+  const plan = new PlanSession({});
+  const matrix = { dirty: false, revision: 1, rows: [{ id: 'r1', category: 'technical', text: 'Response', confirmed: true }] };
+  plan.value.projectInformation = { name: 'Project', bidder: 'Legacy Bidder', authorizedRepresentative: 'Legacy Person' };
+  plan.value.versionInformation = { bidder: 'Private Bidder', authorizedRepresentative: 'Version Person' };
+  plan.change('mode', 'named');
+  plan.change('providers', 'Vendor A: platform');
+  let configuration = plan.context(matrix).configuration;
+  assert.equal(configuration.supplierPresentation.kind, 'named');
+  assert.equal(configuration.providers, 'Vendor A: platform');
+  assert.deepEqual(configuration.version, { bidder: 'Private Bidder', authorizedRepresentative: 'Version Person' });
+  assert.equal('bidder' in configuration.project, false);
+  assert.equal('authorizedRepresentative' in configuration.project, false);
+  plan.change('mode', 'on-demand');
+  configuration = plan.context(matrix).configuration;
+  assert.equal(configuration.supplierPresentation.allowedSuppliers, 'Vendor A: platform');
+  assert.match(configuration.supplierPresentation.instruction, /anonymize every other/);
+  plan.change('mode', 'anonymous');
+  assert.equal(plan.value.providers, '');
+  configuration = plan.context(matrix).configuration;
+  assert.equal(configuration.supplierPresentation.kind, 'anonymous');
+  assert.match(configuration.supplierPresentation.instruction, /do not reveal any supplier identity/);
+  assert.equal('providers' in configuration, false);
+  assert.equal('bidder' in configuration.project, false);
+  assert.equal('authorizedRepresentative' in configuration.project, false);
+  assert.equal('version' in configuration, false);
+  assert.equal(plan.value.versionInformation.authorizedRepresentative, 'Version Person');
+  assert.equal(plan.value.projectInformation.bidder, 'Legacy Bidder');
+  plan.change('mode', 'providers');
+  assert.equal(plan.context(matrix).configuration.supplierPresentation.kind, 'named');
+  plan.change('mode', 'metrics');
+  assert.equal(plan.context(matrix).configuration.supplierPresentation.allowedSuppliers, '');
+});
 test('bounded chapter tasks, approval invalidation, metrics exclusion and revision preservation', async () => {
   let data;
   const bridge = {
@@ -177,6 +211,7 @@ test('writing handoff requires saved approval and pins isolated chapter source s
     ],
   };
   p.build(matrix);
+  p.value.versionInformation = { bidder: 'Writing Bidder', authorizedRepresentative: 'Writing Representative' };
   assert.throws(() => p.writingTasks(matrix), /confirm/);
   p.approve(matrix);
   assert.throws(() => p.writingTasks(matrix), /confirm/);
@@ -186,6 +221,7 @@ test('writing handoff requires saved approval and pins isolated chapter source s
   assert.equal(tasks[0].requirementsRevision, 3);
   assert.equal(tasks[0].requirements[0].quote, 'Backup daily');
   assert.equal('providers' in tasks[0].configuration, false);
+  assert.deepEqual(tasks[0].configuration.version, { bidder: 'Writing Bidder', authorizedRepresentative: 'Writing Representative' });
   tasks[0].requirements[0].text = 'changed';
   tasks[0].configuration.pages = 1;
   assert.equal(matrix.rows[0].text, 'Daily backup');
@@ -240,4 +276,13 @@ test('planning intent and model explanation survive adoption without changing qu
     ),
   );
   assert.equal(p.encode(), before);
+});
+
+test('version response scope and project snapshot reach planning and writing without live project changes',()=>{
+ const plan=new PlanSession({}),matrix={dirty:false,revision:1,rows:[{id:'R1',category:'technical',confirmed:true,text:'Delivery'}]};
+ plan.value.responseScope='Lot A only';plan.value.projectInformation={name:'Frozen project',bidder:'Original bidder'};
+ const snapshot=plan.context(matrix);assert.equal(snapshot.configuration.responseScope,'Lot A only');assert.equal(snapshot.configuration.version.bidder,'Original bidder');assert.equal('bidder' in snapshot.configuration.project,false);
+ plan.value.versionInformation={bidder:'',authorizedRepresentative:''};assert.equal('version' in plan.context(matrix).configuration,false,'explicitly cleared identity does not reappear from a legacy snapshot');
+ plan.value.versionInformation={bidder:'x'.repeat(161)};assert.throws(()=>plan.context(matrix),/identity/);delete plan.value.versionInformation;
+ plan.value.responseScope='x'.repeat(501);assert.throws(()=>plan.context(matrix),/scope/);
 });

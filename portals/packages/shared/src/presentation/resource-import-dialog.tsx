@@ -1,14 +1,18 @@
 "use client";
 import {
+  WorkbenchDialogContent as DialogContent,
+  WorkbenchDialogHeader as DialogHeader,
+  WorkbenchDialogFooter as DialogFooter,
+} from "./dialog-layout";
+import {
   Button,
-  Icon,
+  Field,
+  FieldLabel,
+  EmptyState,
   Dialog,
-  DialogContent,
-  DialogHeader,
   DialogTitle,
   DialogDescription,
   FileTrigger,
-  Label,
   NativeSelect,
 } from "@vxture/design-system";
 import { FILE_ACCEPT } from "../file-formats";
@@ -50,6 +54,8 @@ export function ResourceImportDialog({
       }}
     >
       <DialogContent
+        width="lg"
+        layout="spacious"
         className="jadera-resource-import-dialog"
         onInteractOutside={(e) => {
           if (busy) e.preventDefault();
@@ -66,15 +72,20 @@ export function ResourceImportDialog({
           </DialogDescription>
         </DialogHeader>
         <form
+          className="flex min-w-0 flex-1 flex-col gap-lg text-body"
           onSubmit={(e) => {
             e.preventDefault();
             if (file && !busy) onSubmit();
           }}
         >
           {types && (
-            <Label className="jadera-import-type">
-              {"\u8d44\u6599\u7c7b\u578b"}
+            <Field orientation="labeled" labelWidth="sm">
+              <FieldLabel htmlFor={"resource-import-dialog-field-0"}>
+                {"\u8d44\u6599\u7c7b\u578b"}
+              </FieldLabel>
               <NativeSelect
+                id={"resource-import-dialog-field-0"}
+                className="h-control-xl text-label"
                 value={category}
                 disabled={busy || !onCategory}
                 onChange={(e) => onCategory?.(e.target.value)}
@@ -85,29 +96,35 @@ export function ResourceImportDialog({
                   </option>
                 ))}
               </NativeSelect>
-            </Label>
+            </Field>
           )}
-          <div className="jadera-import-picker">
-            <Icon name="file-text" size="lg" />
-            <strong>
-              {file
-                ? file.name
-                : "\u9009\u62e9\u8981\u4e0a\u4f20\u7684\u6587\u4ef6"}
-            </strong>
-            <p>
-              {file
+          <EmptyState
+            className="min-w-0 flex-1"
+            icon="file-text"
+            title={
+              <span className="break-all">
+                {file
+                  ? file.name
+                  : "\u9009\u62e9\u8981\u4e0a\u4f20\u7684\u6587\u4ef6"}
+              </span>
+            }
+            description={
+              file
                 ? (file.size / 1024 / 1024).toFixed(2) + " MiB"
-                : "Office\u3001PDF\u3001Markdown\u3001\u56fe\u7247 \u00b7 \u6700\u5927 20 MiB"}
-            </p>
-            <FileTrigger
-              accept={FILE_ACCEPT}
-              disabled={busy}
-              onSelect={(files) => onFile(files[0])}
-              variant="outline"
-            >
-              {file ? "\u91cd\u65b0\u9009\u62e9" : "\u9009\u62e9\u6587\u4ef6"}
-            </FileTrigger>
-          </div>
+                : "Office\u3001PDF\u3001Markdown\u3001\u56fe\u7247 \u00b7 \u6700\u5927 20 MiB"
+            }
+            action={
+              <FileTrigger
+                accept={FILE_ACCEPT}
+                disabled={busy}
+                onSelect={(files) => onFile(files[0])}
+                variant="outline"
+                size="action"
+              >
+                {file ? "\u91cd\u65b0\u9009\u62e9" : "\u9009\u62e9\u6587\u4ef6"}
+              </FileTrigger>
+            }
+          />
           {error && <p role="alert">{error}</p>}
           {busy && (
             <div role="status" className="jadera-import-progress">
@@ -117,8 +134,9 @@ export function ResourceImportDialog({
               </span>
             </div>
           )}
-          <footer>
+          <DialogFooter className="mt-auto pt-lg">
             <Button
+              size="xl"
               type="button"
               variant="ghost"
               disabled={busy}
@@ -127,6 +145,7 @@ export function ResourceImportDialog({
               {"\u53d6\u6d88"}
             </Button>
             <Button
+              size="xl"
               type="submit"
               disabled={busy || !file || (!!types && !category)}
             >
@@ -134,7 +153,7 @@ export function ResourceImportDialog({
                 ? "\u4e0a\u4f20\u4e2d\u2026"
                 : submitLabel || "\u786e\u8ba4\u4e0a\u4f20"}
             </Button>
-          </footer>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

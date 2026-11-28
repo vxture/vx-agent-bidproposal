@@ -114,6 +114,9 @@ export function createRuntime({
           };
     },
     review,
+    configure() {
+      window.parent.postMessage({ns:"bid.configure",projectId},page.origin);
+    },
     onStage: (listener) => navigation.subscribe(listener),
     navigate: (section) => navigation.select(section),
     replayNavigation: () => navigation.replay(),

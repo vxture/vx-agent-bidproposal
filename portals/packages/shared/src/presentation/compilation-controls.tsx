@@ -1,14 +1,19 @@
 "use client";
-import { useState } from "react";
+import {
+  WorkbenchDialogContent as DialogContent,
+  WorkbenchDialogHeader as DialogHeader,
+  WorkbenchDialogFooter as DialogFooter,
+} from "./dialog-layout";
+import { useState, type ReactNode } from "react";
 import {
   Button,
+  Field,
+  FieldLabel,
   Icon,
   Popover,
   PopoverTrigger,
   PopoverContent,
   Dialog,
-  DialogContent,
-  DialogHeader,
   DialogTitle,
   DialogDescription,
   Input,
@@ -25,26 +30,32 @@ import {
   type CompilationList,
   type CompilationBrief,
   type WritingRequirements,
+  supplierMode,
 } from "../compilations";
-import {useRefreshGuard} from "./page-refresh";
+import { useRefreshGuard } from "./page-refresh";
 import { NameDialog } from "./name-dialog";
 
 export function RequirementsFields({
   value,
   onChange,
   disabled,
+  scopeControl,
 }: {
   value: WritingRequirements;
   onChange: (value: WritingRequirements) => void;
   disabled?: boolean;
+  scopeControl?: ReactNode;
 }) {
   const set = (key: keyof WritingRequirements, v: string | number) =>
     onChange({ ...value, [key]: v });
   return (
     <fieldset disabled={disabled} className="jadera-requirements-fields">
-      <Label>
-        {"\u76ee\u6807\u9875\u6570"}
+      <Field orientation="labeled" labelWidth="sm">
+        <FieldLabel htmlFor={"compilation-controls-field-0"}>
+          {"\u76ee\u6807\u9875\u6570"}
+        </FieldLabel>
         <Input
+          id={"compilation-controls-field-0"}
           aria-label={"\u76ee\u6807\u9875\u6570"}
           type="number"
           min={1}
@@ -52,10 +63,13 @@ export function RequirementsFields({
           value={value.pages}
           onChange={(e) => set("pages", Number(e.target.value))}
         />
-      </Label>
-      <Label>
-        {"\u6807\u4e66\u7c7b\u578b"}
+      </Field>
+      <Field orientation="labeled" labelWidth="sm">
+        <FieldLabel htmlFor={"compilation-controls-field-1"}>
+          {"\u6807\u4e66\u7c7b\u578b"}
+        </FieldLabel>
         <NativeSelect
+          id={"compilation-controls-field-1"}
           aria-label={"\u6807\u4e66\u7c7b\u578b"}
           value={value.volume}
           onChange={(e) => set("volume", e.target.value)}
@@ -64,22 +78,29 @@ export function RequirementsFields({
           <option value="technical">{"\u6280\u672f\u6807"}</option>
           <option value="commercial">{"\u5546\u52a1\u6807"}</option>
         </NativeSelect>
-      </Label>
-      <Label>
-        {"\u56fe\u8868\u5bc6\u5ea6"}
+      </Field>
+      {scopeControl}
+      <Field orientation="labeled" labelWidth="sm">
+        <FieldLabel htmlFor={"compilation-controls-field-2"}>
+          {"\u56fe\u8868\u5bc6\u5ea6"}
+        </FieldLabel>
         <NativeSelect
+          id={"compilation-controls-field-2"}
           aria-label={"\u56fe\u8868\u5bc6\u5ea6"}
           value={value.figures}
           onChange={(e) => set("figures", e.target.value)}
         >
-          <option value="none">{"\u4ee5\u6587\u5b57\u4e3a\u4e3b"}</option>
+          <option value="none">{"\u6587\u5b57\u4e3a\u4e3b"}</option>
           <option value="selective">{"\u9002\u91cf\u56fe\u8868"}</option>
           <option value="rich">{"\u4e30\u5bcc\u56fe\u8868"}</option>
         </NativeSelect>
-      </Label>
-      <Label>
-        {"\u8d28\u91cf\u76ee\u6807"}
+      </Field>
+      <Field orientation="labeled" labelWidth="sm">
+        <FieldLabel htmlFor={"compilation-controls-field-3"}>
+          {"\u8d28\u91cf\u76ee\u6807"}
+        </FieldLabel>
         <NativeSelect
+          id={"compilation-controls-field-3"}
           aria-label={"\u8d28\u91cf\u76ee\u6807"}
           value={value.quality}
           onChange={(e) => set("quality", e.target.value)}
@@ -89,40 +110,84 @@ export function RequirementsFields({
           <option value="high">{"\u8f83\u9ad8"}</option>
           <option value="very-high">{"\u66f4\u9ad8"}</option>
         </NativeSelect>
-      </Label>
-      <Label>
-        {"\u7f16\u5236\u65b9\u5f0f"}
+      </Field>
+      <Field orientation="labeled" labelWidth="sm">
+        <FieldLabel htmlFor={"compilation-controls-field-4"}>
+          {"\u4f9b\u5e94\u5546\u5448\u73b0"}
+        </FieldLabel>
         <NativeSelect
-          aria-label={"\u7f16\u5236\u65b9\u5f0f"}
-          value={value.mode}
+          id={"compilation-controls-field-4"}
+          aria-label={"\u4f9b\u5e94\u5546\u5448\u73b0"}
+          value={supplierMode(value.mode)}
           onChange={(e) =>
             onChange({
               ...value,
               mode: e.target.value as WritingRequirements["mode"],
-              providers: "",
+              providers: e.target.value === "anonymous" ? "" : value.providers,
             })
           }
         >
-          <option value="metrics">{"\u6309\u6307\u6807\u54cd\u5e94"}</option>
-          <option value="providers">
-            {"\u6309\u4f9b\u5e94\u65b9\u7ec4\u7ec7"}
+          <option value="on-demand">
+            {"\u6309\u9700 \u00b7 \u4f53\u73b0\u90e8\u5206\u4f9b\u5e94\u5546"}
+          </option>
+          <option value="named">
+            {"\u660e\u6807 \u00b7 \u4f53\u73b0\u5177\u4f53\u4f9b\u5e94\u5546"}
+          </option>
+          <option value="anonymous">
+            {
+              "\u6697\u6807 \u00b7 \u4e0d\u4f53\u73b0\u4efb\u4f55\u4f9b\u5e94\u5546"
+            }
           </option>
         </NativeSelect>
-      </Label>
-      {value.mode === "providers" && (
-        <Label className="jadera-requirements-wide">
-          {"\u4f9b\u5e94\u65b9\u4e0e\u5206\u5de5"}
+      </Field>
+      {supplierMode(value.mode) !== "anonymous" && (
+        <Field
+          orientation="labeled"
+          labelWidth="sm"
+          className="jadera-requirements-wide"
+        >
+          <FieldLabel htmlFor={"compilation-controls-field-5"}>
+            {supplierMode(value.mode) === "on-demand"
+              ? "\u5141\u8bb8\u5448\u73b0\u7684\u4f9b\u5e94\u5546"
+              : "\u4f9b\u5e94\u5546\u4e0e\u5206\u5de5"}
+          </FieldLabel>
           <Textarea
+            id={"compilation-controls-field-5"}
+            aria-label={
+              supplierMode(value.mode) === "on-demand"
+                ? "\u5141\u8bb8\u5448\u73b0\u7684\u4f9b\u5e94\u5546"
+                : "\u4f9b\u5e94\u5546\u4e0e\u5206\u5de5"
+            }
+            rows={2}
+            placeholder={
+              supplierMode(value.mode) === "on-demand"
+                ? "\u586b\u5199\u53ef\u4ee5\u5448\u73b0\u7684\u4f9b\u5e94\u5546\uff1b\u672a\u5217\u51fa\u7684\u4f9b\u5e94\u5546\u4f7f\u7528\u4e2d\u6027\u79f0\u547c"
+                : "\u586b\u5199\u5177\u4f53\u4f9b\u5e94\u5546\u53ca\u5176\u5206\u5de5"
+            }
             maxLength={4000}
             value={value.providers}
-            onChange={(e) => set("providers", e.target.value)}
+            onChange={(e) =>
+              onChange({
+                ...value,
+                mode: supplierMode(value.mode),
+                providers: e.target.value,
+              })
+            }
           />
-        </Label>
+        </Field>
       )}
-      <Label className="jadera-requirements-wide">
-        {"\u672c\u7248\u7f16\u5236\u8981\u6c42"}
+      <Field
+        orientation="labeled"
+        labelWidth="sm"
+        className="jadera-requirements-wide"
+      >
+        <FieldLabel htmlFor={"compilation-controls-field-6"}>
+          {"\u7f16\u5236\u8981\u6c42"}
+        </FieldLabel>
         <Textarea
-          rows={5}
+          id={"compilation-controls-field-6"}
+          aria-label={"\u7f16\u5236\u8981\u6c42"}
+          rows={3}
           maxLength={4000}
           value={value.brief}
           placeholder={
@@ -130,7 +195,7 @@ export function RequirementsFields({
           }
           onChange={(e) => set("brief", e.target.value)}
         />
-      </Label>
+      </Field>
     </fieldset>
   );
 }
@@ -146,6 +211,7 @@ export function CompilationSelector({
   onRetry,
   readOnly = false,
   onRename,
+  onNew,
 }: {
   data?: CompilationList;
   selectedId: string;
@@ -166,6 +232,7 @@ export function CompilationSelector({
   onRetry?: (id: string) => Promise<void>;
   readOnly?: boolean;
   onRename?: (name: string) => Promise<void>;
+  onNew?: () => void;
 }) {
   const [open, setOpen] = useState(false),
     [create, setCreate] = useState(false),
@@ -180,7 +247,11 @@ export function CompilationSelector({
     [confirming, setConfirming] = useState(false);
   const source = data?.items.find((item) => item.id === sourceId);
   const [renaming, setRenaming] = useState(false);
-  useRefreshGuard(create||renaming||busy,()=>setError("\u8bf7\u5148\u5b8c\u6210\u6216\u5173\u95ed\u7248\u672c\u64cd\u4f5c\uff0c\u518d\u5237\u65b0\u3002"));
+  useRefreshGuard(create || renaming || busy, () =>
+    setError(
+      "\u8bf7\u5148\u5b8c\u6210\u6216\u5173\u95ed\u7248\u672c\u64cd\u4f5c\uff0c\u518d\u5237\u65b0\u3002",
+    ),
+  );
   const current = data?.items.find((item) => item.id === selectedId);
   return (
     <>
@@ -214,6 +285,11 @@ export function CompilationSelector({
             className="jadera-version-create"
             disabled={!data || loading || readOnly}
             onClick={() => {
+              if (onNew) {
+                setOpen(false);
+                onNew();
+                return;
+              }
               setLabel(
                 "V" + String((data?.items.length ?? 0) + 1).padStart(2, "0"),
               );
@@ -321,7 +397,11 @@ export function CompilationSelector({
           if (!busy) setCreate(next);
         }}
       >
-        <DialogContent className="jadera-compilation-dialog">
+        <DialogContent
+          width="lg"
+          layout="spacious"
+          className="jadera-compilation-dialog"
+        >
           <DialogHeader>
             <DialogTitle>{"\u65b0\u5efa\u7f16\u5236\u7248\u672c"}</DialogTitle>
             <DialogDescription>
@@ -397,19 +477,35 @@ export function CompilationSelector({
               </section>
             ) : (
               <>
-                <Label className="jadera-compilation-row">
-                  {"\u7248\u672c\u540d\u79f0"}
+                <Field
+                  orientation="labeled"
+                  labelWidth="sm"
+                  className="jadera-compilation-row"
+                >
+                  <FieldLabel htmlFor={"compilation-controls-field-7"}>
+                    {"\u7248\u672c\u540d\u79f0"}
+                  </FieldLabel>
                   <Input
+                    className="h-control-xl text-label"
+                    id={"compilation-controls-field-7"}
                     required
                     maxLength={60}
                     value={label}
                     disabled={busy}
                     onChange={(e) => setLabel(e.target.value)}
                   />
-                </Label>
-                <Label className="jadera-compilation-row">
-                  {"\u6765\u6e90\u7248\u672c"}
+                </Field>
+                <Field
+                  orientation="labeled"
+                  labelWidth="sm"
+                  className="jadera-compilation-row"
+                >
+                  <FieldLabel htmlFor={"compilation-controls-field-8"}>
+                    {"\u6765\u6e90\u7248\u672c"}
+                  </FieldLabel>
                   <NativeSelect
+                    className="h-control-xl text-label"
+                    id={"compilation-controls-field-8"}
                     value={sourceId}
                     onChange={(e) => {
                       setSourceId(e.target.value);
@@ -424,10 +520,18 @@ export function CompilationSelector({
                         </option>
                       ))}
                   </NativeSelect>
-                </Label>
-                <Label className="jadera-compilation-row">
-                  {"\u7248\u672c\u8d77\u70b9"}
+                </Field>
+                <Field
+                  orientation="labeled"
+                  labelWidth="sm"
+                  className="jadera-compilation-row"
+                >
+                  <FieldLabel htmlFor={"compilation-controls-field-9"}>
+                    {"\u7248\u672c\u8d77\u70b9"}
+                  </FieldLabel>
                   <NativeSelect
+                    className="h-control-xl text-label"
+                    id={"compilation-controls-field-9"}
                     value={startStage}
                     onChange={(e) =>
                       setStartStage(e.target.value as CompilationStage)
@@ -452,7 +556,7 @@ export function CompilationSelector({
                       </option>
                     ))}
                   </NativeSelect>
-                </Label>
+                </Field>
                 {startStage !== "overview" ? (
                   <p className="jadera-requirements-note">
                     {
@@ -481,8 +585,9 @@ export function CompilationSelector({
               </>
             )}
             {error && <p role="alert">{error}</p>}
-            <div className="jadera-requirements-actions">
+            <DialogFooter className="jadera-requirements-actions">
               <Button
+                size="xl"
                 type="button"
                 variant="ghost"
                 disabled={busy}
@@ -492,14 +597,14 @@ export function CompilationSelector({
               >
                 {confirming ? "\u8fd4\u56de\u4fee\u6539" : "\u53d6\u6d88"}
               </Button>
-              <Button type="submit" disabled={busy || !label.trim()}>
+              <Button size="xl" type="submit" disabled={busy || !label.trim()}>
                 {busy
                   ? "\u521b\u5efa\u4e2d\u2026"
                   : confirming
                     ? "\u786e\u8ba4\u521b\u5efa"
                     : "\u521b\u5efa\u7248\u672c"}
               </Button>
-            </div>
+            </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
@@ -527,7 +632,11 @@ export function CompilationRequirements({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [saved, setSaved] = useState(false);
-  useRefreshGuard(!!value||busy,()=>setError("\u5f53\u524d\u914d\u7f6e\u5c1a\u672a\u4fdd\u5b58\uff0c\u8bf7\u5148\u4fdd\u5b58\u540e\u518d\u5237\u65b0\u3002"));
+  useRefreshGuard(!!value || busy, () =>
+    setError(
+      "\u5f53\u524d\u914d\u7f6e\u5c1a\u672a\u4fdd\u5b58\uff0c\u8bf7\u5148\u4fdd\u5b58\u540e\u518d\u5237\u65b0\u3002",
+    ),
+  );
   const draft = value ?? snapshot?.value;
   return (
     <section className="jadera-compilation-requirements">

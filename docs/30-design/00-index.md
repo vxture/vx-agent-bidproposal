@@ -15,4 +15,7 @@ domain code is registered in the taxonomy domain-code table
 
 ## Subdirectories
 
+- [10-proposal-configuration.md](10-proposal-configuration.md) - shared project,
+  version and private-draft encrypted document contracts and compatibility.
+
 - `decisions/` - architecture decision records (`ADR-NNN`, append-only, stable IDs)

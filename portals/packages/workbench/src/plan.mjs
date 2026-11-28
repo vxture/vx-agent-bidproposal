@@ -54,6 +54,14 @@ export class PlanSession {
       throw new Error('Invalid plan summary');
     if (v.brief != null && (typeof v.brief !== 'string' || v.brief.length > 4000))
       throw new Error('Planning brief must be at most 4000 characters');
+    if(v.responseScope!=null&&(typeof v.responseScope!=='string'||v.responseScope.length>500))throw new Error('Invalid response scope');
+    if(v.versionInformation!=null){
+      if(typeof v.versionInformation!=='object'||Array.isArray(v.versionInformation))throw new Error('Invalid version identity');
+      for(const [key,max]of [['bidder',160],['authorizedRepresentative',80]]){
+        const value=v.versionInformation[key];
+        if(value!=null&&(typeof value!=='string'||value.length>max||/[\x00-\x1f]/.test(value)))throw new Error('Invalid version identity');
+      }
+    }
     if (
       v.template != null &&
       (!v.template.id ||
@@ -67,7 +75,7 @@ export class PlanSession {
       throw new Error('Target pages must be 1-3000');
     for (const [key, choices] of Object.entries({
       figures: ['none', 'selective', 'rich'],
-      mode: ['metrics', 'providers'],
+      mode: ['metrics', 'providers', 'on-demand', 'named', 'anonymous'],
       quality: ['very-high', 'high', 'normal', 'low'],
       volume: ['technical', 'commercial', 'combined'],
     }))
@@ -111,7 +119,7 @@ export class PlanSession {
   }
   change(key, value) {
     this.value[key] = value;
-    if (key === 'mode' && value === 'metrics') this.value.providers = '';
+    if (key === 'mode' && ['metrics', 'anonymous'].includes(value)) this.value.providers = '';
     this.value.approved = false;
   }
   build(matrix) {
@@ -219,14 +227,34 @@ export class PlanSession {
       throw new Error('Save and confirm all requirements first');
     this.validate();
     const { pages, figures, mode, providers, quality, volume } = this.value;
+    const presentation = mode === 'providers' ? 'named' : mode === 'metrics' ? 'on-demand' : mode;
+    const supplierPresentation = {
+      kind: presentation,
+      instruction: presentation === 'anonymous'
+        ? 'Anonymous bid: do not reveal any supplier identity, company name, brand, logo or identifying reference in headings, prose, tables, figures or captions. Use neutral role labels, even when source material names suppliers.'
+        : presentation === 'named'
+          ? 'Named bid: show the specified supplier identities and responsibilities where relevant; never invent supplier names or achievements.'
+          : 'On demand: show supplier identities only for the explicitly allowed suppliers; anonymize every other supplier. An empty allowlist permits no supplier identities.',
+      ...(presentation === 'on-demand' ? { allowedSuppliers: mode === 'metrics' ? '' : providers } : {}),
+    };
+    const project = this.value.projectInformation ? { ...this.value.projectInformation } : undefined;
+    const version = {
+      bidder: this.value.versionInformation?.bidder ?? project?.bidder ?? '',
+      authorizedRepresentative: this.value.versionInformation?.authorizedRepresentative ?? project?.authorizedRepresentative ?? '',
+    };
+    if (project) { delete project.bidder; delete project.authorizedRepresentative; }
     return {
       requirementsRevision: matrix.revision,
       configuration: {
+        ...(this.value.responseScope?{responseScope:this.value.responseScope}:{}),
+        ...(project ? { project } : {}),
+        ...(presentation !== 'anonymous' && (version.bidder || version.authorizedRepresentative) ? { version } : {}),
         brief: this.value.brief || '',
         pages,
         figures,
         mode,
-        ...(mode === 'providers' ? { providers } : {}),
+        supplierPresentation,
+        ...(['providers', 'named', 'on-demand'].includes(mode) && providers ? { providers } : {}),
         quality,
         volume,
       },

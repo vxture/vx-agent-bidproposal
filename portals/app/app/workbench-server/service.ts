@@ -1,5 +1,7 @@
 import {availableBranchStages,captureBranch,restoreBranch,BRANCH_REVISIONS} from "./compilation-branch";
+import {hiddenProposals,storedInformation,validateVersion,validateInputs,projectConfiguration,versionConfiguration,initializeVersionSettings} from "./proposal-configuration";
 import {COMPILATION_STAGES,type CompilationStage} from "@bidproposal/shared/compilations";
+import {readProposalSource} from "./proposal-source";
 /**
  * @package @bidproposal/app
  * @layer Application
@@ -88,6 +90,8 @@ export class BidRuntime {
   readonly documents: JobDocuments;
   private readonly accounting: StorageAccounting;
   private readonly storageAccess: Options["storageAccess"];
+  private readonly proposalReader:SourceReader;
+  private readonly proposalExtractions=new Map<string,{at:number;result:Promise<import("@bidproposal/shared/proposal-autofill").ProposalExtraction>}>();
   private closed = false;
   private readonly principal = new AsyncLocalStorage<Principal>();
   private readonly compilationId = new AsyncLocalStorage<string>();
@@ -116,6 +120,7 @@ export class BidRuntime {
     );
     this.storage.selfCheck();
     this.storageAccess = options.storageAccess;
+    this.proposalReader=options.reader;
     this.accounting = new StorageAccounting(
       this.storage.openLibraryStore(this.workspaceId, "bidproposal").store,
       this.workspaceId,
@@ -325,36 +330,14 @@ export class BidRuntime {
       this.storage.openLibraryStore(this.workspaceId, "bidproposal").store,
       this.runtime,
       this.documents,
-      async (id, name) => {
-        const store = await this.storage.openProjectStore(id),
-          meta = await store?.getMeta();
-        if (meta) {
-          if (
-            meta.workspaceId !== this.workspaceId ||
-            meta.productId !== "bidproposal"
-          )
-            throw new WorkbenchError(
-              404,
-              "NOT_FOUND",
-              "Compilation unavailable",
-            );
-          if (
-            (await store!.getContract()) &&
-            (await store!.getBusinessState()) &&
-            (await store!.listAuditEvents()).length
-          )
-            return meta;
-        }
-        return this.compilationId.run(id, () =>
-          this.runtime.createProject(this.contract, name, this.workspaceId),
-        );
-      },
+      (id, name) => this.ensureCompilationContainer(id,name),
       async (id, resource) =>
         this.library.pin(this.runtime, this.scope(), id, {
           ...resource,
           revision: this.library.selections(id, "bidproposal").revision,
         }),
       {available:id=>availableBranchStages(this,id),restore:(id,snapshot)=>restoreBranch(this,id,snapshot)},
+      (id,setup)=>initializeVersionSettings(this,id,setup),
     );
     this.assistant = new AssistantSessions(
       this.storage.openLibraryStore(this.workspaceId, "bidproposal").store,
@@ -505,6 +488,10 @@ export class BidRuntime {
     return this.principal.run(access.principal, operation);
   }
   configurationMutation<T>(operation:()=>Promise<T>){return this.serial(operation);}
+  async extractProposalFile(raw:unknown,principal:Principal,signal?:AbortSignal){const inputs=validateInputs(this,{files:[raw],selections:[]}),file=inputs.files[0]!;if(file.role!=="tender")throw new WorkbenchError(400,"INVALID_INPUT","\u8bf7\u9009\u62e9\u62db\u6807\u6587\u4ef6");const key=principal.sub+":"+createHash("sha256").update(Buffer.from(file.base64,"base64")).digest("hex");for(const [id,row]of this.proposalExtractions)if(Date.now()-row.at>15*60_000)this.proposalExtractions.delete(id);const old=this.proposalExtractions.get(key);if(old)return old.result;if(this.proposalExtractions.size>=16)this.proposalExtractions.delete(this.proposalExtractions.keys().next().value!);const result=(async()=>{const read=await readProposalSource(this.proposalReader,file,signal);const extracted=await this.assistant.extractProposal(principal,read.source);return{...extracted,document:read.document};})().catch(error=>{this.proposalExtractions.delete(key);throw error;});this.proposalExtractions.set(key,{at:Date.now(),result});return result;}
+  async ensureCompilationContainer(id:string,name:string){const store=await this.storage.openProjectStore(id),meta=await store?.getMeta();if(meta){if(meta.workspaceId!==this.workspaceId||meta.productId!=="bidproposal")throw new WorkbenchError(404,"NOT_FOUND","Compilation unavailable");if((await store!.getContract())&&(await store!.getBusinessState())&&(await store!.listAuditEvents()).length)return meta;}return this.compilationId.run(id,()=>this.runtime.createProject(this.contract,name,this.workspaceId));}
+  async admitProposalFiles(files:Buffer[],principal:Principal){const content=await this.retainedContent(),before=sumBytes(content);for(const bytes of files)content.set(createHash("sha256").update(bytes).digest("hex"),bytes.length);await this.admit(principal,before,sumBytes(content));}
+  async assertCompilationIdle(id:string){if(await this.compilationBusy(id))throw new WorkbenchError(409,"COMPILATION_BUSY","\u8bf7\u5148\u5b8c\u6210\u6216\u53d6\u6d88\u5f53\u524d\u7248\u672c\u6b63\u5728\u6267\u884c\u7684\u4efb\u52a1");}
   private serial<T>(operation: () => Promise<T>): Promise<T> {
     const next = this.mutation.then(operation, operation);
     this.mutation = next.catch(() => undefined);
@@ -533,6 +520,7 @@ export class BidRuntime {
   async checkProject(id: string, write = false) {
     if (!validId(id))
       throw new WorkbenchError(404, "NOT_FOUND", "Project unavailable");
+    if(hiddenProposals(this).has(id))throw new WorkbenchError(409,"PROPOSAL_PENDING","\u6807\u4e66\u521d\u59cb\u5316\u5c1a\u672a\u5b8c\u6210\uff0c\u8bf7\u4ece\u65b0\u5efa\u9875\u9762\u91cd\u8bd5");
     if (this.compilations.isCreating(id))
       throw new WorkbenchError(
         409,
@@ -560,19 +548,22 @@ export class BidRuntime {
       ...view,
       meta: {
         ...view.meta,
-        name: this.compilations.group(id)?.projectName ?? view.meta.name,
+        name: storedInformation(this,id)?.value.name ?? this.compilations.group(id)?.projectName ?? view.meta.name,
         ...(archived ? { archivedAt: archived } : {}),
       },
     };
   }
   async listProjects() {
     const hidden = this.compilations.hiddenIds();
+    for(const id of hiddenProposals(this))hidden.add(id);
     return (await this.runtime.listProjects())
       .filter((project) => !hidden.has(project.id))
       .map((project) => ({
         ...project,
         ...this.projectResponsibility(project.id),
-        name: this.compilations.group(project.id)?.projectName ?? project.name,
+        name: storedInformation(this,project.id)?.value.name ?? this.compilations.group(project.id)?.projectName ?? project.name,
+        shortName: storedInformation(this,project.id)?.value.shortName,
+        number: storedInformation(this,project.id)?.value.number,
       }));
   }
   private projectResponsibility(id: string): { creator?: { id: string; name: string; avatarSrc?: string }; owner?: { id: string; name: string; avatarSrc?: string } } {
@@ -634,11 +625,14 @@ export class BidRuntime {
       const snapshot=stage==="overview"?undefined:await captureBranch(this,sourceId,stage as CompilationStage);
       const frozenPins=snapshot?.documents.find(document=>document.id==="runtime_library_selection");
       const selected: {id:string;version:number}[]=snapshot?(frozenPins?JSON.parse(frozenPins.markdown):[]):body.reuseLibrary===true?this.library.selections(sourceId,"bidproposal").items:[];
+      let setup:import("./compilations").VersionInitialization|undefined;
+      if(body.version!==undefined){const value=validateVersion(body.version),inputs=validateInputs(this,body.inputs);const principal=this.principal.getStore()!;const known=(await import("./resource-configuration")).resourceMembers(this).items;if(value.ownerId!==principal.sub&&!known.some(person=>person.id===value.ownerId))throw new WorkbenchError(400,"INVALID_OWNER","\u8bf7\u9009\u62e9\u5f53\u524d\u5de5\u4f5c\u533a\u5df2\u8bb0\u5f55\u7684\u6210\u5458");if(snapshot){value.requirements=(await versionConfiguration(this,sourceId)).value.requirements;if(inputs.files.length||inputs.selections.length)throw new WorkbenchError(400,"INHERITED_INPUTS","\u4ece\u4e2d\u95f4\u73af\u8282\u5f00\u59cb\u65f6\uff0c\u4f7f\u7528\u6765\u6e90\u7248\u672c\u7684\u56fa\u5b9a\u8d44\u6599");}await this.admitProposalFiles(inputs.files.map(file=>Buffer.from(file.base64,"base64")),principal);setup={value,inputs,projectSnapshot:(await projectConfiguration(this,id)).value};}
       const result = await this.compilations.create(id, {
-        label: body.label as string,
+        label: setup?.value.label??body.label as string,
         requestId: body.requestId as string,
         revision: body.revision as number,
-        requirements: body.requirements,
+        requirements: setup?.value.requirements??body.requirements,
+        setup,
         snapshot,
         selections: selected.map((item) => ({
           id: item.id,

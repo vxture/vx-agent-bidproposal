@@ -23,3 +23,5 @@ export type { ResourceCollectionProps, ResourceRequest, ResourceRequestOptions }
 export {ResourceTypeSettings,ResourceMemberDirectory} from "./resource-settings";
 
 export {usePageRefresh,useRefreshGuard,refreshCurrentPage} from "./page-refresh";
+export {ProposalSetupPage,ProposalDetailsPage} from "./proposal-setup";
+export type {SetupSubmission,SetupDraft} from "./proposal-setup";

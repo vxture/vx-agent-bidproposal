@@ -7,6 +7,8 @@
     "./brand": "./src/brand.ts",
     "./assistant": "./src/assistant.ts",
     "./compilations": "./src/compilations.ts",
+    "./proposal-configuration": "./src/proposal-configuration.ts",
+    "./proposal-autofill": "./src/proposal-autofill.ts",
     "./presentation": "./src/presentation/index.ts",
     "./presentation.css": "./src/presentation/presentation.css",
     "./project-records": "./src/project-records.ts",

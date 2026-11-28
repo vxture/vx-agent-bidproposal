@@ -40,6 +40,8 @@ export function ProjectWorkspace({
   archived,
   onProjectChanged,
   onRename,
+  onEditProject,
+  onEditVersion,
 }: {
   api: Api;
   id: string;
@@ -58,6 +60,8 @@ export function ProjectWorkspace({
   archived?: boolean;
   onProjectChanged?: () => Promise<void>;
   onRename?: (name: string) => Promise<void>;
+  onEditProject?:()=>void;
+  onEditVersion?:()=>void;
 }) {
   const [contextOpen, setContextOpen] = useState(false),
     [rightTab, setRightTab] = useState("tasks");
@@ -120,6 +124,8 @@ export function ProjectWorkspace({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                {onEditProject&&<DropdownMenuItem disabled={archived} onSelect={onEditProject}>{"\u9879\u76ee\u4fe1\u606f"}</DropdownMenuItem>}
+                {onEditVersion&&<DropdownMenuItem disabled={archived} onSelect={onEditVersion}>{"\u7248\u672c\u914d\u7f6e"}</DropdownMenuItem>}
                 {onRename && (
                   <DropdownMenuItem
                     disabled={archived}
@@ -128,11 +134,13 @@ export function ProjectWorkspace({
                     {"\u91cd\u547d\u540d\u9879\u76ee"}
                   </DropdownMenuItem>
                 )}
+                {!onEditVersion&&<>
                 <DropdownMenuItem
                   onSelect={() => onNavigate("#ws/" + id + "/overview")}
                 >
                   {"\u7f16\u5236\u8981\u6c42"}
                 </DropdownMenuItem>
+                </>}
                 <DropdownMenuItem
                   onSelect={() => onNavigate("#ws/" + id + "/audit")}
                 >
