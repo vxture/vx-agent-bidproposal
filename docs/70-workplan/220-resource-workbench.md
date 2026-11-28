@@ -1001,3 +1001,8 @@ normalization. The production baseline is healthy v0.3.15 / 99ffde9d. Local host
 SSH timed out, so direct per-record production inventory is unavailable. Release
 uses the existing protected workflow and retained volumes, with no schema/env
 changes. Protected CI/build, exact-main verification and live acceptance follow.
+
+PR #63 first CI build and Sonar passed. The Linux test scan additionally included
+the newly tracked CSS file and caught a missing --bidproposal- custom-property
+prefix; corrected --bidproposal-section-inset without changing the layout or
+weakening the existing check. Focused design-system tests pass; CI rerun follows.

@@ -562,8 +562,8 @@
   .jadera-creation-footer [data-setup-action="primary"] { grid-area: 2 / 2 / 3 / 4; justify-self: end; max-width: 100%; }
 }
 
-.jadera-proposal-setup-shell { --jadera-section-inset: calc(var(--spacing-icon-xl) + var(--space-md)); }
+.jadera-proposal-setup-shell { --bidproposal-section-inset: calc(var(--spacing-icon-xl) + var(--space-md)); }
 .jadera-proposal-fields > .jadera-setup-section,
-.jadera-proposal-review { padding-inline-start: var(--jadera-section-inset); }
+.jadera-proposal-review { padding-inline-start: var(--bidproposal-section-inset); }
 .jadera-proposal-fields > .jadera-setup-section > [data-proposal-heading],
-.jadera-proposal-review > [data-proposal-heading] { margin-inline-start: calc(-1 * var(--jadera-section-inset)); }
+.jadera-proposal-review > [data-proposal-heading] { margin-inline-start: calc(-1 * var(--bidproposal-section-inset)); }
