@@ -1,5 +1,13 @@
 # Agent entry point
 
+Local2026-11-29 creation-card consistency: all five surfaces use independent DS
+section headings. Output wrapper Card is removed; its three inner cards and A4
+preview remain full-width without a hanging inset. Tender intake uses the same
+external heading with a card body only when there is content. Plain forms retain
+heading-text alignment. Five-surface first/new/edit, upload/back/draft, stable
+footer and complete furniture controls pass served DOM/CSS checks; types/DS pass.
+Preview updated; changes remain unpublished pending the current local UI review.
+
 Local2026-11-29 version-table follow-up: type/stage DS badges, labeled owner row
 and20px icon gap retained. Fixed short-information columns leave names flexible;
 titles no longer use generated ellipsis. Requirements center within152px and long

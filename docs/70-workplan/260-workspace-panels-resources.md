@@ -47,6 +47,20 @@ uploaded template pass; tender is excluded. Existing overview menus/drawers pass
 Service integration additionally verifies typed pins, uploaded DOCX template,
 selected-template legacy fallback, collection guards and removal. Local review only.
 
+Creation-layout follow-up: audit all five surfaces (project, version, materials,
+output, review). Top-level DS section headings stay outside cards. Remove the
+output wrapper card while preserving its three inner configuration cards and A4
+preview. Card sections align with the full content frame without a hanging inset;
+plain form fields retain their existing heading-text alignment. Apply the same
+outside-card heading rule to project tender intake. Keep internal card padding,
+shared headings, action footer geometry and saved setup/draft behavior.
+Five-surface served interactions pass: outside-card common headings, no output
+wrapper card/inset, three retained inner cards/A4, independent tender card body,
+unchanged action-footer nodes, uploaded-file/back navigation and draft/output
+retention. First/additional/edit version routes share the structure. Existing
+furniture rows/mode/start-number/live-preview/final-validation checks pass; shared/
+Web types and eight DS checks pass. DOM/CSS evidence only; local preview updated.
+
 The list uses shared DS Table/Checkbox/TableTitleCell pieces. The index and
 checkbox occupy the same64px cell; hover/focus reveals selection, checked rows
 retain it, touch devices keep checkboxes visible. Filtered select-all changes only

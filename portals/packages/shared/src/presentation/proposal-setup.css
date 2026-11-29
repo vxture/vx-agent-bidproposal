@@ -905,15 +905,14 @@
   max-width: 100%;
 }
 .jadera-tender-intake {
-  padding: 20px;
-  margin-bottom: 24px;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--primary) 3%, var(--background));
   min-width: 0;
 }
-.jadera-tender-intake > .jadera-proposal-heading {
-  margin-bottom: 0;
+.jadera-tender-content {
+  gap: 0;
+  padding-block: 0;
+}
+.jadera-setup-card-content {
+  padding: 24px;
 }
 .jadera-tender-file {
   display: flex;
@@ -921,7 +920,7 @@
   flex-wrap: wrap;
   gap: 12px;
   font-size: 14px;
-  margin-top: 16px;
+  margin: 0;
 }
 .jadera-tender-file small {
   font-size: 12px;
@@ -930,16 +929,18 @@
 .jadera-tender-file strong {
   overflow-wrap: anywhere;
 }
-.jadera-tender-intake > :is(.jadera-tender-file, [role]) {
-  margin-inline-start: calc(var(--spacing-icon-xl) + var(--space-md));
+.jadera-tender-content
+  .jadera-setup-card-content
+  > :is(.jadera-tender-file, [role]) {
+  margin-inline-start: 0;
   min-width: 0;
 }
-.jadera-tender-intake > [role] {
+.jadera-tender-content [role] {
   margin-top: 12px;
   font-size: 12px;
   line-height: 20px;
 }
-.jadera-tender-intake > [role="alert"] {
+.jadera-tender-content [role="alert"] {
   color: var(--destructive-text);
 }
 
@@ -1030,27 +1031,21 @@
 .jadera-proposal-setup-shell {
   --bidproposal-section-inset: calc(var(--spacing-icon-xl) + var(--space-md));
 }
-.jadera-proposal-fields > .jadera-setup-section,
+.jadera-proposal-fields > .jadera-setup-section:not(.jadera-setup-card-section),
 .jadera-proposal-review {
   padding-inline-start: var(--bidproposal-section-inset);
 }
-.jadera-proposal-fields > .jadera-setup-section > [data-proposal-heading],
+.jadera-proposal-fields
+  > .jadera-setup-section:not(.jadera-setup-card-section)
+  > [data-proposal-heading],
 .jadera-proposal-review > [data-proposal-heading] {
   margin-inline-start: calc(-1 * var(--bidproposal-section-inset));
 }
-.jadera-proposal-fields > .jadera-setup-section.jadera-output-section-card {
-  padding: 24px;
-  margin: 0;
-  gap: 0;
-  border: 1px solid var(--border);
-}
-.jadera-proposal-fields
-  > .jadera-output-section-card
-  > [data-proposal-heading] {
-  margin-inline-start: 0;
+.jadera-proposal-fields > .jadera-setup-card-section {
+  padding-inline: 0;
 }
 @container proposal-form (max-width:600px) {
-  .jadera-proposal-fields > .jadera-setup-section.jadera-output-section-card {
+  .jadera-setup-card-content {
     padding: 20px;
   }
   .jadera-output-card-header {

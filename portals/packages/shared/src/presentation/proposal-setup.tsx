@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Button,
   Card,
+  CardContent,
   Field,
   FieldLabel,
   Icon,
@@ -858,10 +859,9 @@ export function ProposalSetupPage({
                     hidden={versionPage && step === 5}
                   >
                     {projectPage && (
-                      <section className="jadera-tender-intake">
+                      <section className="jadera-setup-section jadera-setup-card-section jadera-tender-intake">
                         <ProposalSectionHeading
-                          divider={false}
-                          className="jadera-tender-heading"
+                          className="jadera-setup-section-heading jadera-tender-heading"
                           icon="file-text"
                           title={"\u62db\u6807\u6587\u4ef6"}
                           description={
@@ -886,48 +886,57 @@ export function ProposalSetupPage({
                             </Button>
                           }
                         />
-                        {tender && (
-                          <div className="jadera-tender-file">
-                            <strong>{tender.name}</strong>
-                            <small>
-                              {(
-                                (tender.base64.length * 0.75) /
-                                1024 /
-                                1024
-                              ).toFixed(2)}{" "}
-                              MiB
-                            </small>
-                            {!tenderBusy && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={() => void extractTender(tender)}
-                              >
-                                {"\u91cd\u65b0\u63d0\u53d6\u4fe1\u606f"}
-                              </Button>
-                            )}
-                          </div>
-                        )}
-                        {tenderBusy && (
-                          <p role="status">
-                            {
-                              "\u6b63\u5728\u8bfb\u53d6\u6587\u4ef6\u5e76\u63d0\u53d6\u5efa\u9879\u4fe1\u606f\u2026"
-                            }
-                          </p>
-                        )}
-                        {tenderError && <p role="alert">{tenderError}</p>}
-                        {tenderResult && (
-                          <p role="status">
-                            {"\u5df2\u63d0\u53d6 "}
-                            {tenderResult.suggestions.length}
-                            {
-                              " \u9879\u4fe1\u606f\uff0c\u8bf7\u6838\u5bf9\u4e0b\u65b9\u5185\u5bb9\u3002"
-                            }
-                            {tenderResult.document &&
-                              "\u4ec5\u53d1\u9001 " +
-                                tenderResult.document.excerptCharacters +
-                                " \u5b57\u5efa\u9879\u76f8\u5173\u539f\u6587\u3002"}
-                          </p>
+                        {(tender ||
+                          tenderBusy ||
+                          tenderError ||
+                          tenderResult) && (
+                          <Card className="jadera-tender-content">
+                            <CardContent className="jadera-setup-card-content">
+                              {tender && (
+                                <div className="jadera-tender-file">
+                                  <strong>{tender.name}</strong>
+                                  <small>
+                                    {(
+                                      (tender.base64.length * 0.75) /
+                                      1024 /
+                                      1024
+                                    ).toFixed(2)}{" "}
+                                    MiB
+                                  </small>
+                                  {!tenderBusy && (
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      onClick={() => void extractTender(tender)}
+                                    >
+                                      {"\u91cd\u65b0\u63d0\u53d6\u4fe1\u606f"}
+                                    </Button>
+                                  )}
+                                </div>
+                              )}
+                              {tenderBusy && (
+                                <p role="status">
+                                  {
+                                    "\u6b63\u5728\u8bfb\u53d6\u6587\u4ef6\u5e76\u63d0\u53d6\u5efa\u9879\u4fe1\u606f\u2026"
+                                  }
+                                </p>
+                              )}
+                              {tenderError && <p role="alert">{tenderError}</p>}
+                              {tenderResult && (
+                                <p role="status">
+                                  {"\u5df2\u63d0\u53d6 "}
+                                  {tenderResult.suggestions.length}
+                                  {
+                                    " \u9879\u4fe1\u606f\uff0c\u8bf7\u6838\u5bf9\u4e0b\u65b9\u5185\u5bb9\u3002"
+                                  }
+                                  {tenderResult.document &&
+                                    "\u4ec5\u53d1\u9001 " +
+                                      tenderResult.document.excerptCharacters +
+                                      " \u5b57\u5efa\u9879\u76f8\u5173\u539f\u6587\u3002"}
+                                </p>
+                              )}
+                            </CardContent>
+                          </Card>
                         )}
                       </section>
                     )}
@@ -1398,9 +1407,9 @@ export function ProposalSetupPage({
                             </>
                           )}
                         </section>
-                        <Card
+                        <section
                           hidden={step !== 4}
-                          className="jadera-setup-section jadera-output-section-card"
+                          className="jadera-setup-section jadera-setup-card-section jadera-output-section"
                         >
                           <ProposalSectionHeading
                             className="jadera-setup-section-heading"
@@ -1465,7 +1474,7 @@ export function ProposalSetupPage({
                               </div>
                             </Field>
                           </PageFurnitureFields>
-                        </Card>
+                        </section>
                       </>
                     )}
                   </div>
@@ -1474,6 +1483,7 @@ export function ProposalSetupPage({
                     hidden={!versionPage || step !== 5}
                   >
                     <ProposalSectionHeading
+                      className="jadera-setup-section-heading"
                       icon="clipboard"
                       title={"\u914d\u7f6e\u6458\u8981"}
                       description={
