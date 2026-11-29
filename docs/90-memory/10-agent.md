@@ -1,5 +1,12 @@
 # Agent entry point
 
+W2 planning2026-11-30: owner requested a task plan, not implementation.
+Batch300 registers four business checkpoints: version tender basis, complete/
+incremental analysis, structured requirement confirmation, and change/acceptance.
+Reuse W1 App Router/React/DS and current business models. No product code or API
+change in this planning turn. Await plan approval before implementation; W1
+acceptance is not inferred. Publication still needs separate approval.
+
 W1 correction2026-11-29: owner rejected iframe integration. Six Web stages now
 render directly through Next15.5.29 App Router, React and DS with a persistent
 version layout. No Web frame, message action mirror, font copying or old DOM

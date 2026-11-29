@@ -3,7 +3,10 @@
 Writing workflow: [280-writing-workflow-program.md](280-writing-workflow-program.md)
 defines six independently accepted batches. W1 is implemented under owner approval
 and awaits acceptance in [290-w1-workspace-acceptance.md](290-w1-workspace-acceptance.md).
-W2-W6 remain pending. No publication approval has been given for this program.
+W2 is planned for owner review in
+[300-w2-tender-requirements-plan.md](300-w2-tender-requirements-plan.md).
+W2 implementation and W3-W6 remain pending. No publication approval has been
+given for this program.
 
 Released v0.3.19: [270-overview-creation-refinements.md](270-overview-creation-refinements.md)
 records the version overview and five-surface layout refinements and verification.
