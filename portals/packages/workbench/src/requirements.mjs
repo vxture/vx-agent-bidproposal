@@ -7,6 +7,7 @@
  */
 import { DocumentError } from './errors.mjs';
 import { checkMatrixSources, rowBinding } from './source-verification.mjs';
+import {validateStructure,effectiveRequirement,pendingRequirement} from './tender-structure.mjs';
 export const MATRIX_BYTE_LIMIT = 900000;
 export function parseCandidates(text) {
   if (typeof text !== 'string' || text.length > 500000) throw new Error('Invalid analysis result');
@@ -54,15 +55,17 @@ export class Requirements {
     this.unresolvedSources = [];
   }
   encode() {
-    const extended = this.rows.some((r) => r.evidence);
+    const structured = this.rows.some(r => r.structure);
+    const extended = structured || this.rows.some((r) => r.evidence);
     const markdown =
       '# Bid requirements\n\n| ID | Category | Requirement | Source quote | Location | Origin | Confirmed |' +
-      (extended ? ' Evidence |' : '') +
+      (extended ? ' Evidence |' : '') + (structured ? ' Structure |' : '') +
       '\n| --- | --- | --- | --- | --- | --- | --- |' +
-      (extended ? ' --- |' : '') +
+      (extended ? ' --- |' : '') + (structured ? ' --- |' : '') +
       '\n' +
       this.rows
         .map((r) => {
+          if (r.structure) validateStructure(r.structure);
           if (
             !/^[A-Za-z0-9_-]{1,80}$/.test(r.id) ||
             typeof r.text !== 'string' ||
@@ -84,6 +87,7 @@ export class Requirements {
               r.origin,
               r.confirmed ? 'yes' : 'no',
               ...(extended ? [r.evidence ? JSON.stringify(r.evidence) : ''] : []),
+              ...(structured ? [r.structure ? JSON.stringify(r.structure) : ''] : []),
             ]
               .map(cell)
               .join(' | ') +
@@ -124,7 +128,7 @@ export class Requirements {
           .slice(1, -1)
           .map((x) => uncell(x.trim()));
         if (
-          ![7, 8].includes(v.length) ||
+          ![7, 8, 9].includes(v.length) ||
           !['commercial', 'technical'].includes(v[1]) ||
           !['ai', 'manual'].includes(v[5]) ||
           !['yes', 'no'].includes(v[6])
@@ -139,6 +143,7 @@ export class Requirements {
           origin: v[5],
           confirmed: v[6] === 'yes',
           ...(v[7] ? { evidence: JSON.parse(v[7]) } : {}),
+          ...(v[8] ? { structure: validateStructure(JSON.parse(v[8])) } : {}),
         });
       }
     }
@@ -176,6 +181,8 @@ export class Requirements {
       throw e;
     }
   }
+  get effectiveRows() { return this.rows.filter(effectiveRequirement); }
+  get pendingRows() { return this.rows.filter(pendingRequirement); }
   adopt(candidates) {
     const keys = new Set(this.rows.map((r) => JSON.stringify([r.category, r.text, r.quote]))),
       sources = new Set(this.rows.map((r) => r.evidence?.candidateId).filter(Boolean));
@@ -221,6 +228,7 @@ export class Requirements {
       if (!['category', 'text', 'quote', 'location'].includes(key))
         throw new Error('Invalid requirement edit');
     Object.assign(r, patch, { confirmed: false });
+    if (r.structure) { r.structure.state = 'pending'; delete r.structure.confirmation; }
     if (r.evidence) {
       r.evidence = { ...r.evidence, status: 'changed' };
       this.sourceProblems.set(
@@ -231,7 +239,7 @@ export class Requirements {
   }
   async recheck() {
     this.unresolvedSources = [];
-    this.sourceProblems = await checkMatrixSources(this.bridge, this.rows, {
+    this.sourceProblems = await checkMatrixSources(this.bridge, this.rows.filter(r => !r.structure || ['active','pending'].includes(r.structure.state)), {
       onUnresolved: (items) => (this.unresolvedSources = items),
     });
     this.sourceBindings = new Map();
@@ -240,8 +248,9 @@ export class Requirements {
       else if (r.evidence) this.sourceBindings.set(r.id, rowBinding(r));
   }
   confirm(id) {
-    const rows = id ? this.rows.filter((r) => r.id === id) : this.rows;
+    const rows = id ? this.rows.filter((r) => r.id === id) : this.effectiveRows;
     for (const r of rows) {
+      if (r.structure && r.structure.state !== 'active') throw Error('Resolve the pending requirement first');
       if (!r.text.trim() || !r.quote.trim() || !r.location.trim())
         throw new Error(
           '\u8bf7\u8865\u9f50\u9700\u6c42\u3001\u4f9d\u636e\u539f\u6587\u548c\u4f4d\u7f6e\u540e\u786e\u8ba4',

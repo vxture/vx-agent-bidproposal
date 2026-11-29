@@ -12,6 +12,7 @@ const requirementContext = (r) => ({
   text: r.text,
   quote: r.quote,
   location: r.location,
+  ...(r.structure ? { structure: r.structure } : {}),
   ...(r.evidence?.manualReview?.note
     ? {
         clarification: {
@@ -22,6 +23,7 @@ const requirementContext = (r) => ({
     : {}),
 });
 function requireResolvedSources(matrix) {
+  if (matrix.pendingRows?.length) throw Error("Resolve pending requirements before planning");
   if (matrix.unresolvedSources?.length)
     throw new Error(
       '\u4ecd\u6709 ' +
@@ -124,9 +126,9 @@ export class PlanSession {
   }
   build(matrix) {
     requireResolvedSources(matrix);
-    if (matrix.dirty || !matrix.rows.length || matrix.rows.some((r) => !r.confirmed))
+    if (matrix.dirty || !(matrix.effectiveRows || matrix.rows).length || (matrix.effectiveRows || matrix.rows).some((r) => !r.confirmed))
       throw new Error('Save and confirm all requirements first');
-    const rows = matrix.rows.filter(
+    const rows = (matrix.effectiveRows || matrix.rows).filter(
       (r) => this.value.volume === 'combined' || r.category === this.value.volume,
     );
     if (!rows.length) throw new Error('No requirements in selected volume');
@@ -204,11 +206,11 @@ export class PlanSession {
     if (
       matrix.dirty ||
       matrix.revision !== this.value.requirementsRevision ||
-      matrix.rows.some((r) => !r.confirmed) ||
+      (matrix.effectiveRows || matrix.rows).some((r) => !r.confirmed) ||
       !this.value.outline.length
     )
       throw new Error('Requirements changed; rebuild outline');
-    const scope = matrix.rows.filter(
+    const scope = (matrix.effectiveRows || matrix.rows).filter(
       (r) => this.value.volume === 'combined' || r.category === this.value.volume,
     );
     const covered = new Set(this.value.outline.flatMap((c) => c.requirementIds));
@@ -223,7 +225,7 @@ export class PlanSession {
   }
   context(matrix) {
     requireResolvedSources(matrix);
-    if (matrix.dirty || !matrix.rows.length || matrix.rows.some((r) => !r.confirmed))
+    if (matrix.dirty || !(matrix.effectiveRows || matrix.rows).length || (matrix.effectiveRows || matrix.rows).some((r) => !r.confirmed))
       throw new Error('Save and confirm all requirements first');
     this.validate();
     const { pages, figures, mode, providers, quality, volume } = this.value;
@@ -258,7 +260,7 @@ export class PlanSession {
         quality,
         volume,
       },
-      requirements: matrix.rows
+      requirements: (matrix.effectiveRows || matrix.rows)
         .filter((r) => volume === 'combined' || r.category === volume)
         .map(requirementContext),
     };
@@ -336,7 +338,7 @@ export class PlanSession {
       configuration: structuredClone(configuration),
       template: structuredClone(this.value.template ?? null),
       requirements: task.requirementIds.map((id) => {
-        const r = matrix.rows.find((r) => r.id === id);
+        const r = (matrix.effectiveRows || matrix.rows).find((r) => r.id === id);
         return structuredClone(requirementContext(r));
       }),
     }));

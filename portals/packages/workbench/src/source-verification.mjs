@@ -10,7 +10,7 @@ import { BackgroundRequest, checked } from './background.mjs';
 
 const bytes = (s) => new TextEncoder().encode(s).byteLength;
 const plain = (s) => s.replace(/[ \t\r\n\f\v\u00a0\u3000]/g, '');
-export const rowBinding = (r) => JSON.stringify([r.category, r.text, r.quote, r.location]);
+export const rowBinding = (r) => JSON.stringify([r.category, r.text, r.quote, r.location, ...(r.structure ? [r.structure] : [])]);
 export const evidenceDigest = async (r) =>
   Array.from(
     new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rowBinding(r)))),
@@ -440,7 +440,7 @@ export class SourceVerification {
       throw new Error('Review belongs to a different reading');
     await this.request.sync();
   }
-  async start(target, analysisSource) {
+  async start(target, analysisSource, options = {}) {
     if (this.problem) throw new Error(this.problem);
     if (
       !analysisSource ||
@@ -459,6 +459,7 @@ export class SourceVerification {
       this.candidates,
       this.results.filter((r) => !r.error).flatMap((r) => r.issues),
       target,
+      options,
     );
     const spec = {
       id: plan.id,

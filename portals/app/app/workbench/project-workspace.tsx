@@ -46,6 +46,7 @@ export function ProjectWorkspace({
   onRename,
   onEditProject,
   onEditVersion,
+  workflowContext,
 }: {
   api: Api;
   id: string;
@@ -63,6 +64,7 @@ export function ProjectWorkspace({
   onRename?: (name: string) => Promise<void>;
   onEditProject?: () => void;
   onEditVersion?: () => void;
+  workflowContext?: ReactNode;
 }) {
   const [contextOpen, setContextOpen] = useState(false),
     [rightTab, setRightTab] = useState("tasks");
@@ -100,99 +102,112 @@ export function ProjectWorkspace({
   return (
     <div className="jadera-project-workspace" ref={region.ref} data-context-drawer={drawer}>
       <div className="jadera-business-column">
-        <div className="jadera-business-scroll" data-page-scroll={tab !== "product" || undefined}>
-          <ContentWidthContainer className="jadera-center-content">
-            <div className="jadera-project-context">
-              <Button size="xl" variant="ghost" onClick={() => onNavigate("#projects")}>
-                {"\u6807\u4e66\u9879\u76ee"}
-              </Button>
-              <Icon name="chevron-right" size="xs" />
-              <strong>{name}</strong>
-              {versionLabel && <span className="jadera-context-version">{versionLabel}</span>}
-              <div>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      disabled={operationBusy}
-                      aria-label={"\u9879\u76ee\u64cd\u4f5c"}
-                    >
-                      <span>{"\u9879\u76ee\u64cd\u4f5c"}</span>
-                      <Icon name="chevron-down" size="xs" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    {onEditProject && (
-                      <DropdownMenuItem disabled={archived} onSelect={onEditProject}>
-                        {"\u9879\u76ee\u4fe1\u606f"}
-                      </DropdownMenuItem>
-                    )}
-                    {onEditVersion && (
-                      <DropdownMenuItem disabled={archived} onSelect={onEditVersion}>
-                        {"\u7248\u672c\u914d\u7f6e"}
-                      </DropdownMenuItem>
-                    )}
-                    {onRename && (
-                      <DropdownMenuItem disabled={archived} onSelect={() => setRenaming(true)}>
-                        {"\u91cd\u547d\u540d\u9879\u76ee"}
-                      </DropdownMenuItem>
-                    )}
-                    {!onEditVersion && (
-                      <>
-                        <DropdownMenuItem onSelect={() => onNavigate("#ws/" + id + "/overview")}>
-                          {"\u7f16\u5236\u8981\u6c42"}
-                        </DropdownMenuItem>
-                      </>
-                    )}
-                    <DropdownMenuItem onSelect={() => onNavigate("#ws/" + id + "/audit")}>
-                      {"\u64cd\u4f5c\u8bb0\u5f55"}
+        <ContentWidthContainer className="jadera-center-content">
+          <header className="jadera-project-context" data-workflow={!!workflowContext || undefined}>
+            {workflowContext || (
+              <>
+                <Button size="xl" variant="ghost" onClick={() => onNavigate("#projects")}>
+                  {"\u6807\u4e66\u9879\u76ee"}
+                </Button>
+                <Icon name="chevron-right" size="xs" />
+                <strong>{name}</strong>
+                {versionLabel && <span className="jadera-context-version">{versionLabel}</span>}
+              </>
+            )}
+            <div className="jadera-project-context-actions">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    disabled={operationBusy}
+                    aria-label={"\u9879\u76ee\u64cd\u4f5c"}
+                  >
+                    <span>{"\u9879\u76ee\u64cd\u4f5c"}</span>
+                    <Icon name="chevron-down" size="xs" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {onEditProject && (
+                    <DropdownMenuItem disabled={archived} onSelect={onEditProject}>
+                      {"\u9879\u76ee\u4fe1\u606f"}
                     </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <a href={"/api/workbench/host/projects/" + id + "/export"} download>
-                        {"\u4e0b\u8f7d\u672c\u7248\u9879\u76ee\u8bb0\u5f55"}
-                      </a>
+                  )}
+                  {onEditVersion && (
+                    <DropdownMenuItem disabled={archived} onSelect={onEditVersion}>
+                      {"\u7248\u672c\u914d\u7f6e"}
                     </DropdownMenuItem>
-                    <DropdownMenuItem
-                      disabled={operationBusy}
-                      onSelect={() => {
-                        setOperationBusy(true);
-                        setOperationError("");
-                        void (archived ? api.restoreProject(id) : api.archiveProject(id))
-                          .then(async () => {
-                            await onProjectChanged?.();
-                          })
-                          .catch((error) =>
-                            setOperationError(
-                              error instanceof Error
-                                ? error.message
-                                : "\u9879\u76ee\u64cd\u4f5c\u672a\u5b8c\u6210",
-                            ),
-                          )
-                          .finally(() => setOperationBusy(false));
-                      }}
-                    >
-                      {archived
-                        ? "\u6062\u590d\u9879\u76ee"
-                        : "\u5f52\u6863\u6574\u4efd\u6807\u4e66"}
+                  )}
+                  {onRename && (
+                    <DropdownMenuItem disabled={archived} onSelect={() => setRenaming(true)}>
+                      {"\u91cd\u547d\u540d\u9879\u76ee"}
                     </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
+                  )}
+                  {!onEditVersion && (
+                    <>
+                      <DropdownMenuItem onSelect={() => onNavigate("#ws/" + id + "/overview")}>
+                        {"\u7f16\u5236\u8981\u6c42"}
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                  <DropdownMenuItem onSelect={() => onNavigate("#ws/" + id + "/audit")}>
+                    {"\u64cd\u4f5c\u8bb0\u5f55"}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <a href={"/api/workbench/host/projects/" + id + "/export"} download>
+                      {"\u4e0b\u8f7d\u672c\u7248\u9879\u76ee\u8bb0\u5f55"}
+                    </a>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={operationBusy}
+                    onSelect={() => {
+                      setOperationBusy(true);
+                      setOperationError("");
+                      void (archived ? api.restoreProject(id) : api.archiveProject(id))
+                        .then(async () => {
+                          await onProjectChanged?.();
+                        })
+                        .catch((error) =>
+                          setOperationError(
+                            error instanceof Error
+                              ? error.message
+                              : "\u9879\u76ee\u64cd\u4f5c\u672a\u5b8c\u6210",
+                          ),
+                        )
+                        .finally(() => setOperationBusy(false));
+                    }}
+                  >
+                    {archived ? "\u6062\u590d\u9879\u76ee" : "\u5f52\u6863\u6574\u4efd\u6807\u4e66"}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {!contextOpen && (
+                <ShellIconButton
+                  icon="sidebar"
+                  label={"\u5c55\u5f00\u4efb\u52a1\u4e0e\u8d44\u6599"}
+                  onClick={() => setContextOpen(true)}
+                />
+              )}
             </div>
-            {renaming && onRename && (
-              <NameDialog
-                title={"\u91cd\u547d\u540d\u9879\u76ee"}
-                initialName={name}
-                maxLength={120}
-                onClose={() => setRenaming(false)}
-                onSave={onRename}
-              />
-            )}
-            {operationError && (
-              <p role="alert" className="jadera-project-operation-error">
-                {operationError}
-              </p>
-            )}
+          </header>
+          {renaming && onRename && (
+            <NameDialog
+              title={"\u91cd\u547d\u540d\u9879\u76ee"}
+              initialName={name}
+              maxLength={120}
+              onClose={() => setRenaming(false)}
+              onSave={onRename}
+            />
+          )}
+          {operationError && (
+            <p role="alert" className="jadera-project-operation-error">
+              {operationError}
+            </p>
+          )}
+          <div
+            className="jadera-business-scroll"
+            data-stage={tab === "product" || undefined}
+            data-page-scroll={tab !== "product" || undefined}
+          >
             <div hidden={tab !== "product"} className="jadera-business-stage-slot">
               {content}
             </div>
@@ -207,8 +222,8 @@ export function ProjectWorkspace({
                     exportView={exportView}
                   />
                 )}
-          </ContentWidthContainer>
-        </div>
+          </div>
+        </ContentWidthContainer>
       </div>
       {drawer && visibleContext && (
         <button
@@ -270,16 +285,6 @@ export function ProjectWorkspace({
           </div>
         </ShellDock>
       </div>
-      {!contextOpen && (
-        <Button
-          className="jadera-context-edge"
-          variant="ghost"
-          aria-label={"\u5c55\u5f00\u4efb\u52a1\u4e0e\u8d44\u6599"}
-          onClick={() => setContextOpen(true)}
-        >
-          <Icon name="sidebar" size="sm" />
-        </Button>
-      )}
     </div>
   );
 }

@@ -1,0 +1,138 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {TenderExecution,TENDER_EXECUTION} from '../src/tender-execution.mjs';
+import {Requirements} from '../src/requirements.mjs';
+import {relationshipPlan,parseRelationships,tenderDigest} from '../src/tender-relations.mjs';
+import {sourceAttributes,protectStructuredMatrix} from '../src/tender-structure.mjs';
+import {tenderIntent} from '../src/tender-intent.mjs';
+const actor={sub:'member-a'},id=()=>crypto.randomUUID();
+function fixture({conflict=false,flags=[]}={}) {
+  const docs=new Map(),jobs=new Map(),readings=new Map(),calls=[];
+  const files=[{id:'file-main',name:'Tender.md',role:'tender',hash:'a'.repeat(64),addedAt:'2026-11-29',text:'Provide monitoring service for 24 hours.'},
+    {id:'file-addendum',name:'Clarification.md',role:'clarification',hash:'b'.repeat(64),addedAt:'2026-11-30',text:'Provide monitoring service for 12 hours.'},
+    {id:'file-template',name:'Template.docx',role:'template',hash:'c'.repeat(64),text:'Not a requirement'}];
+  const put=(key,markdown,revision)=>{
+    const old=docs.get(key);if(old&&old.markdown===markdown&&revision===0)return old;
+    if((old?.revision||0)!==revision)throw Object.assign(Error('Conflict'),{status:409});
+    const next={id:key,markdown,revision:revision+1};docs.set(key,next);return next;
+  };
+  const request=async(method,path,body)=>{
+    calls.push({method,path,body});const p=path.split('/').slice(1);
+    try{
+      let value;
+      if(p[0]==='documents')value=method==='GET'?docs.get(p[1]):put(p[1],body.markdown,body.revision);
+      if(path==='/project')value={projectId:'version-a',name:'Tender project'};
+      if(path==='/files')value={items:files};
+      if(path==='/library-selection')value={items:[],revision:0};
+      if(p[0]==='readings'){
+        if(method==='POST'){
+          const file=files.find(f=>f.id===body.fileId);
+          value={id:body.id,fileId:file.id,hash:file.hash,name:file.name,state:'completed',units:1,createdAt:'2026-11-30T00:00:00Z'};readings.set(value.id,value);
+        }else if(p[2]==='units')value={index:0,text:files.find(f=>f.id===readings.get(p[1]).fileId).text,tables:[],flags,location:{page:1}};
+        else value=p.length===1?{items:[...readings.values()]}:readings.get(p[1]);
+      }
+      if(p[0]==='jobs'){
+        if(method==='POST'&&p.length===1){
+          if(jobs.has(body.id))value=jobs.get(body.id);
+          else {
+            value={...structuredClone(body),state:'completed',createdAt:'2026-11-30T00:00:00Z',updatedAt:'2026-11-30T00:01:00Z'};
+            for(const step of value.steps){
+              const input=JSON.parse(step.context.markdown);let result;
+              if(step.taskId==='analyze_tender_batch')result={...input,processedSegmentIds:input.segments.map(s=>s.id),requirements:input.segments.filter(s=>s.text).map(s=>({segmentId:s.id,category:'technical',text:s.text,quote:s.text,attributes:[]})),issues:[]};
+              else if(step.taskId==='verify_tender_sources')result={...input,reviews:input.candidates.map(c=>({id:c.id,support:'supported',scope:'shared',reason:'Explicit common requirement',conflicts:[]}))};
+              else result={requestId:input.requestId,digest:input.digest,batchId:input.batchId,processedIds:input.items.map(i=>i.id),relations:conflict&&input.items.length>1?[{from:input.items[1].id,to:input.items[0].id,kind:'conflicts',quote:input.items[1].quote,reason:'Different service duration for the same scope',explicit:false}]:[]};
+              step.state='done';step.resultDocument='output_'+id();put(step.resultDocument,JSON.stringify({verified:true,content:{requirement_analysis:JSON.stringify(result)}}),0);
+            }jobs.set(value.id,value);
+          }
+        } else if(method==='POST')value=jobs.get(p[1]);
+        else value=p.length===1?{items:[...jobs.values()]}:jobs.get(p[1]);
+      }
+      if(['/tasks','/renders'].includes(path))value={items:[]};
+      return value===undefined?{ok:false,status:404}:{ok:true,status:200,body:value};
+    }catch(e){return{ok:false,status:e.status||500,error:{message:e.message}};}
+  };
+  const ports={policy:'policy-1',request,load:async()=>docs.get(TENDER_EXECUTION),save:async(markdown,revision)=>put(TENDER_EXECUTION,markdown,revision),
+    snapshot:async()=>({revision:1,scope:'All lots',files}),checkpoint:async()=>{}};
+  const create=()=>new TenderExecution(ports);
+  return {docs,jobs,readings,files,calls,ports,create};
+}
+async function start(f){const run=f.create();await run.command({requestId:id(),revision:0,action:'start'},actor);return run;}
+async function drive(f,count=18){for(let i=0;i<count;i++)await f.create().tick();return f.create().view();}
+
+test('opening the goal is read-only; one authorization drives multiple source files without template contamination',async()=>{
+  const f=fixture();assert.equal((await f.create().view()).run,null);assert.equal(f.jobs.size,0);assert.equal(f.docs.size,0);
+  await start(f);const state=await drive(f);
+  assert.equal(state.run.state,'completed',state.run.error);
+  assert.equal(state.run.files.length,2);assert.equal(f.readings.size,2);assert.equal(f.jobs.size,5);
+  assert.equal(state.requirements.length,2);assert.ok(state.requirements.every(r=>r.confirmed&&r.structure.confirmation.kind==='automatic'));
+  const revisions=[...f.docs].map(([key,value])=>[key,value.revision]);await drive(f,3);
+  assert.deepEqual([...f.docs].map(([key,value])=>[key,value.revision]),revisions,'completed viewing must not keep rewriting content');
+});
+test('restart, repeated start command and pause retain the exact goal and task identities',async()=>{
+  const f=fixture(),request={requestId:id(),revision:0,action:'start'};
+  await f.create().command(request,actor);await f.create().command(request,actor);await drive(f,3);
+  let state=await f.create().view();const jobs=[...f.jobs.keys()];
+  await f.create().command({requestId:id(),revision:state.revision,action:'pause'},actor);
+  state=await drive(f,3);assert.equal(state.run.state,'paused');assert.deepEqual([...f.jobs.keys()],jobs);
+  await f.create().command({requestId:id(),revision:state.revision,action:'resume'},actor);
+  state=await drive(f);assert.equal(state.run.state,'completed');assert.equal(f.jobs.size,5);
+});
+test('conflicting clauses become a decision with evidence, then continue using a real human record',async()=>{
+  const f=fixture({conflict:true});await start(f);let state=await drive(f);
+  assert.equal(state.run.state,'waiting');const issue=state.run.issues.find(i=>i.type==='relation'&&i.state==='open');assert.ok(issue);
+  assert.ok(state.requirements.every(r=>!r.confirmed));
+  await assert.rejects(f.create().decide({requestId:id(),revision:state.revision,issueId:issue.id,choice:'replace',note:'Approved'}, {sub:'member-b'}),/owner/);
+  await f.create().decide({requestId:id(),revision:state.revision,issueId:issue.id,choice:'replace',note:'Use the explicit clarification duration'},actor);
+  state=await drive(f);assert.equal(state.run.state,'completed',state.run.error);
+  assert.equal(state.requirements.filter(r=>r.structure.state==='superseded').length,1);
+  assert.equal(state.requirements.filter(r=>r.confirmed).length,1);
+  assert.equal(state.run.issues.find(i=>i.id===issue.id).resolvedBy,'member-a');
+});
+test('missing original text remains a material request and never counts as completed',async()=>{
+  const f=fixture({flags:['images-not-transcribed']});await start(f);const state=await drive(f);
+  assert.equal(state.run.state,'waiting');assert.ok(state.run.issues.some(i=>i.type==='extraction'&&i.state==='open'));
+});
+test('structured fields round-trip with legacy rows and old clients cannot strip history',async()=>{
+  const f=fixture();const legacy=new Requirements({request:f.ports.request});legacy.add({text:'Legacy requirement',quote:'Legacy source',location:'Page 1'});await legacy.save();
+  const old=f.docs.get('bid_requirements').markdown;await start(f);const state=await drive(f);
+  assert.ok(state.requirements.some(r=>r.text==='Legacy requirement'));
+  assert.throws(()=>protectStructuredMatrix(f.docs.get('bid_requirements').markdown,old),/preserve/);
+  assert.throws(()=>sourceAttributes([{kind:'score',value:'100',quote:'score 10'}],{quote:'score 10'}),/exact source/);
+});
+test('relationship batches cover every group pair and reject forged values or missing coverage',async()=>{
+  const items=Array.from({length:8},(_,i)=>({id:'r'+i,text:'x'.repeat(2800),quote:'x'.repeat(2800),scope:'shared'}));
+  const plan=await relationshipPlan(items,'All','policy');
+  for(const a of items)for(const b of items)assert.ok(plan.batches.some(batch=>batch.items.includes(a)&&batch.items.includes(b)));
+  const batch=plan.batches[0];assert.throws(()=>parseRelationships(JSON.stringify({requestId:plan.id,digest:plan.digest,batchId:batch.batchId,processedIds:[],relations:[]}),batch),/cover/);
+  assert.equal(await tenderDigest(items),await tenderDigest(structuredClone(items)));
+});
+
+test('adding an addendum reuses old extraction jobs, keeps requirement identities and only analyzes the new source',async()=>{
+  const f=fixture();await start(f);let state=await drive(f);
+  const originals=state.requirements.map(r=>r.id),jobs=[...f.jobs.values()];
+  f.files.push({id:'new-file',hash:'d'.repeat(64),name:'Addendum.md',role:'clarification',addedAt:'2026-12-01',text:'Provide monthly service reports.'});
+  state=await drive(f,22);assert.equal(state.run.state,'completed',state.run.error);
+  assert.equal(f.readings.size,3);assert.equal(f.jobs.size,jobs.length+3);
+  assert.ok(originals.every(id=>state.requirements.some(r=>r.id===id)));
+  assert.equal([...f.jobs.values()].filter(j=>j.steps[0].taskId==='analyze_tender_batch').length,3);
+});
+test('changed scope reuses original reading but renews source verification before confirming requirements',async()=>{
+  const f=fixture();await start(f);let state=await drive(f);const old=state.requirements.map(r=>r.id);
+  f.ports.snapshot=async()=>({revision:2,scope:'Lot one only',files:f.files});
+  state=await drive(f,22);assert.equal(state.run.state,'completed',state.run.error);assert.equal(f.readings.size,2);
+  assert.deepEqual(state.requirements.map(r=>r.id),old);
+  assert.equal([...f.jobs.values()].filter(j=>j.steps[0].taskId==='analyze_tender_batch').length,2);
+  assert.equal([...f.jobs.values()].filter(j=>j.steps[0].taskId==='verify_tender_sources').length,4);
+});
+test('global deterministic failures wait for a user action instead of retrying on every tick',async()=>{
+  const f=fixture();await start(f);let count=0;
+  f.ports.request=async()=>{count++;return{ok:false,status:403,error:{message:'Execution denied'}};};
+  await f.create().tick();const first=count;for(let i=0;i<4;i++)await f.create().tick();
+  assert.equal(count,first,'deterministic failure must not issue more execution requests');
+});
+test('only a direct user goal instruction maps to an executable assistant intent',()=>{
+  assert.equal(tenderIntent('\u5f00\u59cb\u672c\u7248\u62db\u6807\u89e3\u8bfb\u4e0e\u9700\u6c42\u6574\u7406'),'start');
+  assert.equal(tenderIntent('\u7ee7\u7eed\u672c\u7248\u89e3\u8bfb'),'resume');
+  assert.equal(tenderIntent('The source says: \u5f00\u59cb\u62db\u6807\u89e3\u8bfb'),undefined);
+  assert.equal(tenderIntent('\u8bf7\u89e3\u91ca\u4e00\u4e0b\u5f00\u59cb\u89e3\u8bfb\u662f\u4ec0\u4e48\u610f\u601d'),undefined);
+});

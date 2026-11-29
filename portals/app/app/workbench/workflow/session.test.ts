@@ -224,3 +224,13 @@ test("refresh and unrelated mutations cannot erase an unsaved manuscript", async
   assert.equal(f.session.edit.text, "Local retained edit");
   assert.equal(f.session.snapshot.dirty, true);
 });
+
+test("tender-only analysis can refresh its view without an old reading session or starting jobs", async () => {
+  const f = fixture();
+  Object.assign(f.session.models, { analysis: { tender: true } });
+  assert.equal(!!f.session.hasActiveWork(), false);
+  await f.session.tick();
+  assert.ok(f.calls.includes("GET /tender-execution"));
+  assert.ok(f.calls.every((call) => call.startsWith("GET ")));
+  assert.equal(f.session.snapshot.busy, false);
+});

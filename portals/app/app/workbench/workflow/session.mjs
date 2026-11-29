@@ -41,6 +41,7 @@ export class WritingWorkspaceSession {
     this.history = new WorkflowRecords(runtime, () => {});
     this.selection = {};
     this.active = "analysis";
+    this.tender = null;
   }
   subscribe = (listener) => {
     this.listeners.add(listener);
@@ -69,6 +70,31 @@ export class WritingWorkspaceSession {
         "\u5386\u53f2\u8fdb\u5ea6\u6682\u65f6\u65e0\u6cd5\u8bfb\u53d6\uff0c\u5df2\u4fdd\u5b58\u5185\u5bb9\u4ecd\u53ef\u67e5\u770b";
     }
     await this.refreshStatus();
+    await this.loadTender();
+  }
+  async loadTender() {
+    try {
+      const response=await this.runtime.request('GET','/tender-execution');
+      if(response.status===404)return;
+      const value=checked(response);
+      const key=JSON.stringify([value.revision,value.matrixRevision,value.basis]);
+      if(key!==this.tenderKey){this.tender=value;this.tenderKey=key;this.emit();}
+      this.tenderError='';
+    } catch(error){this.tenderError=error.message;}
+  }
+  async tenderCommand(action,input={}) {
+    if(this.snapshot.dirty){this.emit({notice:'\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u5f53\u524d\u4fee\u6539'});return;}
+    await this.perform(async()=>{
+      const path=action==='decision'?'/tender-execution/decision':'/tender-execution';
+      this.tender=checked(await this.runtime.request('POST',path,{requestId:crypto.randomUUID(),revision:this.tender?.revision||0,...(action==='decision'?{}:{action}),...input}));
+      await this.loadTender();
+    });
+  }
+  async saveTenderRequirement(input) {
+    await this.perform(async()=>{
+      this.tender=checked(await this.runtime.request('POST','/tender-execution/requirement',{requestId:crypto.randomUUID(),revision:this.tender.revision,matrixRevision:this.tender.matrixRevision,...input}));
+      this.emit({dirty:false});this.requirementEdit=null;await this.loadTender();
+    });
   }
   async refreshStatus() {
     const status = await inspectWorkflow(this.runtime);
@@ -98,6 +124,9 @@ export class WritingWorkspaceSession {
     if (this.snapshot.dirty)
       throw Error("\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u5f53\u524d\u4fee\u6539");
     const r = this.runtime;
+    if(['analysis','requirements'].includes(stage)&&this.tender){
+      await this.loadTender();this.models[stage]={tender:true};this.loadedStage=stage;this.emit();return;
+    }
     if (stage === "analysis") {
       const reading = new Readings(r);
       await reading.load();
@@ -193,7 +222,7 @@ export class WritingWorkspaceSession {
     return (
       jobs.some((j) => j && ["queued", "running", "waiting"].includes(j.state)) ||
       (this.active === "analysis" &&
-        m?.reading.jobs.some((j) => ["queued", "running"].includes(j.state))) ||
+        m?.reading?.jobs.some((j) => ["queued", "running"].includes(j.state))) ||
       (m?.writer?.value &&
         ((!m.writer.value.paused && !m.writer.complete) ||
           m.writer.value.items.some(
@@ -204,6 +233,7 @@ export class WritingWorkspaceSession {
   }
   async tick() {
     if (this.snapshot.dirty || this.snapshot.busy) return;
+    await this.loadTender();
     const evidenceActive = [
       this.models.evidence?.extract.job,
       this.models.evidence?.match.job,

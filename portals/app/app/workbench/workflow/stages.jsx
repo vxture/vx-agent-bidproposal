@@ -23,6 +23,7 @@ import { WorkflowStage, MarkdownViewer, PdfViewer } from "@bidproposal/shared/pr
 import { useWritingWorkspace } from "./provider";
 import { writingPath } from "./routes";
 import { useRouter } from "next/navigation";
+import { TenderPage } from "./tender-page";
 
 const t = {
   save: "\u4fdd\u5b58",
@@ -864,7 +865,7 @@ function Chapters({ session, model }) {
     chapter = writer.draft?.chapters.find((row) => row.id === currentId),
     edit = session.edit?.chapterId === currentId ? session.edit : null,
     instruction =
-      session.noteEdit?.chapterId === currentId
+      session.noteEdit && session.noteEdit.chapterId === currentId
         ? session.noteEdit.text
         : session.instructions?.[currentId] || "";
   const setInstruction = (text) => {
@@ -1431,6 +1432,26 @@ function controlsFor(stage, session) {
     busy = session.snapshot.busy,
     m = session.models[stage];
   const actions = [{ id: "refresh", label: t.refresh, disabled: busy || dirty, primary: false }];
+  if (["analysis", "requirements"].includes(stage) && session.tender) {
+    const run = session.tender.run;
+    actions.push({
+      id:
+        !run || ["completed", "cancelled"].includes(run.state)
+          ? "tender-start"
+          : run.state === "running"
+            ? "tender-pause"
+            : "tender-resume",
+      label:
+        !run || ["completed", "cancelled"].includes(run.state)
+          ? "\u4ea4\u7ed9\u5c0f\u745c\u81ea\u52a8\u5904\u7406"
+          : run.state === "running"
+            ? "\u6682\u505c"
+            : "\u7ee7\u7eed\u81ea\u52a8\u5904\u7406",
+      primary: true,
+      disabled: busy || dirty,
+    });
+    return actions;
+  }
   if (!m) return actions;
   const add = (id, label, disabled = false, primary = false) =>
     actions.push({ id, label, disabled: disabled || busy, primary });
@@ -1480,18 +1501,20 @@ export function WritingStagePage({ stage }) {
     unsaved: snapshot.dirty,
   };
   const action = (id) =>
-    id === "workflow-status-refresh"
-      ? session.perform(() => session.refreshStatus())
-      : id === "workflow-save-retry"
-        ? session.action(
-            stage === "chapters" ? (session.noteEdit ? "save-instruction" : "save-text") : "save",
-            ...(stage === "chapters" && session.noteEdit
-              ? [session.noteEdit.chapterId, session.noteEdit.text]
-              : stage === "chapters" && session.edit
-                ? [session.edit.chapterId, session.edit.base, session.edit.text]
-                : []),
-          )
-        : session.action(id);
+    id.startsWith("tender-")
+      ? session.tenderCommand(id.slice(7))
+      : id === "workflow-status-refresh"
+        ? session.perform(() => session.refreshStatus())
+        : id === "workflow-save-retry"
+          ? session.action(
+              stage === "chapters" ? (session.noteEdit ? "save-instruction" : "save-text") : "save",
+              ...(stage === "chapters" && session.noteEdit
+                ? [session.noteEdit.chapterId, session.noteEdit.text]
+                : stage === "chapters" && session.edit
+                  ? [session.edit.chapterId, session.edit.base, session.edit.text]
+                  : []),
+            )
+          : session.action(id);
   const navigate = (id) => {
     if (window.dispatchEvent(new Event("jadera:before-navigate", { cancelable: true })))
       router.push(writingPath(rootId, versionId, id));
@@ -1505,7 +1528,13 @@ export function WritingStagePage({ stage }) {
     export: Delivery,
   }[stage];
   return (
-    <WorkflowStage section={stage} presentation={presentation} onAction={action} onStage={navigate}>
+    <WorkflowStage
+      embedded
+      section={stage}
+      presentation={presentation}
+      onAction={action}
+      onStage={navigate}
+    >
       <div className="jadera-writing-stage-content" data-page-scroll>
         {failure ? (
           <div>
@@ -1535,6 +1564,8 @@ export function WritingStagePage({ stage }) {
           >
             {"\u8fd4\u56de\u672a\u4fdd\u5b58\u7684\u4fee\u6539"}
           </Button>
+        ) : ready && session.tender && ["analysis", "requirements"].includes(stage) ? (
+          <TenderPage stage={stage} />
         ) : ready && model ? (
           <Component session={session} model={model} />
         ) : null}

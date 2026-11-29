@@ -25,18 +25,95 @@ const executionLabels = {
   paused: "\u4efb\u52a1\u5df2\u6682\u505c",
   error: "\u4efb\u52a1\u9700\u91cd\u8bd5",
 };
+type CurrentStage = WorkflowStatus["items"][number];
+function StageState({ current, label }: { current?: CurrentStage; label?: string }) {
+  return (
+    <span className="jadera-workflow-state">
+      <Badge variant="secondary" title={current?.reason}>
+        {label || (current ? stateLabels[current.state] : "\u6b63\u5728\u6838\u5bf9")}
+      </Badge>
+      {!label && current?.execution && current.execution !== "idle" ? (
+        <Badge variant="secondary">{executionLabels[current.execution]}</Badge>
+      ) : null}
+    </span>
+  );
+}
+
+/** The persistent version shell owns this header; only its facts change by stage. */
+export function WorkflowContext({
+  section,
+  name,
+  versionLabel,
+  status,
+  statusLabel,
+  summary,
+  onProjects,
+}: {
+  section: string;
+  name: string;
+  versionLabel?: string;
+  status?: WorkflowStatus;
+  statusLabel?: string;
+  summary?: ReactNode;
+  onProjects(): void;
+}) {
+  const index = Math.max(
+    0,
+    WORKFLOW_STAGES.findIndex((s) => s.id === section),
+  );
+  const stage = WORKFLOW_STAGES[index]!;
+  const current = status?.items.find((s) => s.id === section);
+  return (
+    <>
+      <div className="jadera-workflow-context-identity" data-workflow-context={stage.id}>
+        <span className="jadera-workflow-context-icon">
+          <Icon name={workflowStageIcons[index]} size="lg" />
+        </span>
+        <div>
+          <div className="jadera-workflow-context-title">
+            <h1 title={stage.description}>{stage.label}</h1>
+            <StageState current={current} label={statusLabel} />
+          </div>
+          <div className="jadera-workflow-context-project">
+            <button type="button" onClick={onProjects} title={name}>
+              {name}
+            </button>
+            {versionLabel ? <span title={versionLabel}>{versionLabel}</span> : null}
+          </div>
+        </div>
+      </div>
+      <div className="jadera-workflow-context-summary" aria-live="polite">
+        {summary ?? (
+          <>
+            <span className="jadera-workflow-context-reason" title={current?.reason}>
+              {current?.reason || "\u6b63\u5728\u8bfb\u53d6\u672c\u7248\u8fdb\u5c55"}
+            </span>
+            {current && current.count > 0 ? (
+              <span>
+                {"\u5f85\u5904\u7406 "}
+                <strong>{current.count}</strong>
+              </span>
+            ) : null}
+          </>
+        )}
+      </div>
+    </>
+  );
+}
 export function WorkflowStage({
   section,
   presentation,
   children,
   onAction,
   onStage,
+  embedded = false,
 }: {
   section: string;
   presentation?: WorkflowPresentation;
   children: ReactNode;
   onAction(id: string): void;
   onStage(id: string): void;
+  embedded?: boolean;
 }) {
   const index = WORKFLOW_STAGES.findIndex((s) => s.id === section),
     stage = WORKFLOW_STAGES[Math.max(0, index)]!;
@@ -58,48 +135,43 @@ export function WorkflowStage({
       ? undefined
       : controls.filter((c) => c.primary && !c.disabled).at(-1)?.id;
   return (
-    <section className="jadera-workflow-stage" data-workflow-stage={stage.id}>
-      <ProposalSectionHeading
-        icon={workflowStageIcons[Math.max(0, index)]}
-        title={stage.label}
-        description={stage.description}
-        action={
-          <div className="flex items-center gap-xs">
-            <Badge
+    <section
+      className="jadera-workflow-stage"
+      data-workflow-stage={stage.id}
+      data-embedded={embedded || undefined}
+    >
+      {!embedded ? (
+        <ProposalSectionHeading
+          icon={workflowStageIcons[Math.max(0, index)]}
+          title={stage.label}
+          description={stage.description}
+          action={<StageState current={current} />}
+        />
+      ) : null}
+      {!embedded || current?.stale || current?.unavailable ? (
+        <div
+          className="jadera-workflow-notice"
+          role="status"
+          data-stale={current?.stale || undefined}
+        >
+          <span>
+            {current?.reason ||
+              "\u6b63\u5728\u8bfb\u53d6\u672c\u7248\u8fdb\u5c55\uff0c\u5df2\u6709\u5185\u5bb9\u4fdd\u6301\u53ef\u67e5\u770b\u3002"}
+            {current && current.count > 0
+              ? " \u00b7 " + current.count + " \u9879\u5f85\u5904\u7406"
+              : ""}
+          </span>
+          {current?.unavailable || !presentation?.status ? (
+            <Button
+              size="xl"
               variant="secondary"
-              title={
-                current?.historicalCompletedAt
-                  ? "\u4e0a\u6b21\u5b8c\u6210\uff1a" +
-                    new Date(current.historicalCompletedAt).toLocaleString("zh-CN")
-                  : undefined
-              }
+              onClick={() => onAction("workflow-status-refresh")}
             >
-              {current ? stateLabels[current.state] : "\u6b63\u5728\u6838\u5bf9\u72b6\u6001"}
-            </Badge>
-            {current?.execution && current.execution !== "idle" ? (
-              <Badge variant="secondary">{executionLabels[current.execution]}</Badge>
-            ) : null}
-          </div>
-        }
-      />
-      <div
-        className="jadera-workflow-notice"
-        role="status"
-        data-stale={current?.stale || undefined}
-      >
-        <span>
-          {current?.reason ||
-            "\u6b63\u5728\u8bfb\u53d6\u672c\u7248\u8fdb\u5c55\uff0c\u5df2\u6709\u5185\u5bb9\u4fdd\u6301\u53ef\u67e5\u770b\u3002"}
-          {current && current.count > 0
-            ? " \u00b7 " + current.count + " \u9879\u5f85\u5904\u7406"
-            : ""}
-        </span>
-        {current?.unavailable || !presentation?.status ? (
-          <Button size="xl" variant="secondary" onClick={() => onAction("workflow-status-refresh")}>
-            {"\u91cd\u8bd5"}
-          </Button>
-        ) : null}
-      </div>
+              {"\u91cd\u8bd5"}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {children}
       <footer className="jadera-workflow-actions">
         <span className="jadera-workflow-preservation">

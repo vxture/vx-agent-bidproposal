@@ -1,0 +1,839 @@
+"use client";
+import React, { useEffect, useId, useState } from "react";
+import {
+  Badge,
+  Button,
+  Card,
+  Drawer,
+  EmptyState,
+  Icon,
+  Input,
+  Label,
+  NativeSelect,
+  SectionHeader,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Textarea,
+} from "@vxture/design-system";
+import { useWritingWorkspace } from "./provider";
+import { WorkflowContext } from "@bidproposal/shared/presentation";
+
+const words = {
+  start: "\u5f00\u59cb\u81ea\u52a8\u5904\u7406",
+  resume: "\u7ee7\u7eed\u81ea\u52a8\u5904\u7406",
+  pause: "\u6682\u505c",
+  cancel: "\u53d6\u6d88\u540e\u7eed\u6267\u884c",
+  retry: "\u91cd\u8bd5",
+  running: "\u81ea\u52a8\u63a8\u8fdb\u4e2d",
+  waiting: "\u7b49\u5f85\u4f60\u8865\u5145",
+  paused: "\u5df2\u6682\u505c",
+  completed: "\u9700\u6c42\u5df2\u6574\u7406",
+  cancelled: "\u5df2\u53d6\u6d88",
+  basis: "\u6574\u7406\u4f9d\u636e",
+  reading: "\u8bfb\u53d6\u539f\u6587",
+  analysis: "\u63d0\u53d6\u8981\u6c42",
+  verification: "\u6838\u9a8c\u6765\u6e90",
+  relationships: "\u6838\u5bf9\u6761\u6b3e\u5173\u7cfb",
+  applying: "\u6574\u7406\u9700\u6c42",
+  complete: "\u5df2\u5b8c\u6210",
+  pending: "\u5f85\u5904\u7406",
+  analyzing: "\u89e3\u8bfb\u4e2d",
+  verifying: "\u6838\u9a8c\u4e2d",
+  verified: "\u5df2\u6838\u9a8c",
+  excluded: "\u5df2\u6392\u9664",
+  superseded: "\u5df2\u66ff\u4ee3",
+  active: "\u5f53\u524d\u6709\u6548",
+  tender: "\u62db\u6807\u6587\u4ef6",
+  attachment: "\u62db\u6807\u9644\u4ef6",
+  clarification: "\u8865\u9057\uff0f\u6f84\u6e05",
+  reference: "\u53c2\u8003\u8d44\u6599",
+  score: "\u8bc4\u5206",
+  mandatory: "\u5f3a\u5236",
+  disqualification: "\u5e9f\u6807\u98ce\u9669",
+  threshold: "\u6307\u6807",
+  deadline: "\u65f6\u95f4",
+  target: "\u9002\u7528\u672c\u7248",
+  shared: "\u5171\u7528\u8981\u6c42",
+  other: "\u5176\u4ed6\u6807\u5305",
+  uncertain: "\u8303\u56f4\u5f85\u6838\u5b9e",
+  replace: "\u4ee5\u65b0\u6761\u6b3e\u4e3a\u51c6",
+  "keep-both": "\u4e24\u9879\u5747\u9700\u54cd\u5e94",
+  "exclude-new": "\u6392\u9664\u65b0\u6761\u6b3e",
+  exclude: "\u4e0d\u4f5c\u4e3a\u672c\u7248\u4f9d\u636e",
+  materials: "\u9700\u8981\u8865\u5145\u8d44\u6599",
+  "retry-reading": "\u91cd\u65b0\u8bfb\u53d6",
+  "retry-analysis": "\u91cd\u65b0\u89e3\u8bfb",
+  "retry-job": "\u91cd\u8bd5\u4efb\u52a1",
+  "no-requirements": "\u786e\u8ba4\u672c\u6587\u4ef6\u65e0\u54cd\u5e94\u8981\u6c42",
+  acknowledge: "\u5df2\u6838\u5bf9\u539f\u6587",
+  approve: "\u540c\u610f\u7ee7\u7eed",
+  reject: "\u4e0d\u540c\u610f",
+  refresh: "\u5df2\u8865\u5145\uff0c\u91cd\u65b0\u68c0\u67e5",
+  "exclude-requirement": "\u6392\u9664\u672c\u6761\u8981\u6c42",
+};
+const label = (key) => words[key] || key;
+const openAssistant = () => window.dispatchEvent(new Event("jadera:open-assistant"));
+
+export function TenderControls({ session, compact = false }) {
+  const run = session.tender?.run,
+    busy = session.snapshot.busy;
+  const actions =
+    !run || ["completed", "cancelled"].includes(run.state)
+      ? ["start"]
+      : run.state === "running"
+        ? ["pause"]
+        : ["resume"];
+  return (
+    <div className="jadera-tender-controls">
+      {actions.map((action) => (
+        <Button
+          key={action}
+          size="xl"
+          variant={action === "pause" ? "secondary" : "default"}
+          disabled={busy}
+          onClick={() => session.tenderCommand(action)}
+        >
+          <Icon name={action === "pause" ? "pause" : "sparkle"} size="sm" />
+          {label(action)}
+        </Button>
+      ))}
+      {!compact && run && !["completed", "cancelled"].includes(run.state) ? (
+        <Button
+          size="xl"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => session.tenderCommand("cancel")}
+        >
+          {words.cancel}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+function RequestCard({ issue, session }) {
+  const id = useId(),
+    [choice, setChoice] = useState(issue.choices[0] || ""),
+    [note, setNote] = useState("");
+  const related = issue.relation
+    ? [issue.relation.from, issue.relation.to]
+        .map((id) => session.tender.requirements.find((r) => r.evidence?.candidateId === id))
+        .filter(Boolean)
+    : [];
+  return (
+    <Card className="jadera-tender-request" data-issue={issue.id}>
+      <div className="jadera-tender-request-heading">
+        <Icon name="chat-circle-dots" size="sm" />
+        <strong>{issue.title}</strong>
+      </div>
+      <p>{issue.detail}</p>
+      {related.map((row) => (
+        <div key={row.id}>
+          <strong>{row.location}</strong>
+          <blockquote>{row.quote}</blockquote>
+        </div>
+      ))}
+      {issue.quote ? <blockquote>{issue.quote}</blockquote> : null}
+      <Label htmlFor={id}>{"\u4f60\u7684\u9009\u62e9"}</Label>
+      <NativeSelect id={id} value={choice} onChange={(e) => setChoice(e.target.value)}>
+        {issue.choices.map((kind) => (
+          <option key={kind} value={kind}>
+            {label(kind)}
+          </option>
+        ))}
+      </NativeSelect>
+      <Label htmlFor={id + "-note"}>{"\u8865\u5145\u8bf4\u660e"}</Label>
+      <Textarea
+        id={id + "-note"}
+        value={note}
+        rows={2}
+        maxLength={1600}
+        onChange={(e) => setNote(e.target.value)}
+        placeholder={
+          "\u8bf7\u8bf4\u660e\u9009\u62e9\u4f9d\u636e\u6216\u8865\u5145\u7f3a\u5c11\u7684\u4fe1\u606f"
+        }
+      />
+      <div className="jadera-tender-controls">
+        <Button
+          size="xl"
+          disabled={session.snapshot.busy || note.trim().length < 4}
+          onClick={() => session.tenderCommand("decision", { issueId: issue.id, choice, note })}
+        >
+          {"\u63d0\u4ea4\u5e76\u7ee7\u7eed"}
+        </Button>
+        {issue.configuration || choice === "materials" ? (
+          <Button size="xl" variant="secondary" onClick={() => session.runtime.configure()}>
+            {"\u8865\u5145\u672c\u7248\u8d44\u6599"}
+          </Button>
+        ) : null}
+      </div>
+    </Card>
+  );
+}
+export function TenderAssistant() {
+  const context = useWritingWorkspace();
+  if (!context?.session.tender) return null;
+  const session = context.session,
+    run = session.tender.run,
+    issues = run?.issues.filter((i) => i.state === "open") || [];
+  return (
+    <section
+      className="jadera-tender-assistant"
+      aria-label={"\u5c0f\u745c\u6267\u884c\u76ee\u6807"}
+    >
+      <div className="jadera-tender-assistant-heading">
+        <Icon name="sparkle" size="sm" />
+        <strong>{"\u672c\u7248\u62db\u6807\u89e3\u8bfb\u4e0e\u9700\u6c42\u6574\u7406"}</strong>
+      </div>
+      <p>
+        {run
+          ? label(run.state) + "\u00b7" + label(run.phase)
+          : "\u63d0\u4f9b\u8d44\u6599\u5e76\u4ea4\u7ed9\u6211\uff0c\u6211\u4f1a\u81ea\u52a8\u5b8c\u6210\u89e3\u8bfb\u4e0e\u9700\u6c42\u6574\u7406\u3002"}
+      </p>
+      <TenderControls session={session} compact />
+      {issues.length ? (
+        <div className="jadera-tender-requests">
+          {issues.map((issue) => (
+            <RequestCard key={issue.id} issue={issue} session={session} />
+          ))}
+        </div>
+      ) : run ? (
+        <p>
+          {run.state === "completed"
+            ? "\u9700\u6c42\u6210\u679c\u5df2\u4fdd\u5b58\uff0c\u53ef\u4ee5\u67e5\u770b\u4f9d\u636e\u6216\u7ee7\u7eed\u7f16\u5199\u89c4\u5212\u3002"
+            : "\u6211\u4f1a\u7ee7\u7eed\u63a8\u8fdb\uff0c\u53ea\u5728\u9700\u8981\u4fe1\u606f\u6216\u51b3\u7b56\u65f6\u8bf7\u4f60\u53c2\u4e0e\u3002"}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+export function WritingContext({ section, name, versionLabel, onProjects }) {
+  const context = useWritingWorkspace();
+  const data = context?.session.tender;
+  const tenderStage = ["analysis", "requirements"].includes(section);
+  const run = data?.run;
+  const files = (run?.files || data?.basis.files || []).filter(
+    (f) => !f.excluded && !f.reference && !["template", "reference"].includes(f.role),
+  );
+  const effective =
+    data?.requirements.filter((r) => !r.structure || r.structure.state === "active") || [];
+  const issues = run?.issues.filter((i) => i.state === "open") || [];
+  return (
+    <WorkflowContext
+      section={section}
+      name={name}
+      versionLabel={versionLabel}
+      onProjects={onProjects}
+      status={context?.snapshot.status}
+      statusLabel={tenderStage && run ? label(run.state) : undefined}
+      summary={
+        tenderStage && data ? (
+          <>
+            {run?.state === "running" ? (
+              <span className="jadera-tender-phase" data-running>
+                <Icon name="sparkle" size="xs" />
+                {label(run.phase)}
+              </span>
+            ) : null}
+            {section === "analysis" ? (
+              <span>
+                {"\u5df2\u6838\u9a8c "}
+                <strong>
+                  {files.filter((f) => f.state === "verified").length}/{files.length}
+                </strong>
+              </span>
+            ) : (
+              <span>
+                {"\u6709\u6548\u9700\u6c42 "}
+                <strong>{effective.length}</strong>
+              </span>
+            )}
+            <span>
+              {section === "analysis" ? "\u9700\u6c42 " : "\u5df2\u786e\u8ba4 "}
+              <strong>
+                {section === "analysis"
+                  ? effective.length
+                  : effective.filter((r) => r.confirmed).length}
+              </strong>
+            </span>
+            {issues.length ? (
+              <Button size="xl" variant="secondary" onClick={openAssistant}>
+                {"\u5f85\u4f60\u5904\u7406 "}
+                {issues.length}
+                <Icon name="arrow-up-right" size="xs" />
+              </Button>
+            ) : null}
+          </>
+        ) : undefined
+      }
+    />
+  );
+}
+export function TenderPage({ stage }) {
+  const { session } = useWritingWorkspace(),
+    data = session.tender;
+  const [filter, setFilter] = useState("all"),
+    [search, setSearch] = useState(""),
+    [selected, setSelected] = useState(null),
+    [source, setSource] = useState(null),
+    [unit, setUnit] = useState(null),
+    [unitError, setUnitError] = useState(""),
+    [page, setPage] = useState(0);
+  useEffect(() => {
+    setPage(0);
+  }, [filter, search]);
+  useEffect(() => {
+    if (!source) return;
+    let active = true;
+    setUnit(null);
+    setUnitError("");
+    session.runtime
+      .request("GET", "/readings/" + source.readingId + "/units/" + (source.unit || 0))
+      .then((r) => {
+        if (active) {
+          if (r.ok) setUnit(r.body);
+          else setUnitError(r.error?.message || "Source unavailable");
+        }
+      })
+      .catch((e) => {
+        if (active) setUnitError(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [source, session]);
+  if (!data)
+    return (
+      <EmptyState
+        icon="sparkle"
+        title={"\u6b63\u5728\u8bfb\u53d6\u672c\u7248\u5de5\u4f5c\u72b6\u6001"}
+        description={session.tenderError}
+      />
+    );
+  const files =
+      data.run?.files || data.basis.files.filter((f) => f.role !== "template" && !f.reference),
+    rows = data.requirements.filter(
+      (r) =>
+        (filter === "all"
+          ? !r.structure || ["active", "pending"].includes(r.structure.state)
+          : filter === "pending"
+            ? !r.confirmed
+            : filter === "history"
+              ? r.structure && ["superseded", "excluded"].includes(r.structure.state)
+              : r.structure?.attributes.some((a) => a.kind === filter)) &&
+        [r.text, r.quote, r.location].join(" ").includes(search),
+    );
+  const current = selected ? data.requirements.find((r) => r.id === selected.id) : null;
+  const editing = current && session.requirementEdit?.id === current.id;
+  return (
+    <div className="jadera-tender-workspace" data-tender-stage={stage}>
+      {stage === "analysis" ? (
+        <Card className="jadera-tender-surface">
+          <SectionHeader
+            title={"\u672c\u7248\u62db\u6807\u4f9d\u636e"}
+            description={
+              "\u56fa\u5b9a\u6587\u4ef6\u7248\u672c\uff0c\u4fdd\u7559\u539f\u6587\u4e0e\u5904\u7406\u8bb0\u5f55"
+            }
+            divider={false}
+            action={
+              <Button size="xl" variant="secondary" onClick={() => session.runtime.configure()}>
+                {"\u672c\u7248\u8d44\u6599"}
+              </Button>
+            }
+          />
+          {files.length ? (
+            <Table className="jadera-tender-table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="jadera-tender-number">{"\u5e8f\u53f7"}</TableHead>
+                  <TableHead>{"\u6587\u4ef6\u4e0e\u7528\u9014"}</TableHead>
+                  <TableHead>{"\u5904\u7406\u72b6\u6001"}</TableHead>
+                  <TableHead className="jadera-tender-number">{"\u64cd\u4f5c"}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {files.map((f, i) => (
+                  <TableRow key={f.id}>
+                    <TableCell className="jadera-tender-number">
+                      {String(i + 1).padStart(2, "0")}
+                    </TableCell>
+                    <TableCell>
+                      <div className="jadera-tender-file">
+                        <Icon name="file-text" size="sm" />
+                        <div>
+                          <strong>{f.name}</strong>
+                          <span>
+                            {f.role ? label(f.role) : "\u7528\u9014\u5f85\u786e\u5b9a"}
+                            {f.units
+                              ? " \u00b7 " + f.units + " \u4e2a\u539f\u6587\u5355\u5143"
+                              : ""}
+                          </span>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="secondary">{label(f.state || "pending")}</Badge>
+                    </TableCell>
+                    <TableCell className="jadera-tender-number">
+                      <Button
+                        variant="ghost"
+                        aria-label={"\u67e5\u770b\u539f\u6587\uff1a" + f.name}
+                        disabled={!f.readingId || !f.units}
+                        onClick={() =>
+                          setSource({
+                            readingId: f.readingId,
+                            unit: 0,
+                            name: f.name,
+                            units: f.units,
+                          })
+                        }
+                      >
+                        <Icon name="arrow-up-right" size="sm" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <EmptyState
+              icon="file-text"
+              title={
+                "\u6dfb\u52a0\u62db\u6807\u6587\u4ef6\uff0c\u5c0f\u745c\u5c31\u80fd\u5f00\u59cb"
+              }
+              action={
+                <Button size="xl" onClick={() => session.runtime.configure()}>
+                  {"\u6dfb\u52a0\u672c\u7248\u8d44\u6599"}
+                </Button>
+              }
+            />
+          )}
+        </Card>
+      ) : (
+        <Card className="jadera-tender-surface">
+          <SectionHeader
+            title={"\u672c\u7248\u54cd\u5e94\u8981\u6c42"}
+            description={
+              "\u67e5\u770b\u8981\u6c42\u3001\u539f\u6587\u4f9d\u636e\u4e0e\u6838\u9a8c\u7ed3\u8bba"
+            }
+            divider={false}
+          />
+          <div className="jadera-tender-filters">
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label={"\u641c\u7d22\u8981\u6c42"}
+              placeholder={"\u641c\u7d22\u8981\u6c42\u6216\u539f\u6587"}
+            />
+            <NativeSelect
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              aria-label={"\u7b5b\u9009\u8981\u6c42"}
+            >
+              {["all", "pending", "score", "mandatory", "disqualification", "history"].map(
+                (kind) => (
+                  <option key={kind} value={kind}>
+                    {kind === "all"
+                      ? "\u5168\u90e8\u8981\u6c42"
+                      : kind === "history"
+                        ? "\u5386\u53f2\u8981\u6c42"
+                        : label(kind)}
+                  </option>
+                ),
+              )}
+            </NativeSelect>
+          </div>
+          {rows.length ? (
+            <Table className="jadera-tender-table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="jadera-tender-number">{"\u5e8f\u53f7"}</TableHead>
+                  <TableHead>{"\u54cd\u5e94\u8981\u6c42"}</TableHead>
+                  <TableHead>{"\u6838\u9a8c\u7ed3\u8bba"}</TableHead>
+                  <TableHead className="jadera-tender-number">{"\u4f9d\u636e"}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.slice(page * 30, (page + 1) * 30).map((r, i) => (
+                  <TableRow key={r.id}>
+                    <TableCell className="jadera-tender-number">
+                      {String(page * 30 + i + 1).padStart(2, "0")}
+                    </TableCell>
+                    <TableCell>
+                      <button className="jadera-tender-requirement" onClick={() => setSelected(r)}>
+                        {r.text}
+                      </button>
+                      <div className="jadera-tender-tags">
+                        <Badge variant="secondary">
+                          {r.category === "technical" ? "\u6280\u672f" : "\u5546\u52a1"}
+                        </Badge>
+                        <span>{label(r.structure?.scope || "uncertain")}</span>
+                        {[...new Set(r.structure?.attributes.map((a) => a.kind) || [])].map(
+                          (kind) => (
+                            <Badge key={kind} variant="secondary">
+                              {label(kind)}
+                            </Badge>
+                          ),
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {r.confirmed
+                        ? r.structure?.confirmation?.kind === "human"
+                          ? "\u4eba\u5de5\u51b3\u7b56"
+                          : "\u6838\u9a8c\u901a\u8fc7"
+                        : label(r.structure?.state || "pending")}
+                    </TableCell>
+                    <TableCell className="jadera-tender-number">
+                      <Button
+                        variant="ghost"
+                        aria-label={"\u67e5\u770b\u4f9d\u636e\uff1a" + r.text}
+                        onClick={() => setSelected(r)}
+                      >
+                        <Icon name="quotes" size="sm" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <EmptyState
+              icon="list-checks"
+              title={
+                "\u5c0f\u745c\u5b8c\u6210\u6574\u7406\u540e\uff0c\u9700\u6c42\u5c06\u663e\u793a\u5728\u8fd9\u91cc"
+              }
+            />
+          )}
+          {rows.length > 30 ? (
+            <div className="jadera-tender-pagination">
+              <Button variant="secondary" disabled={!page} onClick={() => setPage(page - 1)}>
+                {"\u4e0a\u4e00\u9875"}
+              </Button>
+              <span>
+                {page + 1}/{Math.ceil(rows.length / 30)}
+              </span>
+              <Button
+                variant="secondary"
+                disabled={(page + 1) * 30 >= rows.length}
+                onClick={() => setPage(page + 1)}
+              >
+                {"\u4e0b\u4e00\u9875"}
+              </Button>
+            </div>
+          ) : null}
+        </Card>
+      )}
+      <Drawer
+        open={!!current}
+        onClose={() => {
+          if (session.requirementEdit)
+            session.emit({ notice: "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u4fee\u8ba2" });
+          else setSelected(null);
+        }}
+        title={"\u8981\u6c42\u4e0e\u4f9d\u636e"}
+        width="lg"
+        closeLabel={"\u5173\u95ed"}
+      >
+        {current && editing ? (
+          <ManualCorrection session={session} />
+        ) : current ? (
+          <div className="jadera-tender-detail">
+            <h3>{current.text}</h3>
+            <Button
+              size="xl"
+              variant="secondary"
+              disabled={!data.run || data.run.state === "running"}
+              onClick={() => {
+                session.requirementEdit = {
+                  id: current.id,
+                  text: current.text,
+                  quote: current.quote,
+                  category: current.category,
+                  attributes: (current.structure?.attributes || []).map(
+                    ({ kind, value, quote }) => ({ kind, value, quote }),
+                  ),
+                  note: "",
+                };
+                session.changed();
+              }}
+            >
+              {"\u4eba\u5de5\u8ba2\u6b63"}
+            </Button>
+            <div className="jadera-tender-tags">
+              <Badge>
+                {current.category === "technical"
+                  ? "\u6280\u672f\u8981\u6c42"
+                  : "\u5546\u52a1\u8981\u6c42"}
+              </Badge>
+              <span>{label(current.structure?.scope || "uncertain")}</span>
+            </div>
+            <SectionHeader title={"\u539f\u6587\u4f9d\u636e"} level={3} />
+            <p>{current.location}</p>
+            <blockquote>{current.quote}</blockquote>
+            {current.evidence ? (
+              <Button
+                size="xl"
+                variant="secondary"
+                onClick={() => {
+                  setSource({
+                    readingId: current.evidence.readingId,
+                    unit: current.evidence.unit,
+                    name: current.location,
+                  });
+                  setSelected(null);
+                }}
+              >
+                {"\u6253\u5f00\u539f\u6587"}
+              </Button>
+            ) : null}
+            <SectionHeader title={"\u7ed3\u6784\u5316\u4fe1\u606f"} level={3} />
+            {current.structure?.attributes.length ? (
+              current.structure.attributes.map((a, i) => (
+                <div key={i}>
+                  <strong>{label(a.kind)}</strong>
+                  <p>{a.value}</p>
+                  <blockquote>{a.quote}</blockquote>
+                </div>
+              ))
+            ) : (
+              <p>
+                {
+                  "\u539f\u6587\u672a\u660e\u786e\u7684\u8bc4\u5206\u3001\u5f3a\u5236\u6216\u98ce\u9669\u5c5e\u6027\u4fdd\u6301\u5f85\u6838\u5b9e\u3002"
+                }
+              </p>
+            )}
+            <SectionHeader title={"\u5904\u7406\u8bb0\u5f55"} level={3} />
+            {current.structure?.relations.length ? (
+              <>
+                <SectionHeader title={"\u6761\u6b3e\u5173\u7cfb"} level={3} />
+                {current.structure.relations.map((relation, i) => {
+                  const target = data.requirements.find(
+                    (r) => r.evidence?.candidateId === relation.targetId,
+                  );
+                  return (
+                    <div key={i}>
+                      <strong>
+                        {
+                          {
+                            supplements: "\u8865\u5145\u8bf4\u660e",
+                            replaces: "\u66ff\u4ee3\u6761\u6b3e",
+                            conflicts: "\u51b2\u7a81\u6761\u6b3e",
+                            duplicates: "\u76f8\u540c\u8981\u6c42",
+                          }[relation.kind]
+                        }
+                      </strong>
+                      <p>{target?.text}</p>
+                      <blockquote>{relation.quote}</blockquote>
+                      <p>{relation.reason}</p>
+                    </div>
+                  );
+                })}
+              </>
+            ) : null}
+            <p>
+              {current.structure?.confirmation?.note ||
+                "\u7b49\u5f85\u6838\u9a8c\u6216\u4eba\u5de5\u51b3\u7b56"}
+            </p>
+            {!current.confirmed ? (
+              <Button
+                size="xl"
+                onClick={() => {
+                  setSelected(null);
+                  openAssistant();
+                }}
+              >
+                {"\u8ba9\u5c0f\u745c\u534f\u52a9\u5904\u7406"}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </Drawer>
+      <Drawer
+        open={!!source}
+        onClose={() => setSource(null)}
+        title={source?.name || "\u62db\u6807\u539f\u6587"}
+        width="lg"
+        closeLabel={"\u5173\u95ed"}
+      >
+        <div className="jadera-tender-detail">
+          {source?.units > 1 ? (
+            <NativeSelect
+              aria-label={"\u539f\u6587\u4f4d\u7f6e"}
+              value={source.unit}
+              onChange={(e) => setSource({ ...source, unit: Number(e.target.value) })}
+            >
+              {Array.from({ length: source.units }, (_, i) => (
+                <option key={i} value={i}>
+                  {"\u539f\u6587 " + (i + 1)}
+                </option>
+              ))}
+            </NativeSelect>
+          ) : null}
+          {unit ? (
+            <>
+              <pre>{unit.text}</pre>
+              {unit.tables?.map((table, i) => (
+                <Table key={i}>
+                  <TableBody>
+                    {table.rows.map((row, j) => (
+                      <TableRow key={j}>
+                        {row.map((cell, k) => (
+                          <TableCell key={k}>{cell ?? ""}</TableCell>
+                        ))}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ))}
+            </>
+          ) : (
+            <p role={unitError ? "alert" : "status"}>
+              {unitError || "\u6b63\u5728\u8bfb\u53d6\u539f\u6587"}
+            </p>
+          )}
+        </div>
+      </Drawer>
+    </div>
+  );
+}
+function ManualCorrection({ session }) {
+  const draft = session.requirementEdit,
+    id = useId();
+  const update = (key, value) => {
+    draft[key] = value;
+    session.changed();
+  };
+  return (
+    <div className="jadera-tender-detail">
+      <Label htmlFor={id + "-text"}>{"\u9700\u6c42\u5185\u5bb9"}</Label>
+      <Textarea
+        id={id + "-text"}
+        value={draft.text}
+        maxLength={4000}
+        onChange={(e) => update("text", e.target.value)}
+      />
+      <Label htmlFor={id + "-quote"}>{"\u4f9d\u636e\u539f\u6587"}</Label>
+      <Textarea
+        id={id + "-quote"}
+        value={draft.quote}
+        maxLength={4000}
+        onChange={(e) => update("quote", e.target.value)}
+      />
+      <Label htmlFor={id + "-category"}>{"\u9700\u6c42\u5206\u7c7b"}</Label>
+      <NativeSelect
+        id={id + "-category"}
+        value={draft.category}
+        onChange={(e) => update("category", e.target.value)}
+      >
+        <option value="technical">{"\u6280\u672f\u8981\u6c42"}</option>
+        <option value="commercial">{"\u5546\u52a1\u8981\u6c42"}</option>
+      </NativeSelect>
+      <SectionHeader
+        title={"\u8981\u6c42\u5c5e\u6027"}
+        level={3}
+        action={
+          <Button
+            size="xl"
+            variant="secondary"
+            onClick={() =>
+              update("attributes", [
+                ...draft.attributes,
+                { kind: "threshold", value: "", quote: "" },
+              ])
+            }
+          >
+            {"\u6dfb\u52a0\u5c5e\u6027"}
+          </Button>
+        }
+      />
+      {draft.attributes.map((a, i) => (
+        <Card className="jadera-tender-request" key={i}>
+          <NativeSelect
+            aria-label={"\u5c5e\u6027\u7c7b\u578b " + (i + 1)}
+            value={a.kind}
+            onChange={(e) => {
+              a.kind = e.target.value;
+              session.changed();
+            }}
+          >
+            {["score", "mandatory", "disqualification", "threshold", "deadline"].map((k) => (
+              <option value={k} key={k}>
+                {label(k)}
+              </option>
+            ))}
+          </NativeSelect>
+          <Input
+            aria-label={"\u539f\u6587\u5c5e\u6027\u503c " + (i + 1)}
+            placeholder={"\u4f7f\u7528\u539f\u6587\u4e2d\u7684\u51c6\u786e\u503c"}
+            value={a.value}
+            onChange={(e) => {
+              a.value = e.target.value;
+              session.changed();
+            }}
+          />
+          <Textarea
+            aria-label={"\u5c5e\u6027\u4f9d\u636e " + (i + 1)}
+            value={a.quote}
+            onChange={(e) => {
+              a.quote = e.target.value;
+              session.changed();
+            }}
+          />
+          <Button
+            variant="ghost"
+            onClick={() =>
+              update(
+                "attributes",
+                draft.attributes.filter((_, j) => i !== j),
+              )
+            }
+          >
+            {"\u79fb\u9664\u5c5e\u6027"}
+          </Button>
+        </Card>
+      ))}
+      <Label htmlFor={id + "-note"}>{"\u4fee\u8ba2\u8bf4\u660e"}</Label>
+      <Textarea
+        id={id + "-note"}
+        value={draft.note}
+        maxLength={1600}
+        onChange={(e) => update("note", e.target.value)}
+      />
+      <div className="jadera-tender-controls">
+        <Button
+          size="xl"
+          disabled={session.snapshot.busy || draft.note.trim().length < 4}
+          onClick={() =>
+            session.saveTenderRequirement({
+              id: draft.id,
+              patch: {
+                text: draft.text,
+                quote: draft.quote,
+                category: draft.category,
+                attributes: draft.attributes,
+              },
+              note: draft.note,
+            })
+          }
+        >
+          {"\u4fdd\u5b58\u5e76\u590d\u6838"}
+        </Button>
+        <Button
+          size="xl"
+          variant="secondary"
+          disabled={session.snapshot.busy}
+          onClick={() => {
+            session.requirementEdit = null;
+            session.emit({ dirty: false });
+          }}
+        >
+          {"\u53d6\u6d88"}
+        </Button>
+      </div>
+    </div>
+  );
+}

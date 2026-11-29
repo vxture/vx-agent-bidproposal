@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { WorkflowStage } from "@bidproposal/shared/presentation";
+import { WorkflowStage, WorkflowContext } from "@bidproposal/shared/presentation";
 import { WORKFLOW_STAGES, type WorkflowStatus } from "@bidproposal/workbench/workflow-status";
 
 const status: WorkflowStatus = {
@@ -61,5 +61,54 @@ test("manual unsaved text and autosave failure remain visible instead of claimin
       }),
     );
     assert.ok(html.includes(label));
+  }
+});
+
+test("persistent context follows all six stages and keeps project identity separate from live stage facts", () => {
+  for (const stage of WORKFLOW_STAGES) {
+    const html = renderToStaticMarkup(
+      createElement(WorkflowContext, {
+        section: stage.id,
+        name: "Original project",
+        versionLabel: "V02",
+        status,
+        onProjects() {},
+      }),
+    );
+    assert.ok(html.includes('data-workflow-context="' + stage.id + '"'));
+    assert.ok(html.includes(stage.label));
+    assert.match(html, /Original project/);
+    assert.match(html, /V02/);
+    assert.match(html, /Saved current state/);
+    assert.equal((html.match(/<h1 /g) || []).length, 1);
+    if (stage.id === "review") assert.match(html, /<strong>2<\/strong>/);
+  }
+});
+
+test("embedded stages remove duplicate headings and ordinary notices but retain stale and unavailable recovery", () => {
+  for (const [stale, unavailable] of [
+    [false, false],
+    [true, false],
+    [false, true],
+  ]) {
+    const actual = {
+      ...status,
+      items: status.items.map((item) => ({ ...item, stale: !!stale, unavailable: !!unavailable })),
+    };
+    const html = renderToStaticMarkup(
+      createElement(WorkflowStage, {
+        section: "requirements",
+        embedded: true,
+        presentation: { section: "requirements", status: actual, controls: [] },
+        onAction() {},
+        onStage() {},
+        children: createElement("article", null, "Existing content"),
+      }),
+    );
+    assert.doesNotMatch(html, /data-proposal-heading/);
+    assert.equal(html.includes("jadera-workflow-notice"), stale || unavailable);
+    assert.match(html, /Existing content/);
+    assert.match(html, /jadera-workflow-actions/);
+    if (unavailable) assert.ok(html.includes("\u91cd\u8bd5"));
   }
 });

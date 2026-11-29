@@ -1,0 +1,963 @@
+import { Readings } from "./reading.mjs";
+import { BatchAnalysisSession } from "./batch-analysis.mjs";
+import {
+  SourceVerification,
+  evidenceDigest,
+  manuallyReviewMatrixRow,
+} from "./source-verification.mjs";
+import { Requirements } from "./requirements.mjs";
+import { BackgroundRequest, checked } from "./background.mjs";
+import { relationshipPlan, parseRelationships, tenderDigest } from "./tender-relations.mjs";
+
+export const TENDER_EXECUTION = "bid_tender_execution";
+const terminal = (job) => !job || ["completed", "error", "cancelled", "failed"].includes(job.state);
+const now = () => new Date().toISOString();
+const clone = (value) => structuredClone(value);
+const plain = (raw) => raw && JSON.parse(raw.markdown);
+const errorText = (e) => e.message || String(e);
+const readable = (file) => /\.(pdf|docx|md)$/i.test(file.name);
+export class TenderExecution {
+  /** Ports are supplied by the existing authenticated BidRuntime, never a browser scheduler. */
+  constructor(ports) {
+    this.ports = ports;
+    this.bridge = { request: (...args) => ports.request(...args) };
+    this.value = null;
+    this.revision = 0;
+  }
+  async load() {
+    const saved = await this.ports.load();
+    this.value = saved ? plain(saved) : null;
+    this.revision = saved?.revision || 0;
+    if (this.value && this.value.schemaVersion !== 1) throw Error("Unsupported tender execution");
+    return this;
+  }
+  async save() {
+    this.value.updatedAt = now();
+    const next = await this.ports.save(JSON.stringify(this.value), this.revision);
+    this.revision = next.revision;
+  }
+  async view() {
+    await this.load();
+    const basis = await this.ports.snapshot();
+    const matrix = new Requirements(this.bridge);
+    await matrix.load();
+    return {
+      schemaVersion: 1,
+      revision: this.revision,
+      run: this.value ? clone(this.value) : null,
+      basis,
+      requirements: clone(matrix.rows),
+      matrixRevision: matrix.revision,
+      sourceProblems: [...matrix.sourceProblems].map(([id, reason]) => ({ id, reason })),
+    };
+  }
+  async editRequirement(input, actor) {
+    await this.load();
+    if (!this.assertCommand(input)) return this.view();
+    if (!this.value || this.value.owner !== actor.sub || this.value.state === "running")
+      throw Object.assign(Error("Pause the goal before making a manual correction"), {
+        status: 409,
+      });
+    const matrix = new Requirements(this.bridge);
+    await matrix.load();
+    if (input.matrixRevision !== matrix.revision)
+      throw Object.assign(Error("Requirement matrix changed"), { status: 409 });
+    const row = matrix.rows.find((r) => r.id === input.id),
+      patch = input.patch;
+    if (
+      !row ||
+      !patch ||
+      typeof input.note !== "string" ||
+      input.note.trim().length < 4 ||
+      input.note.length > 1600 ||
+      Object.keys(patch).some((key) => !["text", "category", "quote", "attributes"].includes(key))
+    )
+      throw Error("Invalid manual correction");
+    for (const key of ["text", "quote", "category"])
+      if (patch[key] !== undefined) {
+        if (typeof patch[key] !== "string" || !patch[key].trim() || patch[key].length > 4000)
+          throw Error("Invalid corrected text");
+        if (key === "category" && !["commercial", "technical"].includes(patch[key]))
+          throw Error("Invalid corrected category");
+        row[key] = patch[key];
+      }
+    row.structure = row.structure || {
+      schema: 1,
+      state: "pending",
+      scope: "uncertain",
+      attributes: [],
+      relations: [],
+      basisDigest: this.value.basisDigest,
+    };
+    if (patch.attributes !== undefined) {
+      const { sourceAttributes } = await import("./tender-structure.mjs");
+      row.structure.attributes = sourceAttributes(patch.attributes, row).map((a) => ({
+        ...a,
+        status: "verified",
+        sourceCandidate: row.evidence?.candidateId || row.id,
+      }));
+    }
+    row.structure.state = "active";
+    row.structure.confirmation = {
+      kind: "human",
+      by: actor.sub,
+      at: now(),
+      note: input.note.trim(),
+    };
+    if (row.evidence) await manuallyReviewMatrixRow(this.bridge, row, input.note);
+    await matrix.recheck();
+    matrix.confirm(row.id);
+    await matrix.save();
+    const issue = this.value.issues.find((i) => i.requirementId === row.id && i.state === "open");
+    if (issue) {
+      issue.state = "resolved";
+      issue.resolvedBy = actor.sub;
+      issue.resolvedAt = now();
+      issue.note = input.note;
+    }
+    this.remember(input, actor);
+    this.event("manual-correction", "A source-backed manual correction was saved");
+    await this.save();
+    return this.view();
+  }
+  assertCommand(input) {
+    if (
+      !input ||
+      !Number.isSafeInteger(input.revision) ||
+      input.revision < 0 ||
+      !/^[a-f0-9-]{36}$/.test(input.requestId)
+    )
+      throw Error("Invalid tender command");
+    if (this.value?.commands.some((c) => c.id === input.requestId)) return false;
+    if (input.revision !== this.revision)
+      throw Object.assign(Error("Tender execution changed; refresh before deciding"), {
+        status: 409,
+      });
+    return true;
+  }
+  remember(input, actor) {
+    this.value.commands = [
+      ...(this.value.commands || []),
+      { id: input.requestId, action: input.action || "decision", at: now(), by: actor.sub },
+    ].slice(-200);
+  }
+  async command(input, actor) {
+    await this.load();
+    if (!this.assertCommand(input)) return this.view();
+    if (!["start", "resume", "pause", "cancel", "retry"].includes(input.action))
+      throw Error("Unknown tender action");
+    if (input.action === "start") {
+      if (this.value && !["completed", "cancelled", "failed"].includes(this.value.state))
+        throw Object.assign(Error("This version already has a tender goal"), { status: 409 });
+      this.value = {
+        schemaVersion: 1,
+        id: crypto.randomUUID(),
+        goal: "tender-requirements",
+        owner: actor.sub,
+        state: "running",
+        phase: "basis",
+        createdAt: now(),
+        updatedAt: now(),
+        files: [],
+        issues: [],
+        events: [],
+        commands: [],
+        attempts: 0,
+        policy: this.ports.policy,
+        basisDigest: "",
+        scope: "",
+        relations: [],
+        history: this.value
+          ? [
+              ...(this.value.history || []),
+              { id: this.value.id, state: this.value.state, at: this.value.updatedAt },
+            ].slice(-30)
+          : [],
+      };
+      this.value.authorization = {
+        by: actor.sub,
+        at: now(),
+        purpose: "W2 analysis and requirements",
+        contextUse: "Pinned version evidence for bounded W2 tasks",
+      };
+      await this.updateBasis();
+    } else {
+      if (!this.value) throw Error("Start a tender goal first");
+      if (this.value.owner !== actor.sub)
+        throw Object.assign(Error("Only the goal owner can control this execution"), {
+          status: 403,
+        });
+      if (this.value.state === "cancelled") throw Error("Start a new goal after cancellation");
+      this.value.state =
+        input.action === "pause" ? "paused" : input.action === "cancel" ? "cancelled" : "running";
+      if (["resume", "retry"].includes(input.action)) {
+        this.value.attempts = 0;
+        delete this.value.error;
+        for (const issue of this.value.issues)
+          if (issue.type === "failure" && issue.state === "open") issue.state = "resolved";
+      }
+      await this.controlJobs(
+        input.action === "cancel" ? "cancel" : input.action === "pause" ? "pause" : "resume",
+      );
+    }
+    this.remember(input, actor);
+    await this.save();
+    return this.view();
+  }
+  event(kind, message) {
+    this.value.events = [...this.value.events, { kind, message, at: now() }].slice(-100);
+  }
+  issue(id, type, title, detail, choices, extra = {}) {
+    let issue = this.value.issues.find((i) => i.id === id);
+    if (!issue) {
+      issue = { id, type, title, detail, choices, state: "open", createdAt: now(), ...extra };
+      this.value.issues.push(issue);
+    }
+    return issue;
+  }
+  async updateBasis() {
+    const snapshot = await this.ports.snapshot();
+    const source = snapshot.files
+      .filter(readable)
+      .filter((f) => f.role !== "template" && !f.reference);
+    const scope = snapshot.scope;
+    const digest = await tenderDigest({
+      files: source.map((f) => [f.id, f.hash, f.role]),
+      scope,
+      policy: this.ports.policy,
+    });
+    if (this.value.basisDigest === digest) return false;
+    const previous = this.value.files;
+    const scopeChanged = !!this.value.basisDigest && this.value.scope !== scope;
+    this.value.files = source.map((file) => {
+      const old = previous.find((f) => f.id === file.id && f.hash === file.hash);
+      if (old && !scopeChanged && this.value.policy === this.ports.policy)
+        return { ...old, ...file, role: old.role || file.role };
+      return {
+        ...file,
+        state: "pending",
+        readingId: old?.readingId || crypto.randomUUID(),
+        analysisId:
+          this.value.policy === this.ports.policy
+            ? old?.analysisId || crypto.randomUUID()
+            : crypto.randomUUID(),
+        reviewId: crypto.randomUUID(),
+        retries: 0,
+      };
+    });
+    for (const old of previous)
+      if (!this.value.files.some((f) => f.id === old.id && f.hash === old.hash) || scopeChanged) {
+        for (const issue of this.value.issues)
+          if (issue.fileId === old.id && issue.state === "open") issue.state = "obsolete";
+      }
+    if (this.value.basisDigest) {
+      const matrix = new Requirements(this.bridge);
+      await matrix.load();
+      let dirty = false;
+      for (const row of matrix.rows)
+        if (
+          row.structure &&
+          row.structure.state === "active" &&
+          (scopeChanged ||
+            !this.value.files.some(
+              (f) => f.id === row.evidence?.fileId && f.hash === row.evidence?.sourceHash,
+            ))
+        ) {
+          row.structure.state = "pending";
+          delete row.structure.confirmation;
+          row.confirmed = false;
+          if (row.evidence) row.evidence.binding = await evidenceDigest(row);
+          dirty = true;
+        }
+      if (dirty) await matrix.save();
+      this.event(
+        "basis-changed",
+        "Source set or response scope changed; affected requirements need recheck",
+      );
+    }
+    this.value.basisDigest = digest;
+    this.value.scope = scope;
+    this.value.policy = this.ports.policy;
+    this.value.basisRevision = snapshot.revision;
+    this.value.phase = "basis";
+    this.value.state = "running";
+    this.value.relations = [];
+    delete this.value.relationship;
+    delete this.value.appliedDigest;
+    if (!source.length)
+      this.issue(
+        "missing-sources",
+        "materials",
+        "\u9700\u8981\u62db\u6807\u8d44\u6599",
+        "\u8bf7\u5728\u672c\u7248\u8d44\u6599\u4e2d\u6dfb\u52a0\u62db\u6807\u6587\u4ef6\u3002",
+        ["refresh"],
+        { configuration: true },
+      );
+    else {
+      const missing = this.value.issues.find((i) => i.id === "missing-sources");
+      if (missing) missing.state = "resolved";
+    }
+    for (const file of this.value.files)
+      if (!["tender", "attachment", "clarification", "reference"].includes(file.role))
+        this.issue(
+          "role-" + file.id,
+          "role",
+          "\u786e\u5b9a\u8d44\u6599\u7528\u9014",
+          file.name,
+          ["tender", "attachment", "clarification", "reference"],
+          { fileId: file.id },
+        );
+    this.event("basis", "Version source evidence prepared");
+    await this.save();
+    return true;
+  }
+  async controlJobs(action) {
+    const ids = new Set(
+      [
+        ...this.value.files.flatMap((f) => [f.analysisId, f.reviewId]),
+        this.value.relationship?.id,
+      ].filter(Boolean),
+    );
+    for (const id of ids) {
+      const r = await this.bridge.request("GET", "/jobs/" + id);
+      if (r.ok && !terminal(r.body))
+        checked(await this.bridge.request("POST", "/jobs/" + id + "/control", { action }));
+    }
+  }
+  async tick() {
+    await this.load();
+    if (!this.value || ["paused", "cancelled", "failed"].includes(this.value.state)) return;
+    try {
+      const changed = await this.updateBasis();
+      if (this.value.state === "completed" && !changed) return;
+      if (
+        this.value.issues.some(
+          (issue) => issue.type === "failure" && !issue.fileId && issue.state === "open",
+        )
+      )
+        return;
+      let working = false;
+      for (const file of this.value.files) {
+        if (file.excluded || file.role === "reference") continue;
+        if (
+          this.value.issues.some(
+            (i) =>
+              i.state === "open" &&
+              i.fileId === file.id &&
+              ["role", "extraction", "failure"].includes(i.type),
+          )
+        )
+          continue;
+        if (file.state !== "verified") {
+          await this.advanceFile(file);
+          working = true;
+          break;
+        }
+      }
+      if (!working) {
+        const ready = this.value.files.filter((f) => !f.excluded && f.role !== "reference");
+        if (ready.length && ready.every((f) => f.state === "verified")) await this.consolidate();
+      }
+      const open = this.value.issues.filter((i) => i.state === "open");
+      const ready = this.value.files.filter((f) => !f.excluded && f.role !== "reference");
+      if (
+        this.value.appliedDigest === this.value.basisDigest &&
+        !open.length &&
+        ready.length &&
+        !this.value.summary?.pending &&
+        this.value.summary?.total === this.value.summary?.confirmed
+      ) {
+        this.value.state = "completed";
+        this.value.phase = "complete";
+        this.value.completedAt = now();
+      } else this.value.state = working ? "running" : open.length ? "waiting" : "running";
+      this.value.attempts = 0;
+      await this.save();
+    } catch (error) {
+      this.value.attempts = (this.value.attempts || 0) + 1;
+      this.value.error = errorText(error);
+      const retryable = this.ports.transient?.(error) && this.value.attempts < 3;
+      if (!retryable) {
+        this.value.state = "waiting";
+        this.issue(
+          "failure-" + this.value.id,
+          "failure",
+          "\u9700\u8981\u5904\u7406\u6267\u884c\u95ee\u9898",
+          this.value.error,
+          ["retry"],
+          { code: error.code || "EXECUTION_FAILED" },
+        );
+      }
+      await this.save();
+    }
+  }
+  async advanceFile(file) {
+    if (file.state === "pending" || file.state === "reading") {
+      this.value.phase = "reading";
+      file.state = "reading";
+      await this.save();
+      let reply = await this.bridge.request("GET", "/readings/" + file.readingId);
+      if (reply.status === 404) {
+        const list = checked(await this.bridge.request("GET", "/readings")).items;
+        const reusable = list.find(
+          (r) => r.fileId === file.id && r.hash === file.hash && r.state === "completed",
+        );
+        if (reusable) {
+          file.readingId = reusable.id;
+          reply = { ok: true, body: reusable };
+        } else
+          reply = await this.bridge.request("POST", "/readings", {
+            id: file.readingId,
+            fileId: file.id,
+            hash: file.hash,
+          });
+      }
+      const reading = checked(reply);
+      if (["failed", "error"].includes(reading.state)) {
+        this.issue(
+          "read-" + file.id,
+          "extraction",
+          "\u539f\u6587\u8bfb\u53d6\u672a\u5b8c\u6210",
+          reading.error || file.name,
+          ["retry-reading", "exclude"],
+          { fileId: file.id },
+        );
+        return;
+      }
+      if (reading.state !== "completed") return;
+      file.units = reading.units;
+      file.engine = reading.engine;
+      const units = [];
+      for (let i = 0; i < reading.units; i++)
+        units.push(
+          checked(await this.bridge.request("GET", "/readings/" + file.readingId + "/units/" + i)),
+        );
+      const flags = [...new Set(units.flatMap((u) => u.flags || []))];
+      file.flags = flags;
+      if (
+        !units.some((u) => u.text?.trim() || u.tables?.length) ||
+        flags.some((f) =>
+          ["images-not-transcribed", "sparse-text-needs-review", "unmapped-characters"].includes(f),
+        )
+      )
+        this.issue(
+          "extract-" + file.id,
+          "extraction",
+          "\u9700\u8981\u8865\u5145\u53ef\u8bfb\u539f\u6587",
+          file.name,
+          ["materials", "exclude"],
+          { fileId: file.id, flags },
+        );
+      file.state = "analyzing";
+      await this.save();
+    }
+    const batch = new BatchAnalysisSession(this.bridge);
+    await batch.load(file.readingId);
+    if (file.state === "analyzing") {
+      this.value.phase = "analysis";
+      if (
+        !batch.plan ||
+        batch.plan.sourceHash !== file.hash ||
+        batch.plan.runId !== file.analysisId
+      ) {
+        if (batch.plan && batch.plan.sourceHash === file.hash && batch.job?.state === "completed")
+          file.analysisId = batch.plan.runId;
+        else {
+          const reading = checked(await this.bridge.request("GET", "/readings/" + file.readingId)),
+            units = [];
+          for (let i = 0; i < reading.units; i++)
+            units.push(
+              checked(
+                await this.bridge.request("GET", "/readings/" + file.readingId + "/units/" + i),
+              ),
+            );
+          await batch.start(reading, units, { runId: file.analysisId });
+          return;
+        }
+      }
+      await batch.refresh();
+      if (await this.jobIssue(batch.job, file)) return;
+      if (batch.job.state !== "completed") return;
+      const results = await batch.results();
+      if (results.length !== batch.plan.batches.length || results.some((r) => r.error)) {
+        this.issue(
+          "analysis-" + file.id,
+          "failure",
+          "\u89e3\u8bfb\u7ed3\u679c\u9700\u91cd\u8bd5",
+          file.name,
+          ["retry-analysis", "exclude"],
+          { fileId: file.id },
+        );
+        return;
+      }
+      file.analysisManifest = "bid_analysis_manifest_" + batch.plan.runId;
+      file.candidateCount = results.reduce((sum, r) => sum + r.requirements.length, 0);
+      if (!file.candidateCount)
+        this.issue(
+          "empty-" + file.id,
+          "coverage",
+          "\u672a\u63d0\u53d6\u5230\u54cd\u5e94\u8981\u6c42",
+          file.name,
+          ["no-requirements", "retry-analysis", "exclude"],
+          { fileId: file.id },
+        );
+      for (const result of results)
+        for (const [index, issue] of result.issues.entries())
+          this.issue(
+            "coverage-" + file.id + "-" + result.batchId + "-" + index,
+            "coverage",
+            "\u539f\u6587\u7591\u70b9\u9700\u5904\u7406",
+            issue.detail,
+            ["acknowledge", "materials", "exclude"],
+            { fileId: file.id, segmentId: issue.segmentId },
+          );
+      file.state = file.candidateCount ? "verifying" : "verified";
+      await this.save();
+      if (!file.candidateCount) return;
+    }
+    if (file.state === "verifying") {
+      this.value.phase = "verification";
+      const verifier = await this.verifier(file, batch);
+      if (
+        !verifier.plan ||
+        verifier.plan.analysisRunId !== batch.plan.runId ||
+        verifier.plan.target !== this.value.scope
+      ) {
+        const doc = checked(
+          await this.bridge.request("GET", "/documents/" + file.analysisManifest),
+        );
+        await verifier.start(
+          this.value.scope,
+          { id: file.analysisManifest, revision: doc.revision },
+          { id: file.reviewId },
+        );
+        return;
+      }
+      file.reviewId = verifier.plan.id;
+      if (await this.jobIssue(verifier.request.job, file)) return;
+      if (verifier.request.job?.state !== "completed") return;
+      const candidates = await verifier.ready();
+      for (const c of candidates)
+        if (!["ready", "excluded"].includes(c.status))
+          this.issue(
+            "source-" + c.id,
+            "source",
+            "\u9700\u8981\u786e\u5b9a\u8981\u6c42\u4f9d\u636e",
+            c.review?.reason || c.check?.reason || c.text,
+            ["target", "shared", "other", "materials"],
+            {
+              fileId: file.id,
+              candidateId: c.id,
+              text: c.text,
+              quote: c.quote,
+              unit: c.unit,
+              location: c.location,
+            },
+          );
+      file.state = "verified";
+      file.verifiedAt = now();
+    }
+  }
+  async jobIssue(job, file) {
+    if (!job) return false;
+    if (["error", "cancelled"].includes(job.state)) {
+      this.issue(
+        "job-" + job.id,
+        "failure",
+        "\u4efb\u52a1\u672a\u5b8c\u6210",
+        job.error || file?.name || job.label,
+        ["retry-job", "exclude"],
+        { fileId: file?.id, jobId: job.id },
+      );
+      return true;
+    }
+    for (const step of job.steps || [])
+      if (step.waitingOn?.length)
+        this.issue(
+          "task-" + step.taskInstanceId,
+          "checkpoint",
+          "\u4efb\u52a1\u9700\u8981\u4f60\u51b3\u5b9a",
+          step.waitingOn.join(", "),
+          ["approve", "reject"],
+          { fileId: file?.id, taskId: step.taskInstanceId, jobId: job.id },
+        );
+    return job.state === "waiting";
+  }
+  async verifier(file, batch) {
+    if (!batch) {
+      batch = new BatchAnalysisSession(this.bridge);
+      await batch.load(file.readingId);
+    }
+    const v = new SourceVerification(this.bridge, file.readingId);
+    await v.prepare(batch.plan, await batch.results());
+    await v.load();
+    return v;
+  }
+  async candidates() {
+    const out = [];
+    for (const file of this.value.files.filter(
+      (f) => f.state === "verified" && !f.excluded && f.role !== "reference" && f.candidateCount,
+    )) {
+      const v = await this.verifier(file);
+      for (const row of await v.adoptable()) {
+        const candidate = v.candidates.find((c) => c.id === row.evidence.candidateId);
+        out.push({ row, file, candidate });
+      }
+    }
+    const matrix = new Requirements(this.bridge);
+    await matrix.load();
+    for (const old of matrix.rows.filter(
+      (r) => !r.structure || ["active", "pending"].includes(r.structure.state),
+    ))
+      if (
+        !out.some((item) => item.row.evidence?.candidateId === old.evidence?.candidateId) &&
+        old.evidence
+      )
+        out.push({
+          row: clone(old),
+          candidate: { id: old.evidence.candidateId, attributes: old.structure?.attributes || [] },
+          file: { id: old.evidence.fileId, name: old.location, role: "historical" },
+          historical: true,
+        });
+    return out;
+  }
+  async consolidate() {
+    this.value.phase = "relationships";
+    const candidates = await this.candidates();
+    if (!candidates.length) {
+      const matrix = new Requirements(this.bridge);
+      await matrix.load();
+      for (const row of matrix.rows)
+        if (!row.confirmed && (!row.structure || row.structure.state === "pending"))
+          this.issue(
+            "requirement-" + row.id,
+            "requirement",
+            "\u65e7\u8981\u6c42\u9700\u8981\u786e\u5b9a",
+            row.text,
+            ["materials", "exclude-requirement"],
+            { requirementId: row.id },
+          );
+      this.value.summary = {
+        total: matrix.effectiveRows.length,
+        confirmed: matrix.effectiveRows.filter((r) => r.confirmed).length,
+        pending: matrix.pendingRows.length,
+      };
+      this.value.appliedDigest = this.value.basisDigest;
+      return;
+    }
+    const items = candidates.map(({ row, file, historical }) => ({
+      id: row.evidence.candidateId,
+      text: row.text,
+      quote: row.quote,
+      category: row.category,
+      fileId: file.id,
+      fileName: file.name,
+      role: file.role,
+      scope: row.evidence.scope,
+      historical: !!historical,
+    }));
+    if (!this.value.relationship) {
+      const plan = await relationshipPlan(items, this.value.scope, this.ports.policy);
+      this.value.relationship = { id: plan.id, digest: plan.digest };
+      await this.save();
+    }
+    const plan = await relationshipPlan(
+      items,
+      this.value.scope,
+      this.ports.policy,
+      this.value.relationship.id,
+    );
+    if (plan.digest !== this.value.relationship.digest) {
+      delete this.value.relationship;
+      await this.save();
+      return;
+    }
+    const request = new BackgroundRequest(this.bridge, "bid_tender_relations_" + plan.id);
+    await request.load();
+    if (!request.value) {
+      const id = "bid_tender_relation_" + plan.id,
+        doc = checked(
+          await this.bridge.request("PUT", "/documents/" + id, {
+            revision: 0,
+            markdown: JSON.stringify(plan),
+          }),
+        );
+      await request.start({
+        id: plan.id,
+        label: "Tender cross-source relationships",
+        sources: [{ id, revision: doc.revision }],
+        steps: plan.batches.map((b) => ({
+          id: b.batchId,
+          taskId: "reconcile_tender_requirements",
+          context: { id: "bid_tender_relation_context", markdown: JSON.stringify(b) },
+        })),
+      });
+      return;
+    }
+    await request.sync();
+    if (await this.jobIssue(request.job)) return;
+    if (request.job.state !== "completed") return;
+    const relations = [];
+    for (const step of request.job.steps) {
+      const raw = await request.result(step);
+      if (!raw?.verified) throw Error("Relationship review is unverified");
+      relations.push(
+        ...parseRelationships(
+          raw.content.requirement_analysis,
+          plan.batches.find((b) => b.batchId === step.id),
+        ),
+      );
+    }
+    this.value.relations = [
+      ...new Map(relations.map((r) => [JSON.stringify([r.from, r.to, r.kind]), r])).values(),
+    ];
+    for (const relation of this.value.relations)
+      if (relation.kind === "conflicts" || (relation.kind === "replaces" && !relation.explicit))
+        this.issue(
+          "relation-" + (await tenderDigest(relation)),
+          "relation",
+          relation.kind === "replaces"
+            ? "\u786e\u5b9a\u6761\u6b3e\u66ff\u4ee3\u5173\u7cfb"
+            : "\u8981\u6c42\u5b58\u5728\u51b2\u7a81",
+          relation.reason,
+          ["replace", "keep-both", "exclude-new", "materials"],
+          { relation },
+        );
+    await this.apply(candidates);
+  }
+  async apply(candidates) {
+    this.value.phase = "applying";
+    const matrix = new Requirements(this.bridge);
+    await matrix.load();
+    const decisionDigest = await tenderDigest(
+      this.value.issues.filter((i) => i.state === "resolved").map((i) => [i.id, i.choice, i.note]),
+    );
+    let changed = false;
+    for (const { row, candidate, historical } of candidates) {
+      const old = matrix.rows.find((r) => r.evidence?.candidateId === row.evidence.candidateId);
+      if (
+        old?.structure?.confirmation?.kind === "human" &&
+        old.structure.state === "active" &&
+        old.structure.basisDigest === this.value.basisDigest
+      )
+        continue;
+      if (
+        old?.structure &&
+        old.structure.basisDigest === this.value.basisDigest &&
+        old.structure.decisionDigest === decisionDigest
+      )
+        continue;
+      row.id = old?.id || "req_" + (await tenderDigest(row.evidence.candidateId)).slice(0, 32);
+      const unresolved =
+        historical ||
+        this.value.issues.some(
+          (i) =>
+            i.state === "open" &&
+            (i.candidateId === candidate.id ||
+              (i.relation && (i.relation.from === candidate.id || i.relation.to === candidate.id))),
+        );
+      row.structure = {
+        schema: 1,
+        state: unresolved ? "pending" : "active",
+        scope: row.evidence.scope,
+        basisDigest: this.value.basisDigest,
+        decisionDigest,
+        attributes: (candidate.attributes || []).map((a) => ({
+          ...a,
+          status: "verified",
+          sourceCandidate: candidate.id,
+        })),
+        relations: this.value.relations
+          .filter((r) => r.from === candidate.id)
+          .map((r) => ({
+            kind: r.kind,
+            targetId: r.to,
+            reason: r.reason,
+            quote: r.quote,
+            resolution:
+              this.value.issues.find(
+                (i) => i.relation && JSON.stringify(i.relation) === JSON.stringify(r),
+              )?.state === "open"
+                ? "pending"
+                : "automatic",
+          })),
+        confirmation: unresolved
+          ? undefined
+          : {
+              kind: "automatic",
+              by: "xiaoyu",
+              at: old?.structure?.confirmation?.at || now(),
+              note: "\u539f\u6587\u4f9d\u636e\u4e0e\u9002\u7528\u8303\u56f4\u6838\u9a8c\u901a\u8fc7",
+            },
+      };
+      row.confirmed = !unresolved;
+      for (const r of this.value.relations)
+        if (
+          (r.kind === "replaces" && r.explicit && r.to === candidate.id) ||
+          (r.kind === "duplicates" && r.from === candidate.id)
+        ) {
+          row.structure.state = "superseded";
+          row.confirmed = false;
+        }
+      for (const issue of this.value.issues.filter(
+        (i) => i.type === "relation" && i.state === "resolved" && i.relation,
+      )) {
+        const r = issue.relation;
+        if (
+          (issue.choice === "replace" && r.to === candidate.id) ||
+          (issue.choice === "exclude-new" && r.from === candidate.id)
+        ) {
+          row.structure.state = "superseded";
+          row.confirmed = false;
+        }
+        if (r.from === candidate.id || r.to === candidate.id)
+          row.structure.confirmation = {
+            kind: "human",
+            by: issue.resolvedBy,
+            at: issue.resolvedAt,
+            note: issue.note,
+          };
+      }
+      row.evidence.binding = await evidenceDigest(row);
+      if (old) Object.assign(old, row);
+      else matrix.rows.push(row);
+      changed = true;
+    }
+    // Confirm only after the original source validator accepts the structured binding.
+    if (changed) {
+      await matrix.recheck();
+      for (const row of matrix.rows)
+        if (matrix.sourceProblems.has(row.id)) {
+          row.confirmed = false;
+          if (row.structure) {
+            row.structure.state = "pending";
+            if (row.evidence) row.evidence.binding = await evidenceDigest(row);
+          }
+          this.issue(
+            "requirement-" + row.id,
+            "requirement",
+            "\u9700\u6c42\u4f9d\u636e\u9700\u8981\u590d\u6838",
+            matrix.sourceProblems.get(row.id),
+            ["materials", "exclude-requirement"],
+            { requirementId: row.id },
+          );
+        }
+      for (const row of matrix.rows) {
+        if (!row.confirmed && (!row.structure || row.structure.state === "pending"))
+          this.issue(
+            "requirement-" + row.id,
+            "requirement",
+            "\u9700\u8981\u590d\u6838\u65e7\u8981\u6c42",
+            row.text,
+            ["materials", "exclude-requirement"],
+            { requirementId: row.id },
+          );
+        else {
+          const issue = this.value.issues.find(
+            (i) => i.id === "requirement-" + row.id && i.state === "open",
+          );
+          if (issue) issue.state = "obsolete";
+        }
+      }
+      await matrix.save();
+    }
+    this.value.appliedDigest = this.value.basisDigest;
+    this.value.summary = {
+      total: matrix.effectiveRows.length,
+      confirmed: matrix.effectiveRows.filter((r) => r.confirmed).length,
+      pending: matrix.pendingRows.length,
+    };
+  }
+  async decide(input, actor) {
+    await this.load();
+    if (!this.assertCommand(input)) return this.view();
+    if (!this.value || this.value.owner !== actor.sub)
+      throw Object.assign(Error("Only the goal owner can decide"), { status: 403 });
+    const issue = this.value.issues.find((i) => i.id === input.issueId && i.state === "open");
+    if (
+      !issue ||
+      !issue.choices.includes(input.choice) ||
+      typeof input.note !== "string" ||
+      input.note.trim().length < 4 ||
+      input.note.length > 1600
+    )
+      throw Error("Select a current decision and provide its reason");
+    const file = this.value.files.find((f) => f.id === issue.fileId);
+    if (input.choice === "materials") {
+      issue.note = input.note;
+      this.remember(input, actor);
+      await this.save();
+      return this.view();
+    }
+    if (issue.type === "role") {
+      file.role = input.choice;
+      if (input.choice === "reference") file.excluded = true;
+    }
+    if (input.choice === "exclude" && file) {
+      file.excluded = true;
+      file.state = "excluded";
+      for (const i of this.value.issues)
+        if (i.fileId === file.id && i.state === "open") i.state = "obsolete";
+    }
+    if (input.choice === "retry-reading" && file) {
+      file.readingId = crypto.randomUUID();
+      file.state = "pending";
+    }
+    if (input.choice === "retry-analysis" && file) {
+      file.analysisId = crypto.randomUUID();
+      file.reviewId = crypto.randomUUID();
+      file.state = "analyzing";
+    }
+    if (input.choice === "retry-job")
+      checked(
+        await this.bridge.request("POST", "/jobs/" + issue.jobId + "/control", { action: "retry" }),
+      );
+    if (issue.type === "checkpoint")
+      await this.ports.checkpoint(issue, input.choice === "approve", actor);
+    if (issue.type === "source") {
+      const v = await this.verifier(file),
+        c = (await v.ready()).find((c) => c.id === issue.candidateId);
+      await v.decide(c.id, {
+        text: c.text,
+        quote: c.quote,
+        scope: input.choice,
+        note: input.note,
+        segmentId: c.segmentId,
+      });
+      if(input.choice==='other'){
+        const matrix=new Requirements(this.bridge);await matrix.load();const row=matrix.rows.find(row=>row.evidence?.candidateId===c.id);
+        if(row){row.structure={...(row.structure||{schema:1,attributes:[],relations:[]}),scope:'other',state:'excluded',confirmation:{kind:'human',by:actor.sub,at:now(),note:input.note}};row.confirmed=false;row.evidence.binding=await evidenceDigest(row);await matrix.save();}
+      }
+      delete this.value.appliedDigest;
+      delete this.value.relationship;
+    }
+    issue.state = "resolved";
+    issue.choice = input.choice;
+    issue.note = input.note.trim();
+    issue.resolvedBy = actor.sub;
+    issue.resolvedAt = now();
+    if (issue.type === "relation") delete this.value.appliedDigest;
+    if (input.choice === "exclude-requirement") {
+      const matrix = new Requirements(this.bridge);
+      await matrix.load();
+      const row = matrix.rows.find((r) => r.id === issue.requirementId);
+      if (!row) throw Error("Requirement unavailable");
+      row.structure = row.structure || {
+        schema: 1,
+        state: "pending",
+        scope: "uncertain",
+        attributes: [],
+        relations: [],
+      };
+      row.structure.state = "excluded";
+      row.structure.confirmation = { kind: "human", by: actor.sub, at: now(), note: input.note };
+      row.confirmed = false;
+      if (row.evidence) row.evidence.binding = await evidenceDigest(row);
+      await matrix.save();
+    }
+    if (this.value.state !== "paused") this.value.state = "running";
+    this.remember(input, actor);
+    await this.save();
+    return this.view();
+  }
+}

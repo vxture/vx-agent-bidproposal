@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState,type ReactNode } from "react";
 import {
   Button,
   Icon,
@@ -37,6 +37,8 @@ export function AssistantDock({
   projectId,
   projectName,
   drawer = false,
+  workflow,
+  workflowRunning = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -44,6 +46,8 @@ export function AssistantDock({
   projectId?: string;
   projectName?: string;
   drawer?: boolean;
+  workflow?:ReactNode;
+  workflowRunning?:boolean;
 }) {
   const [wide, setWide] = useState(false),
     [conversation, setConversation] = useState<AssistantConversation>(),
@@ -214,10 +218,10 @@ export function AssistantDock({
             leading={
               <div className="jadera-ai-title">
                 <XiaoyuAvatar
-                  running={busy || conversation?.state === "running"}
+                  running={busy || conversation?.state === "running" || workflowRunning}
                 />
                 <strong>{"\u5c0f\u745c"}</strong>
-                <span>{"\u9010\u9879\u786e\u8ba4"}</span>
+                <span>{"\u667a\u80fd\u534f\u4f5c"}</span>
               </div>
             }
             trailing={
@@ -304,6 +308,7 @@ export function AssistantDock({
             role="log"
             aria-label={"AI \u4f1a\u8bdd"}
           >
+            {workflow}
             {!conversation?.messages.length ? (
               <div className="jadera-ai-greeting">
                 <div>
@@ -383,7 +388,7 @@ export function AssistantDock({
             <div>
               <span>
                 {
-                  "\u5efa\u8bae\u4f9b\u4f60\u6838\u5bf9\uff0c\u5173\u952e\u5185\u5bb9\u7531\u4f60\u786e\u8ba4"
+                    "\u6211\u6765\u63a8\u8fdb\uff0c\u9700\u8981\u4fe1\u606f\u548c\u51b3\u7b56\u65f6\u8bf7\u4f60\u53c2\u4e0e"
                 }
               </span>
               <Button

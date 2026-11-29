@@ -10,6 +10,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { WritingWorkspaceProvider, useWritingWorkspace } from "./workflow/provider";
 import { writingPath } from "./workflow/routes";
+import { TenderAssistant, WritingContext } from "./workflow/tender-page";
 import { WorkspaceLoading } from "./workspace-loading";
 import { productFetch } from "./product-fetch";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -193,6 +194,11 @@ function Workspace({
   const [collapsed, setCollapsed] = useState(false),
     [pending, setPending] = useState(0);
   const [assistantOpen, setAssistantOpen] = useAssistantVisibility();
+  useEffect(() => {
+    const show = () => setAssistantOpen(true);
+    window.addEventListener("jadera:open-assistant", show);
+    return () => window.removeEventListener("jadera:open-assistant", show);
+  }, [setAssistantOpen]);
   const [searchOpen, setSearchOpen] = useState(false);
   const workRegion = useContainerWidth();
   const shellRegion = useContainerWidth();
@@ -638,6 +644,16 @@ function Workspace({
                 name={projectName || "\u6807\u4e66\u9879\u76ee"}
                 tab={tab}
                 section={section}
+                workflowContext={
+                  writing ? (
+                    <WritingContext
+                      section={section}
+                      name={projectName || "\u6807\u4e66\u9879\u76ee"}
+                      versionLabel={versionLabel}
+                      onProjects={() => navigate("#projects")}
+                    />
+                  ) : undefined
+                }
                 content={writing ? children : <WorkspaceLoading />}
                 onPending={setPending}
                 onNavigate={navigate}
@@ -779,6 +795,8 @@ function Workspace({
               client={assistantClient}
               projectId={projectId}
               projectName={projectName}
+              workflow={writing ? <TenderAssistant /> : undefined}
+              workflowRunning={workflow?.session.tender?.run?.state === "running"}
             />
             <PageScrollHint scopeRef={workRegion.ref} />
           </div>

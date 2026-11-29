@@ -56,15 +56,16 @@ export async function inspectWorkflow(runtime) {
   ]);
   const items = WORKFLOW_STAGES.map((s) => ({ ...s, state: 'pending', valid: false, stale: false, count: 0, reason: '', target: s.id }));
   const [analysis, requirements, planning, chapters, review, output] = items;
-  const confirmed = matrix.rows.length > 0 && matrix.rows.every((r) => r.confirmed) && !matrix.unresolvedSources.length;
-  analysis.valid = (confirmed || matrix.rows.some((r) => r.origin === 'ai')) && !matrix.sourceProblems.size && !matrix.unresolvedSources.length && !failures.requirements;
-  analysis.state = analysis.valid ? 'complete' : matrix.rows.length ? 'active' : 'pending';
+  const tender=await safe('analysis',()=>doc('bid_tender_execution'));
+  const confirmed = (!tender||tender.state==='completed') && !matrix.pendingRows?.length && (matrix.effectiveRows || matrix.rows).length > 0 && (matrix.effectiveRows || matrix.rows).every((r) => r.confirmed) && !matrix.unresolvedSources.length;
+  analysis.valid = (!tender||tender.state==='completed') && (confirmed || (matrix.effectiveRows || matrix.rows).some((r) => r.origin === 'ai')) && !matrix.sourceProblems.size && !matrix.unresolvedSources.length && !failures.requirements;
+  analysis.state = analysis.valid ? 'complete' : (matrix.effectiveRows || matrix.rows).length ? 'active' : 'pending';
   analysis.reason = analysis.valid ? '\u9700\u6c42\u4f9d\u636e\u5df2\u63a5\u5165' : '\u8bf7\u8bfb\u53d6\u5e76\u89e3\u8bfb\u62db\u6807\u539f\u6587';
   requirements.valid = confirmed && !failures.requirements;
-  requirements.count = matrix.rows.filter((r) => !r.confirmed).length + matrix.unresolvedSources.length;
-  requirements.state = confirmed ? 'complete' : matrix.rows.length ? 'active' : 'pending';
-  requirements.reason = confirmed ? '\u9700\u6c42\u5df2\u786e\u8ba4' : matrix.rows.length ? '\u9700\u6c42\u6216\u6765\u6e90\u5f85\u786e\u8ba4' : '\u8bf7\u5148\u63a5\u5165\u9700\u6c42';
-  if (!matrix.rows.length) requirements.target = 'analysis';
+  requirements.count = (matrix.effectiveRows || matrix.rows).filter((r) => !r.confirmed).length + matrix.unresolvedSources.length + (matrix.pendingRows?.length||0);
+  requirements.state = confirmed ? 'complete' : (matrix.effectiveRows || matrix.rows).length ? 'active' : 'pending';
+  requirements.reason = confirmed ? '\u9700\u6c42\u5df2\u786e\u8ba4' : (matrix.effectiveRows || matrix.rows).length ? '\u9700\u6c42\u6216\u6765\u6e90\u5f85\u786e\u8ba4' : '\u8bf7\u5148\u63a5\u5165\u9700\u6c42';
+  if (!(matrix.effectiveRows || matrix.rows).length) requirements.target = 'analysis';
   planning.stale = !!plan.value.outline.length && (!requirements.valid || plan.value.requirementsRevision !== matrix.revision);
   planning.valid = !!plan.value.approved && !planning.stale;
   if (planning.valid) {
@@ -127,6 +128,15 @@ export async function inspectWorkflow(runtime) {
   if (writing?.paused) chapters.execution = 'paused';
   review.execution = execution(audit?.request.job);
   output.execution = execution(latest);
+  if(tender){
+    analysis.execution=({running:'running',waiting:'waiting',paused:'paused',failed:'error'}[tender.state]||'idle');
+    analysis.state=analysis.valid?'complete':tender.state==='waiting'?'blocked':'active';
+    analysis.count=tender.issues.filter(issue=>issue.state==='open').length;
+    analysis.reason=analysis.valid?'\u672c\u7248\u4f9d\u636e\u5df2\u5b8c\u6574\u5904\u7406':analysis.count?'\u5c0f\u745c\u9700\u8981\u4fe1\u606f\u6216\u51b3\u7b56\u540e\u7ee7\u7eed':'\u5c0f\u745c\u6b63\u5728\u81ea\u52a8\u6574\u7406\u672c\u7248\u8981\u6c42';
+    analysis.startedAt=tender.createdAt;
+    if(analysis.valid)analysis.completedAt=tender.completedAt;
+    if(!confirmed)requirements.reason='\u6709\u6548\u9700\u6c42\u4e0e\u5f85\u51b3\u7b56\u9879\u7531\u5c0f\u745c\u6301\u7eed\u6574\u7406';
+  }
   for (const item of items) {
     if (failures[item.id]) {
       item.valid = false; item.state = 'blocked'; item.unavailable = true;

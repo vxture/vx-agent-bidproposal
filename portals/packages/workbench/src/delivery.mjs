@@ -127,7 +127,7 @@ export class DeliverySession {
     this.warnings = [];
     if (
       this.plan.value.requirementsRevision !== this.matrix.revision ||
-      this.matrix.rows.some((r) => !r.confirmed)
+      (this.matrix.effectiveRows || this.matrix.rows).some((r) => !r.confirmed)
     )
       this.warnings.push(
         '\u9700\u6c42\u5df2\u53d8\u66f4\u6216\u5c1a\u672a\u5168\u90e8\u786e\u8ba4',

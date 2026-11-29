@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./tender": "./src/tender-execution.mjs",
+    "./tender-structure": "./src/tender-structure.mjs",
+    "./tender-intent": "./src/tender-intent.mjs",
     "./models": "./models.mjs",
     "./editor": "./editor-entry.mjs",
     "./workflow-status": {

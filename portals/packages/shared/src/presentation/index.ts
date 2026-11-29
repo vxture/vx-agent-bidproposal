@@ -15,7 +15,7 @@ export type { AssistantClient } from "./assistant-dock";
 export { WorkflowNavigation } from "./workflow-nav";
 export { MarkdownViewer } from "./markdown-viewer";
 export { PdfViewer } from "./pdf-viewer";
-export { WorkflowStage } from "./workflow-stage";
+export { WorkflowStage, WorkflowContext } from "./workflow-stage";
 export type { WorkflowPresentation } from "./workflow-stage";
 export { CompilationSelector, CompilationRequirements } from "./compilation-controls";
 export { NameDialog } from "./name-dialog";

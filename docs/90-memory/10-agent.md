@@ -1,5 +1,20 @@
 # Agent entry point
 
+W2 layout checkpoint2026-11-30: fixed context now combines stage/project/version
+and live facts; remove duplicate heading/ordinary notice/mission card. One
+flex-column body scroller and outside footer; task/material entry belongs to
+the header. Six actual Next routes plus drawer pass DOM integration. Empty
+chapter noteEdit guard and tender-only polling null guard fixed.369 app tests
+and app/shared types pass. DOM evidence is not visual acceptance. W2 remains
+in implementation; do not infer acceptance or publication authorization.
+
+W2 approved2026-11-30: execute batch300 sequentially. Architecture/API/data
+design registered in30-design/30-tender-execution.md. Continue in the existing
+checkout, preserve business data. Report progress using a batch/status table,
+distinguishing implementation, checks, owner acceptance and publication. Do not
+publish or start W3. W2.1 is in progress; previous pending-approval notes below
+are historical. No proactive subagents were requested.
+
 Owner constraints2026-11-30: Xiaoyu must drive the complete workflow with full
 automation. Humans supply missing information/materials and make difficult
 decisions; ordinary reliable processing must not require step-by-step clicks.

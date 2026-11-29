@@ -19,5 +19,7 @@ domain code is registered in the taxonomy domain-code table
   version and private-draft encrypted document contracts and compatibility.
 - [20-writing-workflow-state.md](20-writing-workflow-state.md) - shared current
   validity projection, historical milestones and the six-stage Web frame (W1).
+- [30-tender-execution.md](30-tender-execution.md) - durable Xiaoyu W2 execution,
+  pinned evidence, human requests and structured requirement compatibility.
 
 - `decisions/` - architecture decision records (`ADR-NNN`, append-only, stable IDs)
