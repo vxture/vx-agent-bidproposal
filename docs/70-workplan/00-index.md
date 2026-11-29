@@ -1,7 +1,7 @@
 # 70-workplan - Build plan and batch tracker
 
-Current release: [270-overview-creation-refinements.md](270-overview-creation-refinements.md)
-publishes the accepted version overview and five-surface layout refinements.
+Released v0.3.19: [270-overview-creation-refinements.md](270-overview-creation-refinements.md)
+records the version overview and five-surface layout refinements and verification.
 
 Released v0.3.18: [260-workspace-panels-resources.md](260-workspace-panels-resources.md)
 records global assistant state, panel seams and resource/template list geometry.

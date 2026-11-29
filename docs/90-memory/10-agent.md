@@ -1,5 +1,14 @@
 # Agent entry point
 
+Released2026-11-29: batch270 is live as v0.3.19 /1ed72eb4 (PR69).
+Version identity/badges/full names, compact requirements tooltip, separate knowledge/
+template counts and five-surface outside-card headings are published.475 local
+tests, exact PR/main required checks and Sonar pass. Protected run46253353265 and
+seven actual layout regressions passed with normal reviewer approval. Public
+health/readiness,18 assets and five anonymous guards pass. DB/Redis remain Running;
+only app Recreated. No SQL/env/credential/storage migration. Browser pixels and
+authenticated per-record inventory remain explicitly unverified.
+
 Active2026-11-29: owner authorized publication of the accepted local version
 overview and five-surface creation refinements. Batch270 supersedes the local-only
 notes below. Retain current branch changes and business data; no SQL/env/credential
