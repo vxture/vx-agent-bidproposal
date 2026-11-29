@@ -98,6 +98,8 @@ export interface ProposalVersionOverview {
   volume: WritingRequirements["volume"];
   quality?: WritingRequirements["quality"];
   materialCount: number;
+  knowledgeCount: number;
+  templateCount: number;
   resultCount: number;
   results: {
     id: string;

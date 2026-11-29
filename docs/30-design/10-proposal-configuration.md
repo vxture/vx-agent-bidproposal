@@ -146,6 +146,11 @@ guards. Host routes use the same runtime; there is no public anonymous write API
   to each container. Latest activity uses recorded workflow/configuration/name/
   pin/file/task/job/render timestamps and never falls back to creation time.
   Empty/incomplete initialization remains visible without being resumed by reads.
+  Summaries additionally include knowledgeCount and templateCount. Knowledge counts
+  pinned non-template resources; templates count pinned template resources plus
+  project-owned template files (explicit role or selected delivery template ID).
+  Categories come from immutable pins, not current library metadata. Tender and
+  attachment originals remain in materialCount and are not knowledge resources.
   The overview starts no task and writes no document; explicit operations retain
   the existing authorization and revision checks.
 - POST projects/{rootId}/compilations retains existing source/start-stage and

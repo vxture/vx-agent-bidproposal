@@ -1,5 +1,13 @@
 # Agent entry point
 
+Local2026-11-29 version-table follow-up: type/stage DS badges, labeled owner row
+and20px icon gap retained. Fixed short-information columns leave names flexible;
+titles no longer use generated ellipsis. Requirements center within152px and long
+scope uses a short label plus accessible tooltip. Materials show knowledge/template
+counts from immutable library pins and uploaded/selected template files; tender
+originals stay outside knowledge. Service and served DOM/CSS scenarios pass,
+including legacy template fallback and nonzero counts. Preview updated; unpublished.
+
 Released2026-11-29: batch260 is live as v0.3.18 /4b2939e8 (PR67).
 PR/exact-main required checks and Sonar passed. Protected run46242506959 and seven
 actual layout regressions passed; normal production reviewer approval was used.

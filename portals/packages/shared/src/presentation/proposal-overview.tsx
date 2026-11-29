@@ -466,6 +466,11 @@ export function ProposalDetailsPage({
                     const entry = summaries.find((row) => row.id === item.id),
                       ready = item.state === "ready",
                       name = versionName(item);
+                    const scope = entry?.scope || "\u5168\u90e8\u6807\u5305";
+                    const shortScope =
+                      Array.from(scope).length > 10
+                        ? "\u6307\u5b9a\u8303\u56f4"
+                        : scope;
                     const stageLabel = !ready
                       ? "\u7248\u672c\u51c6\u5907\u4e2d"
                       : entry?.record?.complete
@@ -540,21 +545,35 @@ export function ProposalDetailsPage({
                             {"\u7248\u672c\u8981\u6c42"}
                           </span>
                           {ready && entry ? (
-                            <div className="jadera-overview-requirements">
-                              <p>
-                                <span>
-                                  {entry.scope || "\u5168\u90e8\u6807\u5305"}
-                                </span>
-                              </p>
-                              <p>
-                                <span>
-                                  {entry.quality
-                                    ? qualityLabels[entry.quality]
-                                    : "\u8d28\u91cf\u672a\u8bb0\u5f55"}
-                                </span>
-                                <span>{entry.pages + " \u9875"}</span>
-                              </p>
-                            </div>
+                            <TooltipProvider delayDuration={200}>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <div
+                                    className="jadera-overview-requirements"
+                                    tabIndex={0}
+                                    aria-label={scope}
+                                  >
+                                    <p>
+                                      <span>{shortScope}</span>
+                                    </p>
+                                    <p>
+                                      <span>
+                                        {entry.quality
+                                          ? qualityLabels[entry.quality]
+                                          : "\u8d28\u91cf\u672a\u8bb0\u5f55"}
+                                      </span>
+                                      <span>{entry.pages + " \u9875"}</span>
+                                    </p>
+                                  </div>
+                                </TooltipTrigger>
+                                <TooltipContent
+                                  side="top"
+                                  className="jadera-overview-scope-tooltip"
+                                >
+                                  {scope}
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
                           ) : (
                             "\u2014"
                           )}
@@ -643,16 +662,31 @@ export function ProposalDetailsPage({
                           <span className="jadera-overview-cell-label">
                             {"\u8d44\u6599\u7ba1\u7406"}
                           </span>
-                          <Button
-                            variant="ghost"
-                            size="xl"
-                            disabled={!ready || !entry}
-                            className="jadera-overview-material-count"
-                            onClick={() => onSelect(item.id, "materials")}
-                            aria-label={name + "\u7684\u672c\u7248\u8d44\u6599"}
-                          >
-                            {ready && entry ? entry.materialCount : "\u2014"}
-                          </Button>
+                          <div className="jadera-overview-material-counts">
+                            {(
+                              [
+                                ["\u77e5\u8bc6", entry?.knowledgeCount],
+                                ["\u6a21\u677f", entry?.templateCount],
+                              ] as const
+                            ).map(([label, count]) => (
+                              <Button
+                                key={label}
+                                variant="ghost"
+                                size="xl"
+                                disabled={!ready || !entry}
+                                className="jadera-overview-material-count"
+                                onClick={() => onSelect(item.id, "materials")}
+                                aria-label={
+                                  name + "\u7684" + label + "\u8d44\u6599"
+                                }
+                              >
+                                <span>{label + "\uff1a"}</span>
+                                <span>
+                                  {ready ? (count ?? "\u2014") : "\u2014"}
+                                </span>
+                              </Button>
+                            ))}
+                          </div>
                         </TableCell>
                         <TableCell>
                           <span className="jadera-overview-cell-label">

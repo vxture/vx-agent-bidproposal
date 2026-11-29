@@ -34,6 +34,18 @@ the version title as DS badges. Widen the version column and icon/title gap; kee
 requirements scoped to response range, quality and pages. On narrower layouts the
 version identity spans the available business columns rather than sharing a tight
 row with requirements. Retain owner labeling and the separate six-part progress.
+Latest owner screenshots expose title truncation and excessive requirement width.
+Use a flexible version column with fixed short-information columns; retain the
+actual title without generated ellipsis and let tags wrap when needed. Center the
+compact requirement facts and expose full scope in an accessible tooltip. Material
+summary has separate knowledge/template counts from pinned categories and uploaded
+template roles; tender originals are excluded from knowledge. Preserve total counts.
+Verification: actual served default/scoped scenarios retain full version names,
+fixed152px centered requirements, keyboard-accessible full-scope tooltip and two
+material rows. Counts1/2 from a selected knowledge resource, selected template and
+uploaded template pass; tender is excluded. Existing overview menus/drawers pass.
+Service integration additionally verifies typed pins, uploaded DOCX template,
+selected-template legacy fallback, collection guards and removal. Local review only.
 
 The list uses shared DS Table/Checkbox/TableTitleCell pieces. The index and
 checkbox occupy the same64px cell; hover/focus reveals selection, checked rows

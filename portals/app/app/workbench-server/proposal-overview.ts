@@ -4,6 +4,7 @@ import {
   versionConfiguration,
 } from "./proposal-configuration";
 import { projectRecord } from "@bidproposal/shared/project-records";
+import { isTemplate } from "@bidproposal/shared/resources";
 import type {
   ProposalOverview,
   ProposalVersionOverview,
@@ -29,11 +30,21 @@ export async function proposalOverview(
           pages: 0,
           volume: "combined",
           materialCount: 0,
+          knowledgeCount: 0,
+          templateCount: 0,
           resultCount: 0,
           results: [],
           activity: "idle",
         };
       const snapshot = await versionConfiguration(service, item.id);
+      const pins = service.library.selections(item.id, "bidproposal").items;
+      const templatePins = pins.filter((pin) =>
+        isTemplate(pin.category),
+      ).length;
+      const templateFiles = snapshot.files.filter(
+        (file) =>
+          file.role === "template" || file.id === snapshot.value.templateFileId,
+      ).length;
       const tasks = await service.runtime.listTaskInstances(item.id);
       const jobs = service.jobs.list(item.id, "bidproposal");
       const readings = service.readings.list(item.id, "bidproposal");
@@ -106,6 +117,8 @@ export async function proposalOverview(
         volume: snapshot.value.requirements.volume,
         quality: snapshot.value.requirements.quality,
         materialCount: snapshot.files.length + snapshot.selections.length,
+        knowledgeCount: pins.length - templatePins,
+        templateCount: templatePins + templateFiles,
         resultCount: results.length,
         results,
         ...(times.length
