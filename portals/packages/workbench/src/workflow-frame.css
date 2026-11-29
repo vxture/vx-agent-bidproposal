@@ -1,0 +1,15 @@
+/* The DS host owns the common heading/actions; shared business controls keep their handlers. */
+body.workflow-hosted main { max-width:none; padding:0; }
+body.workflow-hosted :is(.reading-hero,.writing-hero,.planning-hero,.review-hero,.matrix-heading,.delivery-heading > div) { display:none; }
+body.workflow-hosted [data-workflow-action] { display:none !important; }
+body.workflow-hosted :is(.writing-toolbar,.review-toolbar,.delivery-heading) { margin:0; padding-block:var(--space-xs,8px); border:0; }
+body.workflow-hosted :is(.reading-studio,.writing-studio,.planning-studio,.review-studio,.delivery-studio,.requirements-panel) { padding:0; border:0; border-radius:0; }
+body.workflow-hosted :is(.writing-status,.review-status,.delivery-status) { margin-block:var(--space-xs,8px) var(--space-md,16px); }
+body.workflow-hosted :is(.planning-composer,.review-agent,.requirement-detail,.reading-info,.delivery-controls,.source-drawer) { color:var(--foreground,#14171f); background:var(--card,#fff); border-color:var(--border,#e5e7eb); border-radius:var(--radius-md,8px); }
+body.workflow-hosted :is(.planning-composer,.review-agent,.requirement-detail,.reading-info,.delivery-controls,.source-drawer) :is(h2,h3,h4,strong,label) { color:var(--foreground,#14171f); }
+body.workflow-hosted :is(.source-drawer-head,.detail-heading) { display:flex; align-items:center; gap:var(--space-md,16px); min-height:32px; padding:var(--space-md,16px) var(--space-lg,24px); margin:0; background:var(--card,#fff); border-bottom:1px solid var(--border,#e5e7eb); }
+body.workflow-hosted .source-drawer-body { padding:var(--space-lg,24px); }
+body.workflow-hosted .source-drawer-head h2 { font-size:var(--title-sm-font-size,18px); margin:0; }
+body.workflow-hosted .source-drawer-head .eyebrow { display:none; }
+body.workflow-hosted :is(.review-agent,.requirement-detail,.reading-info) { padding:var(--space-lg,24px); }
+body.workflow-hosted .source-original :is(pre,blockquote) { font-family:var(--font-sans); color:var(--foreground,#14171f); background:var(--muted,#f3f4f6); border-color:var(--border,#e5e7eb); }

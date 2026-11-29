@@ -15,7 +15,11 @@ const labels = [
   "\u5ba1\u6838\u4fee\u8ba2",
   "\u6210\u679c\u5bfc\u51fa",
 ];
-export function projectRecord(markdown: unknown) {
+export interface ProjectProgressRecord {
+  stage: string; stageIndex: number; completed: number; completedStages: number[];
+  recordedAt?: string; complete: boolean;
+}
+export function projectRecord(markdown: unknown): ProjectProgressRecord | undefined {
   if (
     typeof markdown !== "string" ||
     !markdown.startsWith("# Bid workflow\n\n")

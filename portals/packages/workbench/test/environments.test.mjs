@@ -13,6 +13,26 @@ const project = '00000000-0000-4000-a000-000000000777';
 const href =
   'https://bidproposal.example/workbench/index.html?project=' + project;
 
+test('hosted workflow actions require the same-origin parent and an explicit shell, and unsubscribe on close', () => {
+  const oldWindow = globalThis.window, parent = {}, listeners = new Map(), received = [];
+  globalThis.window = { parent, addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: name => listeners.delete(name) };
+  try {
+    const legacy = createRuntime({ href, publish() {} });
+    assert.equal(legacy.publishPresentation, undefined); legacy.close();
+    const runtime = createRuntime({ href: href + '&shell=1', publish() {} });
+    runtime.onPresentationAction(id => received.push(id));
+    const receive = listeners.get('message');
+    const event = { source: parent, origin: 'https://bidproposal.example', data: { ns: 'bid.workflow-action', id: 'matrix-all' } };
+    receive({ ...event, origin: 'https://foreign.example' });
+    receive({ ...event, source: {} });
+    assert.deepEqual(received, []);
+    receive(event); assert.deepEqual(received, ['matrix-all']);
+    runtime.close(); receive(event); assert.deepEqual(received, ['matrix-all']);
+  } finally {
+    if (oldWindow === undefined) delete globalThis.window; else globalThis.window = oldWindow;
+  }
+});
+
 test('Web adapter uses own-origin project requests, cookie identity and unchanged revision errors', async () => {
   const calls = [],
     published = [];

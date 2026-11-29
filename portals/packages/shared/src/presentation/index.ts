@@ -13,6 +13,8 @@ export type { FileAccess } from "./original-file";
 export { AssistantDock } from "./assistant-dock";
 export type { AssistantClient } from "./assistant-dock";
 export { WorkflowNavigation } from "./workflow-nav";
+export { WorkflowStage, readWorkflowPresentation } from "./workflow-stage";
+export type { WorkflowPresentation } from "./workflow-stage";
 export { CompilationSelector, CompilationRequirements } from "./compilation-controls";
 export { NameDialog } from "./name-dialog";
 export { useMediaQuery } from "./use-media-query";

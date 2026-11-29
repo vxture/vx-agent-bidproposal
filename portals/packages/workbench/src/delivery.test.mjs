@@ -96,6 +96,7 @@ test('render task facts repair a delayed start without inventing history or comp
   await workflow.queue;
   assert.deepEqual(workflow.records.export, {
     startedAt: job.createdAt,
+    attempts: [{ startedAt: '2026-11-25T01:00:02.000Z' }],
     completedAt: job.updatedAt,
   });
   const reopened = new WorkflowRecords(bridge, () => {});

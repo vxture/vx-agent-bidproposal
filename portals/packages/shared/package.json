@@ -33,6 +33,7 @@
     "typescript": "^5.7.0"
   },
   "dependencies": {
+    "@bidproposal/workbench": "workspace:*",
     "libphonenumber-js": "1.13.17",
     "pdfjs-dist": "5.4.624",
     "react-markdown": "10.1.0",

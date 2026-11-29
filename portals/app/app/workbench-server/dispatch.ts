@@ -12,7 +12,7 @@ import {
   attachmentDisposition,
 } from "@vxture/ruyin-node-runtime";
 import type { BidRuntime } from "./service";
-import { projectRecord } from "@bidproposal/shared/project-records";
+import { currentWorkflowRecord } from "./workflow-status";
 import { managedResource, updateResource, importResource, resourceReferences } from "./resource-management";
 import { resourceTypes, changeResourceTypes, rememberResourceMember, resourceMembers } from "./resource-configuration";
 import { allowChatTurn } from "../chat/rate-limit";
@@ -249,10 +249,7 @@ export async function dispatch(
         items: await Promise.all((await service.listProjects()).map(async (project) => ({
           ...project,
           backgroundTaskRunning: await service.backgroundTaskRunning(project.id),
-          record: projectRecord(
-            service.documents.get(project.id, "bidproposal", "bid_workflow")
-              ?.markdown,
-          ),
+          record: await currentWorkflowRecord(service, project.id),
           compilationRecords: await Promise.all((service.compilations
             .group(project.id)
             ?.items.filter((item) => item.state === "ready") || [])
@@ -260,10 +257,7 @@ export async function dispatch(
               id: item.id,
               label: item.label,
               backgroundTaskRunning: await service.backgroundTaskRunning(item.id),
-              record: projectRecord(
-                service.documents.get(item.id, "bidproposal", "bid_workflow")
-                  ?.markdown,
-              ),
+              record: await currentWorkflowRecord(service, item.id),
             }))),
         }))),
         elsewhere: 0,

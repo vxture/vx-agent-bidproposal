@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./workflow-status": {
+      "types": "./workflow-status.d.mts",
+      "default": "./src/workflow-status.mjs"
+    },
     ".": "./src/index.mjs",
     "./runtime": "./src/runtime.mjs",
     "./contract": {

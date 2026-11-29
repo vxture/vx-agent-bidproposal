@@ -495,6 +495,9 @@ function Workspace({ access }: { access: AccessState }) {
       "body-sm-font-size",
       "title-sm-font-size",
       "title-lg-font-size",
+      "z-index-drawer",
+      "shadow-md",
+      "heading-2-font-size",
     ]) {
       target.style.setProperty(
         "--" + token,
@@ -520,7 +523,7 @@ function Workspace({ access }: { access: AccessState }) {
       ref={frame}
       title={product.name}
       className="bid-workbench-frame"
-      src={"/workbench/index.html?project=" + encodeURIComponent(projectId)}
+      src={"/workbench/index.html?project=" + encodeURIComponent(projectId) + "&shell=1"}
       sandbox="allow-scripts allow-same-origin allow-downloads allow-forms"
       onLoad={() => {
         syncFrameTheme();

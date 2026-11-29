@@ -41,11 +41,16 @@ export function createRuntime({
     page.origin,
   );
   const navigation = new StageNavigation();
+  const presentationListeners = new Set();
   navigation.select("analysis");
   const downloads = new Map();
   const controller = new AbortController();
   let accessBlocked = false;
   const receive = (event) => {
+    if (event.source === window.parent && event.origin === page.origin && event.data?.ns === "bid.workflow-action") {
+      for (const listener of presentationListeners) listener(event.data.id);
+      return;
+    }
     if (event.source === window.parent && event.origin === page.origin && event.data?.ns === "bid.access") {
       accessBlocked = event.data.blocked === true;
       return;
@@ -60,6 +65,10 @@ export function createRuntime({
   if (typeof window !== "undefined")
     window.addEventListener("message", receive);
   return {
+    ...(page.searchParams.get("shell") === "1" ? {
+      publishPresentation(value) { window.parent.postMessage({ ns: "bid.presentation", projectId, ...value }, page.origin); },
+      onPresentationAction(listener) { presentationListeners.add(listener); return () => presentationListeners.delete(listener); },
+    } : {}),
     async request(method, path, body) {
       if (
         !["GET", "POST", "PUT", "DELETE"].includes(method) ||
@@ -131,6 +140,7 @@ export function createRuntime({
       if (typeof window !== "undefined")
         window.removeEventListener("message", receive);
       navigation.close();
+      presentationListeners.clear();
       downloads.clear();
     },
   };

@@ -1,5 +1,15 @@
 # Agent entry point
 
+W1 local2026-11-29: owner approved implementation under batch280. The common DS
+six-stage frame, read-only current validity shared by collections/navigation,
+dependency recovery links, distinct report/pending facts, saved-manuscript recovery
+and save retry are implemented. Batch290 records486 passing tests, all workspace
+types, shared assets and reproducible unsigned package checks plus DOM integration.
+Preview is64088;60887 is untouched. Browser visual acceptance remains unavailable.
+Await owner acceptance; do not publish or start W2-W6. No production data or
+SQL/env/credential migration. Follow plan approval -> implementation -> acceptance
+-> separate publication approval. Stay in the existing product checkout.
+
 Released2026-11-29: batch270 is live as v0.3.19 /1ed72eb4 (PR69).
 Version identity/badges/full names, compact requirements tooltip, separate knowledge/
 template counts and five-surface outside-card headings are published.475 local

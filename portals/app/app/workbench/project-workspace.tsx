@@ -28,6 +28,9 @@ import {
   NameDialog,
   useContainerWidth,
   usePanelFocus,
+  WorkflowStage,
+  readWorkflowPresentation,
+  type WorkflowPresentation,
 } from "@bidproposal/shared/presentation";
 export function ProjectWorkspace({
   api,
@@ -72,6 +75,20 @@ export function ProjectWorkspace({
     [operationError, setOperationError] = useState("");
   const [renaming, setRenaming] = useState(false);
   const [refreshRevision, setRefreshRevision] = useState(0);
+  const [presentation, setPresentation] = useState<WorkflowPresentation>();
+  const workflowAction = (action: string) => frame.current?.contentWindow?.postMessage({ ns: "bid.workflow-action", id: action }, window.location.origin);
+  useEffect(() => {
+    const receive = (event: MessageEvent) => {
+      if (event.origin !== location.origin || event.source !== frame.current?.contentWindow || event.data?.ns !== "bid.presentation" || event.data.projectId !== id) return;
+      const value = readWorkflowPresentation(event.data);
+      if (!value) return;
+      setPresentation(value);
+      workflowAction("workflow-shell-ready");
+    };
+    window.addEventListener("message", receive);
+    workflowAction("workflow-shell-ready");
+    return () => window.removeEventListener("message", receive);
+  }, [id, frame]);
   usePageRefresh(() => setRefreshRevision((value) => value + 1));
   useRefreshGuard(operationBusy || renaming);
   const region = useContainerWidth();
@@ -231,7 +248,7 @@ export function ProjectWorkspace({
               hidden={tab !== "product"}
               className="jadera-business-frame-slot"
             >
-              {iframe}
+              <WorkflowStage section={section} presentation={presentation} onAction={workflowAction} onStage={(stage) => onNavigate("#ws/" + id + "/product/" + stage)}>{iframe}</WorkflowStage>
             </div>
             {tab === "overview" && requirementsView
               ? requirementsView

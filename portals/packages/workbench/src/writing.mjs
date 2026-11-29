@@ -180,6 +180,10 @@ export class WritingSession {
     await plan.load();
     await matrix.load();
     await draft.load();
+    // Saved text remains readable even when an upstream change prevents new work.
+    this.plan = plan;
+    this.matrix = matrix;
+    this.draft = draft;
     const tasks = plan.writingTasks(matrix);
     if (
       this.value &&
@@ -189,9 +193,6 @@ export class WritingSession {
       throw new Error(
         'Planning or requirements changed; confirm the plan and start a new writing batch',
       );
-    this.plan = plan;
-    this.matrix = matrix;
-    this.draft = draft;
     this.enterpriseState = await loadChapterEvidence(this.bridge);
     return tasks;
   }

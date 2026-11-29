@@ -45,6 +45,7 @@ export async function mountWriting(bridge, workflow, { onDraftSaved = async () =
     refresh = text('button', '\u5237\u65b0\u8fdb\u5ea6', 'quiet'),
     assistantToggle = text('button', '\u667a\u80fd\u4f53\u9762\u677f', 'writing-assistant-toggle');
   toolbar.append(progress, start, pause, refresh, assistantToggle);
+  start.id = 'workflow-writing-start'; pause.id = 'workflow-writing-pause'; refresh.id = 'workflow-writing-refresh';
   const status = text('p', '', 'writing-status');
   status.setAttribute('role', 'status');
   const layout = text('div', '', 'writing-layout'),
@@ -605,9 +606,9 @@ export async function mountWriting(bridge, workflow, { onDraftSaved = async () =
     }
     if (item)
       meta.textContent =
-        (manuscript ? '\u8fde\u7eed\u9605\u8bfb \u00b7 ' + run.draft.chapters.length + ' \u7ae0' : viewingHistory ? '\u5386\u53f2\u7248\u672c\uff08\u53ea\u8bfb\uff09' : labels[item.state]) +
+        (manuscript ? '\u8fde\u7eed\u9605\u8bfb \u00b7 ' + (run.draft?.chapters.length || 0) + ' \u7ae0' : viewingHistory ? '\u5386\u53f2\u7248\u672c\uff08\u53ea\u8bfb\uff09' : labels[item.state]) +
         ' \u00b7 ' +
-        (manuscript ? run.draft.chapters.reduce((total, row) => total + row.body.length, 0) : markdown?.length || 0) +
+        (manuscript ? (run.draft?.chapters || []).reduce((total, row) => total + row.body.length, 0) : markdown?.length || 0) +
         ' \u5b57';
     gaps.replaceChildren();
     const missing =

@@ -188,6 +188,9 @@ importers:
 
   portals/packages/shared:
     dependencies:
+      '@bidproposal/workbench':
+        specifier: workspace:*
+        version: link:../workbench
       '@phosphor-icons/react':
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.2.7(react@19.2.7))(react@19.2.7)

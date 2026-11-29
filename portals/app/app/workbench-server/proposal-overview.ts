@@ -3,7 +3,7 @@ import {
   projectConfiguration,
   versionConfiguration,
 } from "./proposal-configuration";
-import { projectRecord } from "@bidproposal/shared/project-records";
+import { currentWorkflowRecord } from "./workflow-status";
 import { isTemplate } from "@bidproposal/shared/resources";
 import type {
   ProposalOverview,
@@ -49,9 +49,7 @@ export async function proposalOverview(
       const jobs = service.jobs.list(item.id, "bidproposal");
       const readings = service.readings.list(item.id, "bidproposal");
       const renders = service.renders.list(item.id, "bidproposal");
-      const record = projectRecord(
-        service.documents.get(item.id, "bidproposal", "bid_workflow")?.markdown,
-      );
+      const record = await currentWorkflowRecord(service, item.id);
       const saved = service.documents.get(
         item.id,
         "bidproposal",

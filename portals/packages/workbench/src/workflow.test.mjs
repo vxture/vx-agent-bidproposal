@@ -82,3 +82,14 @@ test('a conflict does not claim a timestamp was saved', async () => {
   assert.equal(w.revision, 0);
   assert.equal(items[3].startedAt, undefined);
 });
+test('restarting a stage retains its previous milestone timestamps without completing the new attempt', async () => {
+  let doc = { revision: 1, markdown: '# Bid workflow\n\n' + JSON.stringify({ analysis: { startedAt: '2026-11-28T01:00:00Z', completedAt: '2026-11-28T02:00:00Z' } }) };
+  const bridge = { async request(method, path, body) {
+    if (method === 'PUT') doc = { revision: body.revision + 1, markdown: body.markdown };
+    return { ok: true, body: doc };
+  } };
+  const w = new WorkflowRecords(bridge, () => {}, () => '2026-11-29T01:00:00Z');
+  await w.load(); await w.analysisStarted();
+  assert.equal(w.records.analysis.completedAt, undefined);
+  assert.deepEqual(w.records.analysis.attempts, [{ startedAt: '2026-11-28T01:00:00Z', completedAt: '2026-11-28T02:00:00Z' }]);
+});
