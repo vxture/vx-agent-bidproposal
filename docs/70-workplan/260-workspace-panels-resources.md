@@ -25,6 +25,11 @@ work uses supplied screenshots and source/DOM checks; do not claim pixel accepta
 
 Complete: v0.3.18 /4b2939e8 is live and public post-release checks pass.
 
+Owner identity follow-up: version secondary information explicitly shows the
+Owner label before the avatar and display name. Keep it on one line; the leading
+version icon remains centered across both lines with internal/outer breathing room.
+This presentation-only refinement is reviewed in the existing local preview.
+
 The list uses shared DS Table/Checkbox/TableTitleCell pieces. The index and
 checkbox occupy the same64px cell; hover/focus reveals selection, checked rows
 retain it, touch devices keep checkboxes visible. Filtered select-all changes only

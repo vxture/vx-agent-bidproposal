@@ -509,7 +509,7 @@ export function ProposalDetailsPage({
                                 <span>{name}</span>
                               </Button>
 
-                              <ResourcePersonLabel person={entry?.owner} />
+                              <ResourcePersonLabel label={"\u8d1f\u8d23\u4eba"} person={entry?.owner} />
                             </div>
                           </div>
                         </TableCell>

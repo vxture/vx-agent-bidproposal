@@ -90,8 +90,10 @@
   grid-template-columns: 32px minmax(0, 1fr);
   align-items: center;
   gap: 12px;
+  padding: 4px;
 }
 .jadera-overview-version-icon {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -108,6 +110,22 @@
   align-items: flex-start;
   gap: 4px;
   min-width: 0;
+}
+.jadera-overview-version-identity > .jadera-resource-person {
+  flex-wrap: nowrap;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 12px;
+}
+.jadera-overview-version-identity .jadera-resource-person-label {
+  flex: none;
+  color: var(--muted-foreground);
+}
+.jadera-overview-version-identity .jadera-resource-person-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .jadera-overview-table .jadera-overview-version-title {
   max-width: 100%;
