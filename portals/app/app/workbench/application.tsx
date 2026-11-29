@@ -38,6 +38,7 @@ import {
   ProjectCollection,
   HomeCompanion,
   AssistantDock,
+  useAssistantVisibility,
   WorkflowNavigation,
   CompilationSelector,
   useContainerWidth,
@@ -179,7 +180,7 @@ function Workspace({ access }: { access: AccessState }) {
   const [items, setItems] = useState(initialNavigation),
     [collapsed, setCollapsed] = useState(false),
     [pending, setPending] = useState(0);
-  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useAssistantVisibility();
   const [searchOpen, setSearchOpen] = useState(false);
   const workRegion = useContainerWidth();
   const shellRegion = useContainerWidth();
@@ -218,8 +219,6 @@ function Workspace({ access }: { access: AccessState }) {
       ? parts[1]!
       : "overview";
   const proposalAssistant=proposalPage&&((parts[1]==="new"&&parts[2]!=="version")||parts[2]==="edit");
-  const proposalVersionSetup=proposalPage&&((parts[1]==="new"&&parts[2]==="version")||(parts[2]==="versions"&&(parts[3]==="new"||parts[4]==="edit")));
-  useEffect(()=>{if(proposalAssistant)setAssistantOpen(true);else if(proposalVersionSetup)setAssistantOpen(false);},[proposalAssistant,proposalVersionSetup,hash]);
   const [lastProject, setLastProject] = useState<string>();
   const user = "user" in access ? access.user : undefined;
   const lastKey =
@@ -671,8 +670,6 @@ function Workspace({ access }: { access: AccessState }) {
                 onPending={setPending}
                 onNavigate={navigate}
                 upload={upload}
-                assistantOpen={assistantOpen}
-                onReview={() => setAssistantOpen(false)}
                 versionLabel={versionLabel}
                 archived={projectArchived}
                 onProjectChanged={reload}
@@ -789,14 +786,14 @@ function Workspace({ access }: { access: AccessState }) {
                 }
               />
             )}
-            {!proposalAssistant&&<AssistantDock
+            <AssistantDock
               drawer={workRegion.width !== undefined && workRegion.width <= 1100}
-              open={assistantOpen}
+              open={assistantOpen && !proposalAssistant}
               onClose={() => setAssistantOpen(false)}
               client={assistantClient}
               projectId={projectId}
               projectName={projectName}
-            />}
+            />
             <PageScrollHint scopeRef={workRegion.ref} frameRef={frame} frameActive={!!projectId && tab === "product"}/>
           </div>
         </ShellPageContainer>

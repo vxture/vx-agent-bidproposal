@@ -1,5 +1,13 @@
 # Agent entry point
 
+Active2026-11-29: batch260 follows the owner's panel/list corrections. Global
+assistant visibility now persists across navigation/reload; generic chat survives
+project autofill, and review events preserve the AI choice. Side/header geometry
+uses48px DS ShellHeader, shrinking content columns and isolated drawer stacking.
+Knowledge/template lists have64px compound index/selection and action columns,
+flexible names and a single action menu including Open original. Actual served
+selection/navigation and real context+AI harness checks pass (DOM/CSS only).
+
 Released2026-11-29: batch250 is complete for v0.3.17 /3a0d5179 (PR65).
 Exact PR/main required checks and Sonar passed. Protected run46235834874 passed
 seven actual layout regressions and deployed with the normal owner-authorized

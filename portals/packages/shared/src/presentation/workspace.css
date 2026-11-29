@@ -6,18 +6,35 @@
   min-width: 0;
   overflow: hidden;
   position: relative;
+  isolation: isolate;
+}
+.jadera-work-area > .workbench-page {
+  flex: 1 1 0%;
+  min-width: 0;
 }
 .jadera-work-area > main {
   flex: 1;
   min-width: 0;
 }
 .jadera-dock-header {
+  height: var(--spacing-header-md, 48px);
+  min-height: var(--spacing-header-md, 48px);
+  padding-inline: 16px;
+  gap: 8px;
+  background: color-mix(in srgb, var(--primary) 4%, var(--background));
   border-bottom: var(--border-width-thin) solid var(--border);
+}
+.jadera-dock-header > div:first-child {
+  flex: 1;
+  overflow: hidden;
+}
+.jadera-dock-header > div:last-child {
+  flex: none;
 }
 .jadera-dock-actions {
   display: flex;
   align-items: center;
-  gap: 0;
+  gap: 4px;
   flex: none;
 }
 .jadera-ai-title {
@@ -26,7 +43,10 @@
   gap: var(--space-xs);
   min-width: 0;
   font-size: var(--body-font-size);
+  white-space: nowrap;
+  overflow: hidden;
 }
+.jadera-ai-title > strong { flex: none; font-size: 14px; font-weight: 600; }
 .jadera-ai-title > svg {
   color: var(--ai-text);
   flex: none;
@@ -40,8 +60,12 @@
   height: 100%;
   max-width: 100%;
   box-shadow: none;
-  background: var(--background);
-  z-index: var(--z-index-raised);
+  background: var(--card);
+  overflow: hidden;
+  container: jadera-dock / inline-size;
+}
+@container jadera-dock (max-width: 400px) {
+  .jadera-ai-title > span { display: none; }
 }
 .jadera-ai-scope {
   padding: var(--space-xs) var(--space-md);
