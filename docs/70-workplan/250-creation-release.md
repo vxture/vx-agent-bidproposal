@@ -32,9 +32,10 @@ document icon spanning its two lines; row hover/focus also highlights more actio
 The icon uses the standard20px DS size inside a padded32px subtle primary container.
 
 - Audit: complete for the registered creation/overview scope.
-- Fixes and local verification: complete; formal Linux artifact/layout gates follow.
-- PR and exact-main checks: pending.
-- Deployment and post-release verification: pending.
+- Fixes and verification: complete, including Linux standalone artifact smoke and
+  seven actual Writer/OOXML regressions in the production image build.
+- PR65 and exact-main checks: all five required contexts and Sonar passed.
+- Deployment and public post-release verification: complete, v0.3.17 /3a0d5179.
 
 Prior acceptance is recorded in230-project-overview.md and240-shared-version-setup.md.
 The offline HTML kit is maintained separately and is not a runtime deployment.
@@ -61,3 +62,29 @@ and artifact smoke remain mandatory. No local workaround changes publishing outp
 Baseline health/readiness is v0.3.16 /6938fed1. No SQL/env/storage migrations.
 Direct authenticated record-level production inventory is not available from this
 chat; retain encrypted volumes and verify all accessible health/auth/artifact gates.
+
+## Publication evidence
+
+- PR: https://github.com/vxture/vx-agent-bidproposal/pull/65
+- PR CI: https://github.com/vxture/vx-agent-bidproposal/actions/runs/46235414835
+- Exact-main CI: https://github.com/vxture/vx-agent-bidproposal/actions/runs/46235619806
+- Release source:3a0d51799c2896ff84d9dcfd7f0b3b50d59780da, tag v0.3.17.
+- Protected deployment: https://github.com/vxture/vx-agent-bidproposal/actions/runs/46235834874
+  The normal production reviewer gate was approved by stonesmoker under the owner's
+  implementation/publication authorization. No protection was bypassed.
+- Image build ran all seven layout regressions successfully, including actual
+  configured header/footer, PAGE/NUMPAGES and starting32768 DOCX/PDF rendering.
+- Public health/readiness report v0.3.17 /3a0d5179, production; configuration,
+  database and Redis are healthy. Eighteen entry assets return200; five anonymous
+  business API checks return401. Anonymous entry correctly serves the access gate,
+  so these are public-entry asset checks, not authenticated application acceptance.
+- Deployment log retains the existing database/Redis containers as Running; only
+  the app is recreated. No SQL, environment, credential or storage migration.
+- Automated pixel acceptance and authenticated per-record inventory are unavailable.
+  Owner local UI review, shared DOM interactions and product/service tests are the
+  available UI/business evidence. Do not claim a live record-by-record comparison.
+
+The separate offline kit and running local preview include the final owner
+corrections: explicit project creation, compact20px icons in padded32px containers,
+and row-level hover/focus treatment for more actions. Rollback target is v0.3.16
+through the existing rollback workflow.
