@@ -92,7 +92,15 @@
   gap: 12px;
 }
 .jadera-overview-version-icon {
-  color: var(--muted-foreground);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
 }
 .jadera-overview-version-identity {
   display: flex;

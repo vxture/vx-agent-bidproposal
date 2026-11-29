@@ -486,11 +486,12 @@ export function ProposalDetailsPage({
                         </TableCell>
                         <TableCell>
                           <div className="jadera-overview-version-summary">
-                            <Icon
-                              name="file-text"
-                              size="2xl"
+                            <span
                               className="jadera-overview-version-icon"
-                            />
+                              aria-hidden
+                            >
+                              <Icon name="file-text" size="md" />
+                            </span>
                             <div className="jadera-overview-version-identity">
                               <Button
                                 id={"proposal-version-" + item.number}
