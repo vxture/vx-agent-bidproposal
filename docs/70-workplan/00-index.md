@@ -1,7 +1,7 @@
 # 70-workplan - Build plan and batch tracker
 
-Current follow-up: [260-workspace-panels-resources.md](260-workspace-panels-resources.md)
-tracks global assistant state, panel seams and resource/template list geometry.
+Released v0.3.18: [260-workspace-panels-resources.md](260-workspace-panels-resources.md)
+records global assistant state, panel seams and resource/template list geometry.
 
 Owner authorized the complete creation-flow audit and publication on2026-11-29.
 Current plan and release evidence: [250-creation-release.md](250-creation-release.md).

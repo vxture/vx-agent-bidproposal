@@ -1,5 +1,12 @@
 # Agent entry point
 
+Released2026-11-29: batch260 is live as v0.3.18 /4b2939e8 (PR67).
+PR/exact-main required checks and Sonar passed. Protected run46242506959 and seven
+actual layout regressions passed; normal production reviewer approval was used.
+Health/readiness,18 public assets and five anonymous API guards pass. DB/Redis
+remained Running; only the app was recreated. No data/env/credential migration.
+Pixel acceptance and authenticated record inventory remain explicitly unverified.
+
 Active2026-11-29: batch260 follows the owner's panel/list corrections. Global
 assistant visibility now persists across navigation/reload; generic chat survives
 project autofill, and review events preserve the AI choice. Side/header geometry
