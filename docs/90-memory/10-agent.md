@@ -1,5 +1,15 @@
 # Agent entry point
 
+Released2026-11-29: batch250 is complete for v0.3.17 /3a0d5179 (PR65).
+Exact PR/main required checks and Sonar passed. Protected run46235834874 passed
+seven actual layout regressions and deployed with the normal owner-authorized
+production approval. Health/readiness,18 public entry assets and five anonymous
+API gates pass. Only the app was recreated; existing DB/Redis stayed Running.
+No SQL/env/credential/storage migrations. Anonymous entry correctly shows the
+access gate; authenticated record inventory and automated pixels remain unverified.
+Final owner UI fixes include explicit project-create routing, two-line version
+identity with compact padded20px icon, and row-hover more-action styling.
+
 Active2026-11-29: owner now authorizes audit, PR/merge and publication of the
 accepted creation/overview changes. Batch250 is current authority and supersedes
 older local-only notes below. Stay in the existing product checkout. Fixed durable
