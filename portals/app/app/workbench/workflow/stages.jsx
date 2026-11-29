@@ -24,6 +24,7 @@ import { useWritingWorkspace } from "./provider";
 import { writingPath } from "./routes";
 import { useRouter } from "next/navigation";
 import { TenderPage } from "./tender-page";
+import { PlanningPage } from "./planning-page";
 
 const t = {
   save: "\u4fdd\u5b58",
@@ -1433,6 +1434,33 @@ function controlsFor(stage, session) {
     busy = session.snapshot.busy,
     m = session.models[stage];
   const actions = [{ id: "refresh", label: t.refresh, disabled: busy || dirty, primary: false }];
+  if (stage === "planning" && session.planning) {
+    if (dirty) {
+      actions.push(
+        { id: "planning-save", label: "\u4fdd\u5b58\u76ee\u5f55", disabled: busy, primary: true },
+        {
+          id: "planning-discard",
+          label: "\u53d6\u6d88\u4fee\u6539",
+          disabled: busy,
+          primary: false,
+        },
+      );
+    } else {
+      const run = session.planning.run;
+      actions.push({
+        id: run?.state === "running" ? "planning-pause" : "planning-assistant",
+        label:
+          run?.state === "running"
+            ? "\u6682\u505c\u89c4\u5212"
+            : run?.state === "waiting"
+              ? "\u67e5\u770b\u5c0f\u745c\u5efa\u8bae"
+              : "\u4ea4\u7ed9\u5c0f\u745c",
+        disabled: busy,
+        primary: true,
+      });
+    }
+    return actions;
+  }
   if (["analysis", "requirements"].includes(stage) && session.tender) {
     const run = session.tender.run;
     actions.push({
@@ -1507,20 +1535,36 @@ export function WritingStagePage({ stage }) {
     unsaved: snapshot.dirty,
   };
   const action = (id) =>
-    id.startsWith("tender-")
-      ? session.tenderCommand(id.slice(7))
-      : id === "workflow-status-refresh"
-        ? session.perform(() => session.refreshStatus())
-        : id === "workflow-save-retry"
-          ? session.action(
-              stage === "chapters" ? (session.noteEdit ? "save-instruction" : "save-text") : "save",
-              ...(stage === "chapters" && session.noteEdit
-                ? [session.noteEdit.chapterId, session.noteEdit.text]
-                : stage === "chapters" && session.edit
-                  ? [session.edit.chapterId, session.edit.base, session.edit.text]
-                  : []),
-            )
-          : session.action(id);
+    id === "planning-assistant"
+      ? window.dispatchEvent(new Event("jadera:open-assistant"))
+      : id === "planning-save"
+        ? session.planningCommand("save-outline", {
+            outline: session.planningEdit.outline,
+            planRevision: session.planning.planRevision,
+            matrixRevision: session.planning.matrixRevision,
+          })
+        : id === "planning-discard"
+          ? session.planningCommand("discard-outline")
+          : id === "planning-pause"
+            ? session.planningCommand("pause")
+            : id.startsWith("tender-")
+              ? session.tenderCommand(id.slice(7))
+              : id === "workflow-status-refresh"
+                ? session.perform(() => session.refreshStatus())
+                : id === "workflow-save-retry"
+                  ? session.action(
+                      stage === "chapters"
+                        ? session.noteEdit
+                          ? "save-instruction"
+                          : "save-text"
+                        : "save",
+                      ...(stage === "chapters" && session.noteEdit
+                        ? [session.noteEdit.chapterId, session.noteEdit.text]
+                        : stage === "chapters" && session.edit
+                          ? [session.edit.chapterId, session.edit.base, session.edit.text]
+                          : []),
+                    )
+                  : session.action(id);
   const navigate = (id) => {
     if (window.dispatchEvent(new Event("jadera:before-navigate", { cancelable: true })))
       router.push(writingPath(rootId, versionId, id));
@@ -1570,6 +1614,8 @@ export function WritingStagePage({ stage }) {
           >
             {"\u8fd4\u56de\u672a\u4fdd\u5b58\u7684\u4fee\u6539"}
           </Button>
+        ) : ready && stage === "planning" && session.planning ? (
+          <PlanningPage />
         ) : ready && session.tender && ["analysis", "requirements"].includes(stage) ? (
           <TenderPage stage={stage} />
         ) : ready && model ? (

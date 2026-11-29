@@ -2,10 +2,20 @@
 export function workflowContextFacts(section, session) {
   const data = session?.tender;
   const run = data?.run;
-  const requests = run?.issues.filter((issue) => issue.state === "open").length || 0;
+  const requests =
+    (run?.issues.filter((issue) => issue.state === "open").length || 0) +
+    (session?.planning?.run?.state === "waiting" || session?.planning?.run?.pendingWrite ? 1 : 0);
   const facts = { requests, metric: "", state: undefined };
   const current = session?.snapshot.status?.items.find((item) => item.id === section);
   if (current?.stale || current?.unavailable) return facts;
+  if (section === "planning" && session?.planning) {
+    const planning = session.planning,
+      report = planning.candidate?.report || planning.report;
+    facts.state = planning.run?.pendingWrite ? "error" : planning.run?.state;
+    if (report.total)
+      facts.metric = "\u9700\u6c42\u8986\u76d6 " + report.covered + "/" + report.total;
+    return facts;
+  }
   if (["analysis", "requirements"].includes(section) && data) {
     facts.state = run ? (run.state === "running" ? run.phase : run.state) : undefined;
     if (section === "analysis") {

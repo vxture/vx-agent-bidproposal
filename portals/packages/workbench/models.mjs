@@ -5,6 +5,12 @@ export { SourceVerification, manuallyReviewMatrixRow } from "./src/source-verifi
 export { Requirements } from "./src/requirements.mjs";
 export { PlanSession } from "./src/plan.mjs";
 export { PlanCandidate } from "./src/plan-candidate.mjs";
+export {
+  planningReport,
+  budgetOutline,
+  chapterBudget,
+  planningBinding,
+} from "./src/planning-details.mjs";
 export { BackgroundRequest, checked } from "./src/background.mjs";
 export { syncBusinessPlan } from "./src/business-review.mjs";
 export { WritingSession } from "./src/writing.mjs";

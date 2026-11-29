@@ -54,6 +54,8 @@ import { runtimeFailure } from "./runtime-errors";
 import { StorageAccounting } from "./storage-accounting";
 import { AssistantSessions } from "./assistant";
 import { TenderWorkflows } from "./tender-execution";
+import {PlanningWorkflows} from './planning-execution';
+import {planningIntent} from '@bidproposal/workbench/planning';
 import { tenderIntent } from '@bidproposal/workbench/tender-intent';
 import {
   CompilationVersions,
@@ -94,6 +96,7 @@ export class BidRuntime {
   readonly library: ProductLibrary;
   readonly assistant: AssistantSessions;
   readonly tender: TenderWorkflows;
+  readonly planning: PlanningWorkflows;
   readonly compilations: CompilationVersions;
   readonly documents: JobDocuments;
   private readonly accounting: StorageAccounting;
@@ -428,6 +431,12 @@ export class BidRuntime {
           });
           const execution=this.documents.get(projectId,'bidproposal','bid_tender_execution');
           if(execution){const run=JSON.parse(execution.markdown);context.push({type:'workflow',name:'Current W2 execution',content:{state:run.state,phase:run.phase,summary:run.summary,pending:run.issues.filter((issue:{state:string})=>issue.state==='open').map((issue:{id:string;title:string;detail:string})=>({id:issue.id,title:issue.title,detail:issue.detail}))},origin:{kind:'caller' as const}});}
+          const planning=this.documents.get(projectId,'bidproposal','bid_planning_execution');
+          if(planning){
+            const view=await this.planning.view(projectId),run=view.run;
+            const describe=(outline:{title:string;purpose?:string;pageBudget?:number;sections?:unknown[];requirementIds:string[]}[])=>outline.map(c=>({title:c.title,purpose:c.purpose?.slice(0,160),pages:c.pageBudget,sections:c.sections?.length,requirements:c.requirementIds.length}));
+            context.push({type:'workflow',name:'Current outline planning goal and saved artifacts',content:{state:run?.state,phase:run?.phase,error:run?.error,targetPages:view.plan.pages,current:describe(view.plan.outline),proposal:view.candidate?describe(view.candidate.outline||[]):null,coverage:{total:view.report.total,covered:view.report.covered,missing:view.report.missing.slice(0,10)},impact:view.report.affected},origin:{kind:'caller' as const}});
+          }
         }
         const caller = await authorizeExecution(principal);
         const result = await getTurnResolver().turn(
@@ -459,6 +468,12 @@ export class BidRuntime {
         return result.content;
       },
       async(message,principal,projectId)=>{
+          const planningAction=planningIntent(message);
+          if(planningAction&&projectId)return this.projectMutation(projectId,async()=>{
+            const current=await this.planning.view(projectId);
+            const result=await this.planning.command(projectId,{action:planningAction,revision:current.revision,requestId:randomUUID()},principal);
+            return '\u672c\u7248\u7f16\u5199\u89c4\u5212\u6307\u4ee4\u5df2\u8bb0\u5f55\u3002'+(result.run?.state==='running'?'\u6211\u4f1a\u7ee7\u7eed\u63a8\u8fdb\uff0c\u5e76\u5728\u9700\u8981\u4fe1\u606f\u6216\u51b3\u7b56\u65f6\u8bf7\u4f60\u53c2\u4e0e\u3002':'\u5b9e\u9645\u72b6\u6001\u4e0e\u4fdd\u7559\u7684\u65b9\u6848\u53ef\u5728\u9875\u9762\u67e5\u770b\u3002');
+          });
         const action=tenderIntent(message);if(!action||!projectId)return undefined;
         return this.projectMutation(projectId,async()=>{
           const current=await this.tender.view(projectId);
@@ -468,6 +483,7 @@ export class BidRuntime {
       },
     );
     this.tender = new TenderWorkflows(this, options.contract);
+    this.planning = new PlanningWorkflows(this);
     this.ready = this.recover();
   }
 
@@ -568,6 +584,7 @@ export class BidRuntime {
     await this.tasks.recoverAll();
     await this.jobs.recoverAll();
     await this.tender.recover();
+    await this.planning.recover();
     await this.observeStorage();
   }
   async run<T>(
@@ -1328,6 +1345,7 @@ export class BidRuntime {
         "Invalid document or revision",
       );
     if(key==='bid_requirements')await this.tender.guardMatrix(id,body.markdown);
+    this.planning.guardDocument(id,key);
     const value = this.documents.put(
       id,
       "bidproposal",
@@ -1419,6 +1437,7 @@ export class BidRuntime {
   close() {
     this.closed = true;
     this.tender.close();
+    this.planning.close();
     this.accounting.close();
     this.jobs.close();
     this.readings.close();

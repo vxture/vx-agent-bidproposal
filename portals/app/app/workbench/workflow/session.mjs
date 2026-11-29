@@ -42,6 +42,7 @@ export class WritingWorkspaceSession {
     this.selection = {};
     this.active = "analysis";
     this.tender = null;
+    this.planning = null;
   }
   subscribe = (listener) => {
     this.listeners.add(listener);
@@ -71,29 +72,106 @@ export class WritingWorkspaceSession {
     }
     await this.refreshStatus();
     await this.loadTender();
+    await this.loadPlanning();
+  }
+  async loadPlanning() {
+    try {
+      const response = await this.runtime.request("GET", "/planning-execution");
+      if (response.status === 404) return;
+      const value = checked(response),
+        key = JSON.stringify([
+          value.revision,
+          value.planRevision,
+          value.matrixRevision,
+          value.candidateError,
+        ]);
+      if (key !== this.planningKey) {
+        this.planning = value;
+        this.planningKey = key;
+        this.emit();
+      }
+      this.planningError = "";
+    } catch (error) {
+      this.planningError = error.message;
+    }
+  }
+  async planningCommand(action, input = {}) {
+    if (this.snapshot.dirty && !["save-outline", "discard-outline"].includes(action)) {
+      this.emit({ notice: "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u76ee\u5f55\u4fee\u6539" });
+      return;
+    }
+    if (action === "discard-outline") {
+      this.planningEdit = null;
+      this.emit({ dirty: false });
+      await this.loadPlanning();
+      return;
+    }
+    await this.perform(async () => {
+      const body = { revision: this.planning?.revision || 0, action, ...input };
+      const key = JSON.stringify(body);
+      if (this.planningPending?.key !== key)
+        this.planningPending = { key, requestId: crypto.randomUUID() };
+      this.planning = checked(
+        await this.runtime.request("POST", "/planning-execution", {
+          ...body,
+          requestId: this.planningPending.requestId,
+        }),
+      );
+      this.planningPending = null;
+      if (action === "save-outline") {
+        this.planningEdit = null;
+        this.emit({ dirty: false });
+      }
+      await this.loadPlanning();
+    });
   }
   async loadTender() {
     try {
-      const response=await this.runtime.request('GET','/tender-execution');
-      if(response.status===404)return;
-      const value=checked(response);
-      const key=JSON.stringify([value.revision,value.matrixRevision,value.basis]);
-      if(key!==this.tenderKey){this.tender=value;this.tenderKey=key;this.emit();}
-      this.tenderError='';
-    } catch(error){this.tenderError=error.message;}
+      const response = await this.runtime.request("GET", "/tender-execution");
+      if (response.status === 404) return;
+      const value = checked(response);
+      const key = JSON.stringify([value.revision, value.matrixRevision, value.basis]);
+      if (key !== this.tenderKey) {
+        this.tender = value;
+        this.tenderKey = key;
+        this.emit();
+      }
+      this.tenderError = "";
+    } catch (error) {
+      this.tenderError = error.message;
+    }
   }
-  async tenderCommand(action,input={}) {
-    if(this.snapshot.dirty){this.emit({notice:'\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u5f53\u524d\u4fee\u6539'});return;}
-    await this.perform(async()=>{
-      const path=action==='decision'?'/tender-execution/decision':'/tender-execution';
-      this.tender=checked(await this.runtime.request('POST',path,{requestId:crypto.randomUUID(),revision:this.tender?.revision||0,...(action==='decision'?{}:{action}),...input}));
+  async tenderCommand(action, input = {}) {
+    if (this.snapshot.dirty) {
+      this.emit({ notice: "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u5f53\u524d\u4fee\u6539" });
+      return;
+    }
+    await this.perform(async () => {
+      const path = action === "decision" ? "/tender-execution/decision" : "/tender-execution";
+      this.tender = checked(
+        await this.runtime.request("POST", path, {
+          requestId: crypto.randomUUID(),
+          revision: this.tender?.revision || 0,
+          ...(action === "decision" ? {} : { action }),
+          ...input,
+        }),
+      );
       await this.loadTender();
     });
   }
   async saveTenderRequirement(input) {
-    await this.perform(async()=>{
-      this.tender=checked(await this.runtime.request('POST','/tender-execution/requirement',{requestId:crypto.randomUUID(),revision:this.tender.revision,matrixRevision:this.tender.matrixRevision,...input}));
-      this.emit({dirty:false});this.requirementEdit=null;await this.loadTender();
+    await this.perform(async () => {
+      this.tender = checked(
+        await this.runtime.request("POST", "/tender-execution/requirement", {
+          requestId: crypto.randomUUID(),
+          revision: this.tender.revision,
+          matrixRevision: this.tender.matrixRevision,
+          ...input,
+        }),
+      );
+      this.emit({ dirty: false });
+      this.requirementEdit = null;
+      await this.loadTender();
     });
   }
   async refreshStatus() {
@@ -124,8 +202,19 @@ export class WritingWorkspaceSession {
     if (this.snapshot.dirty)
       throw Error("\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u5f53\u524d\u4fee\u6539");
     const r = this.runtime;
-    if(['analysis','requirements'].includes(stage)&&this.tender){
-      await this.loadTender();this.models[stage]={tender:true};this.loadedStage=stage;this.emit();return;
+    if (stage === "planning" && this.planning) {
+      await this.loadPlanning();
+      this.models[stage] = { planning: true };
+      this.loadedStage = stage;
+      this.emit();
+      return;
+    }
+    if (["analysis", "requirements"].includes(stage) && this.tender) {
+      await this.loadTender();
+      this.models[stage] = { tender: true };
+      this.loadedStage = stage;
+      this.emit();
+      return;
     }
     if (stage === "analysis") {
       const reading = new Readings(r);
@@ -233,7 +322,10 @@ export class WritingWorkspaceSession {
   }
   async tick() {
     if (this.snapshot.dirty || this.snapshot.busy) return;
+    const before = this.tenderKey + "|" + this.planningKey;
     await this.loadTender();
+    await this.loadPlanning();
+    if (before !== this.tenderKey + "|" + this.planningKey) await this.refreshStatus();
     const evidenceActive = [
       this.models.evidence?.extract.job,
       this.models.evidence?.match.job,

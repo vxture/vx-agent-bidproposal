@@ -34,6 +34,8 @@ const words = {
   paused: "\u5df2\u6682\u505c",
   completed: "\u9700\u6c42\u5df2\u6574\u7406",
   cancelled: "\u5df2\u53d6\u6d88",
+  error: "\u9700\u5904\u7406",
+  stale: "\u4f9d\u636e\u5df2\u53d8\u5316",
   basis: "\u6574\u7406\u4f9d\u636e",
   reading: "\u8bfb\u53d6\u539f\u6587",
   analysis: "\u63d0\u53d6\u8981\u6c42",
@@ -221,6 +223,15 @@ export function WritingContext({
 }) {
   const context = useWritingWorkspace();
   const facts = workflowContextFacts(section, context?.session);
+  const planningStates = {
+    completed: "\u76ee\u5f55\u5df2\u786e\u8ba4",
+    running: "\u6b63\u5728\u89c4\u5212",
+    waiting: "\u5f85\u4f60\u786e\u8ba4",
+    paused: "\u5df2\u6682\u505c",
+    stale: "\u4f9d\u636e\u5df2\u53d8\u5316",
+    error: "\u9700\u5904\u7406",
+    cancelled: "\u5df2\u53d6\u6d88",
+  };
   return (
     <WorkflowContext
       section={section}
@@ -230,7 +241,13 @@ export function WritingContext({
       versionNumber={versionNumber}
       onProjects={onProjects}
       status={context?.snapshot.status}
-      statusLabel={facts.state ? label(facts.state) : undefined}
+      statusLabel={
+        facts.state
+          ? section === "planning"
+            ? planningStates[facts.state]
+            : label(facts.state)
+          : undefined
+      }
       summary={facts.metric}
       requests={
         facts.requests ? (

@@ -10,7 +10,8 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { WritingWorkspaceProvider, useWritingWorkspace } from "./workflow/provider";
 import { writingPath } from "./workflow/routes";
-import { TenderAssistant, WritingContext } from "./workflow/tender-page";
+import { WritingContext } from "./workflow/tender-page";
+import { WorkflowAssistant } from "./workflow/planning-page";
 import { WorkspaceLoading } from "./workspace-loading";
 import { productFetch } from "./product-fetch";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -799,8 +800,11 @@ function Workspace({
               client={assistantClient}
               projectId={projectId}
               projectName={projectName}
-              workflow={writing ? <TenderAssistant /> : undefined}
-              workflowRunning={workflow?.session.tender?.run?.state === "running"}
+              workflow={writing ? <WorkflowAssistant /> : undefined}
+              workflowRunning={
+                workflow?.session.tender?.run?.state === "running" ||
+                workflow?.session.planning?.run?.state === "running"
+              }
             />
             <PageScrollHint scopeRef={workRegion.ref} />
           </div>

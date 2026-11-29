@@ -2,10 +2,8 @@ import { createHash } from "node:crypto";
 import type { BidRuntime } from "./service";
 import { readPlan, encodePlan } from "./compilations";
 import { WorkbenchError } from "./identity";
-import {
-  COMPILATION_STAGES,
-  type CompilationStage,
-} from "@bidproposal/shared/compilations";
+import { Requirements } from "@bidproposal/workbench/models";
+import { COMPILATION_STAGES, type CompilationStage } from "@bidproposal/shared/compilations";
 export const BRANCH_REVISIONS = "runtime_auth_branch_revisions";
 export interface BranchSnapshot {
   sourceId: string;
@@ -22,12 +20,8 @@ export interface BranchSnapshot {
     base64: string;
   }[];
 }
-const rank = (stage: CompilationStage) =>
-  COMPILATION_STAGES.findIndex((item) => item.id === stage);
-export function availableBranchStages(
-  service: BidRuntime,
-  id: string,
-): CompilationStage[] {
+const rank = (stage: CompilationStage) => COMPILATION_STAGES.findIndex((item) => item.id === stage);
+export function availableBranchStages(service: BidRuntime, id: string): CompilationStage[] {
   const get = (key: string) => service.documents.get(id, "bidproposal", key),
     stages: CompilationStage[] = ["overview", "analysis"];
   const selection = get("bid_reading_selection"),
@@ -35,26 +29,25 @@ export function availableBranchStages(
   if (
     selection &&
     readings.some(
-      (item) =>
-        item.id === JSON.parse(selection.markdown).readingId &&
-        item.state === "completed",
+      (item) => item.id === JSON.parse(selection.markdown).readingId && item.state === "completed",
     ) &&
     service.documents.list(id, "bidproposal", "bid_analysis_manifest_").length
   )
     stages.push("requirements");
   const matrix = get("bid_requirements");
-  if (
-    matrix &&
-    matrix.markdown
-      .split("\n")
-      .slice(4)
-      .filter((line) => line.trim()).length
-  ) {
-    const confirmed = matrix.markdown
-      .split("\n")
-      .slice(4)
-      .filter((line) => line.trim())
-      .every((line) => line.split("|")[7]?.trim() === "yes");
+  let rows: ReturnType<typeof Requirements.decode> = [];
+  try {
+    if (matrix) rows = Requirements.decode(matrix.markdown);
+  } catch {
+    return stages;
+  }
+  const effective = rows.filter((row) => !row.structure || row.structure.state === "active");
+  if (matrix && effective.length) {
+    const tender = get("bid_tender_execution");
+    const confirmed =
+      effective.every((row) => row.confirmed) &&
+      !rows.some((row) => row.structure?.state === "pending") &&
+      (!tender || JSON.parse(tender.markdown).state === "completed");
     if (confirmed) {
       stages.push("planning");
       const plan = readPlan(get("bid_plan")?.markdown);
@@ -63,9 +56,7 @@ export function availableBranchStages(
         const writing = get("bid_writing"),
           draft = get("bid_draft");
         if (draft && writing) {
-          const value = JSON.parse(
-            writing.markdown.slice("# Bid writing progress\n\n".length),
-          );
+          const value = JSON.parse(writing.markdown.slice("# Bid writing progress\n\n".length));
           if (
             value.items?.length &&
             value.items.every((row: { state: string }) => row.state === "done")
@@ -74,11 +65,8 @@ export function availableBranchStages(
             const review = get("bid_review");
             if (
               review &&
-              service.jobs.get(
-                id,
-                "bidproposal",
-                JSON.parse(review.markdown).spec?.id,
-              )?.state === "completed"
+              service.jobs.get(id, "bidproposal", JSON.parse(review.markdown).spec?.id)?.state ===
+                "completed"
             )
               stages.push("export");
           }
@@ -95,8 +83,7 @@ function phase(key: string): number | undefined {
     /^runtime_read(unit|ing)_/.test(key)
   )
     return 0;
-  if (/^bid_(reading_selection|analysis_|source_|clarification)/.test(key))
-    return 1;
+  if (/^bid_(reading_selection|analysis_|source_|clarification)/.test(key)) return 1;
   if (key === "bid_requirements") return 2;
   if (/^bid_(plan_|evidence_)/.test(key)) return 3;
   if (/^bid_(draft|writing|chapter_)/.test(key)) return 4;
@@ -118,9 +105,7 @@ export async function captureBranch(
   if (
     service.jobs
       .list(sourceId, "bidproposal")
-      .some(
-        (job) => !["completed", "error", "cancelled"].includes(job.state),
-      ) ||
+      .some((job) => !["completed", "error", "cancelled"].includes(job.state)) ||
     service.readings
       .list(sourceId, "bidproposal")
       .some((job) => ["queued", "running"].includes(job.state))
@@ -137,16 +122,11 @@ export async function captureBranch(
     all = service.documents.list(sourceId, "bidproposal", "");
   const documents = all
     .filter((doc) => {
-      if (
-        doc.id.startsWith("runtime_reading_") &&
-        JSON.parse(doc.markdown).state !== "completed"
-      )
+      if (doc.id.startsWith("runtime_reading_") && JSON.parse(doc.markdown).state !== "completed")
         return false;
       if (
         doc.id.startsWith("runtime_readunit_") &&
-        !completedReadings.some((job) =>
-          doc.id.startsWith("runtime_readunit_" + job.id + "_"),
-        )
+        !completedReadings.some((job) => doc.id.startsWith("runtime_readunit_" + job.id + "_"))
       )
         return false;
       // A saved request must never recreate a cancelled/failed source job on reopen.
@@ -154,8 +134,7 @@ export async function captureBranch(
         const value = JSON.parse(doc.markdown);
         if (
           value.spec?.id &&
-          service.jobs.get(sourceId, "bidproposal", value.spec.id)?.state !==
-            "completed"
+          service.jobs.get(sourceId, "bidproposal", value.spec.id)?.state !== "completed"
         )
           return false;
       }
@@ -164,9 +143,7 @@ export async function captureBranch(
     })
     .map((doc) => ({ ...doc }));
   // The plan combines configuration and the later outline. Keep only the config before drafting.
-  const sourcePlan = readPlan(
-    service.documents.get(sourceId, "bidproposal", "bid_plan")?.markdown,
-  );
+  const sourcePlan = readPlan(service.documents.get(sourceId, "bidproposal", "bid_plan")?.markdown);
   const plan =
     boundary <= 3
       ? {
@@ -180,21 +157,16 @@ export async function captureBranch(
   const prior = documents.find((doc) => doc.id === "bid_plan");
   if (prior) {
     if (boundary <= 3) prior.markdown = encodePlan(plan);
-  } else
-    documents.push({ id: "bid_plan", markdown: encodePlan(plan), revision: 1 });
+  } else documents.push({ id: "bid_plan", markdown: encodePlan(plan), revision: 1 });
   // Retain only completed job evidence referenced by upstream pointers; never copy live tasks.
   for (const doc of all.filter((doc) => doc.id.startsWith("runtime_job_"))) {
     const job = JSON.parse(doc.markdown);
-    if (
-      job.state !== "completed" ||
-      !documents.some((item) => item.markdown.includes(job.id))
-    )
+    if (job.state !== "completed" || !documents.some((item) => item.markdown.includes(job.id)))
       continue;
     documents.push(doc);
     for (const step of job.steps || []) {
       const result = all.find((item) => item.id === step.resultDocument);
-      if (result && !documents.some((item) => item.id === result.id))
-        documents.push(result);
+      if (result && !documents.some((item) => item.id === result.id)) documents.push(result);
     }
   }
   const store = service.storage.openHostStore(sourceId)!,
@@ -213,28 +185,20 @@ export async function captureBranch(
   return { sourceId, stage, at: new Date().toISOString(), documents, files };
 }
 /** Store offsets so source revision bindings survive without replaying fake edits. */
-export async function restoreBranch(
-  service: BidRuntime,
-  id: string,
-  snapshot: BranchSnapshot,
-) {
+export async function restoreBranch(service: BidRuntime, id: string, snapshot: BranchSnapshot) {
   const store = service.storage.openHostStore(id)!,
     area = service.storage.openFileStore(id)!;
   for (const { base64, ...file } of snapshot.files) {
     if (store.getFile(file.id)) continue;
     const bytes = Buffer.from(base64, "base64"),
       stored = await area.putBytes(bytes);
-    if (stored.hash !== file.hash)
-      throw Error("Branch file integrity mismatch");
+    if (stored.hash !== file.hash) throw Error("Branch file integrity mismatch");
     store.addFile({ ...file, ...stored });
   }
   const offsets: Record<string, number> = {};
   for (const doc of snapshot.documents) {
     const old = store.getProductDocument("bidproposal", doc.id);
-    if (
-      !old &&
-      !store.putProductDocument("bidproposal", doc.id, doc.markdown, 0)
-    )
+    if (!old && !store.putProductDocument("bidproposal", doc.id, doc.markdown, 0))
       throw Error("Branch document conflict");
     if (old && (old.markdown !== doc.markdown || old.revision !== 1))
       throw Error("Branch initialization changed");
@@ -243,12 +207,7 @@ export async function restoreBranch(
   const old = store.getProductDocument("bidproposal", BRANCH_REVISIONS);
   if (
     !old &&
-    !store.putProductDocument(
-      "bidproposal",
-      BRANCH_REVISIONS,
-      JSON.stringify(offsets),
-      0,
-    )
+    !store.putProductDocument("bidproposal", BRANCH_REVISIONS, JSON.stringify(offsets), 0)
   )
     throw Error("Branch revision conflict");
   const key = "runtime_compilation_origin";

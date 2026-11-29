@@ -114,10 +114,7 @@ export class Requirements {
       return true;
     }
   }
-  async load() {
-    const r = await this.bridge.request('GET', '/documents/bid_requirements');
-    if (!r.ok && r.status !== 404) throw new DocumentError(r);
-    const md = r.ok ? r.body.markdown : '';
+  static decode(md) {
     const rows = [];
     if (md) {
       if (!md.startsWith('# Bid requirements\n')) throw new Error('Unsupported matrix format');
@@ -147,6 +144,13 @@ export class Requirements {
         });
       }
     }
+    const probe = new Requirements({}); probe.rows = rows; probe.encode(); return rows;
+  }
+  async load() {
+    const r = await this.bridge.request('GET', '/documents/bid_requirements');
+    if (!r.ok && r.status !== 404) throw new DocumentError(r);
+    const md = r.ok ? r.body.markdown : '';
+    const rows = Requirements.decode(md);
     const old = this.rows;
     this.rows = rows;
     try {

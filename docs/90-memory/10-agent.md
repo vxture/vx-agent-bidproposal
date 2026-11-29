@@ -1,5 +1,24 @@
 # Agent entry point
 
+W3 implementation checkpoint2026-11-30: batch310/code in this checkout. Durable
+planning goal reuses existing jobs and true human outline checkpoints; Xiaoyu
+owns actions/decisions, center shows outline/candidate/budgets/coverage/impact.
+Owner's work-center/collaboration-space descriptions are functional roles, not
+new official UI names. Keep established stage and Xiaoyu names. Stable chapter
+IDs, bounded section plans and source bindings preserve old bodies.376 app,
+132 model/assets and7 desktop tests pass; app/shared/desktop types and native
+build pass. Actual Next DOM acceptance covers goal/adoption/dirty navigation/
+collapsed sidebar/global assistant. Synthetic gateway only; real AI quality and
+visual owner acceptance remain pending. See310 for evidence and W4 boundary.
+W2 preview52054 is untouched; separate W3 preview is53551 with isolated data.
+No W4 start or publication approval. Save local checkpoint; do not deploy.
+
+W3 approved2026-11-30: execute batch310 against batch280 scope. This supersedes
+older "do not start W3" notes, without implying W1/W2 acceptance or publication.
+Design/API/data registered in30-design/40-planning-execution.md. Keep current
+checkout/branch, existing data, Xiaoyu automation and accepted DS chrome. Do not
+start W4 or publish. No subagents were requested.
+
 Owner correction2026-11-30: left DS navigation is independent. Remove the
 extra horizontal divider below its top controls; do not reintroduce it for
 alignment with content headers.

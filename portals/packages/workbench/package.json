@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./planning": "./src/planning-execution.mjs",
     "./tender": "./src/tender-execution.mjs",
     "./tender-structure": "./src/tender-structure.mjs",
     "./tender-intent": "./src/tender-intent.mjs",

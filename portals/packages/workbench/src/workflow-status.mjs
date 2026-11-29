@@ -122,10 +122,19 @@ export async function inspectWorkflow(runtime) {
     safe('analysis', () => doc('bid_analysis_pending')),
     safe('planning', () => doc('bid_plan_request')),
   ]);
+  const planningGoal=await safe('planning',()=>doc('bid_planning_execution'));
   for (const [item, id] of [[analysis, analysisPointer?.id], [planning, planPointer?.spec?.id], [chapters, writing?.jobId]]) {
     item.execution = id ? execution(await safe(item.id, () => get('/jobs/' + id))) : 'idle';
   }
   if (writing?.paused) chapters.execution = 'paused';
+  if(planningGoal){
+    planning.execution=({running:'running',waiting:'waiting',paused:'paused',error:'error'}[planningGoal.state]||'idle');
+    planning.count=planningGoal.state==='waiting'?1:planning.count;
+    planning.state=planning.valid?'complete':planningGoal.state==='waiting'||planningGoal.state==='stale'||planningGoal.state==='error'?'blocked':'active';
+    planning.startedAt=planningGoal.createdAt;
+    if(planningGoal.state==='completed'&&planning.valid)planning.completedAt=planningGoal.updatedAt;
+    if(!planning.valid)planning.reason=planningGoal.state==='waiting'?'\u5c0f\u745c\u5df2\u51c6\u5907\u76ee\u5f55\uff0c\u7b49\u5f85\u4f60\u786e\u8ba4':planningGoal.state==='stale'?'\u4f9d\u636e\u6216\u914d\u7f6e\u5df2\u53d8\u5316\uff0c\u539f\u65b9\u6848\u4fdd\u7559':planningGoal.state==='running'?'\u5c0f\u745c\u6b63\u5728\u89c4\u5212\u76ee\u5f55\u4e0e\u7bc7\u5e45':planning.reason;
+  }
   review.execution = execution(audit?.request.job);
   output.execution = execution(latest);
   if(tender){
