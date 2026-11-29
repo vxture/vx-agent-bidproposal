@@ -51,20 +51,6 @@ export function RequirementsFields({
   return (
     <fieldset disabled={disabled} className="jadera-requirements-fields">
       <Field orientation="labeled" labelWidth="sm">
-        <FieldLabel htmlFor={"compilation-controls-field-0"}>
-          {"\u76ee\u6807\u9875\u6570"}
-        </FieldLabel>
-        <Input
-          id={"compilation-controls-field-0"}
-          aria-label={"\u76ee\u6807\u9875\u6570"}
-          type="number"
-          min={1}
-          max={3000}
-          value={value.pages}
-          onChange={(e) => set("pages", Number(e.target.value))}
-        />
-      </Field>
-      <Field orientation="labeled" labelWidth="sm">
         <FieldLabel htmlFor={"compilation-controls-field-1"}>
           {"\u6807\u4e66\u7c7b\u578b"}
         </FieldLabel>
@@ -81,19 +67,18 @@ export function RequirementsFields({
       </Field>
       {scopeControl}
       <Field orientation="labeled" labelWidth="sm">
-        <FieldLabel htmlFor={"compilation-controls-field-2"}>
-          {"\u56fe\u8868\u5bc6\u5ea6"}
+        <FieldLabel htmlFor={"compilation-controls-field-0"}>
+          {"\u76ee\u6807\u9875\u6570"}
         </FieldLabel>
-        <NativeSelect
-          id={"compilation-controls-field-2"}
-          aria-label={"\u56fe\u8868\u5bc6\u5ea6"}
-          value={value.figures}
-          onChange={(e) => set("figures", e.target.value)}
-        >
-          <option value="none">{"\u6587\u5b57\u4e3a\u4e3b"}</option>
-          <option value="selective">{"\u9002\u91cf\u56fe\u8868"}</option>
-          <option value="rich">{"\u4e30\u5bcc\u56fe\u8868"}</option>
-        </NativeSelect>
+        <Input
+          id={"compilation-controls-field-0"}
+          aria-label={"\u76ee\u6807\u9875\u6570"}
+          type="number"
+          min={1}
+          max={3000}
+          value={value.pages}
+          onChange={(e) => set("pages", Number(e.target.value))}
+        />
       </Field>
       <Field orientation="labeled" labelWidth="sm">
         <FieldLabel htmlFor={"compilation-controls-field-3"}>
@@ -109,6 +94,21 @@ export function RequirementsFields({
           <option value="normal">{"\u6807\u51c6"}</option>
           <option value="high">{"\u8f83\u9ad8"}</option>
           <option value="very-high">{"\u66f4\u9ad8"}</option>
+        </NativeSelect>
+      </Field>
+      <Field orientation="labeled" labelWidth="sm">
+        <FieldLabel htmlFor={"compilation-controls-field-2"}>
+          {"\u56fe\u8868\u5bc6\u5ea6"}
+        </FieldLabel>
+        <NativeSelect
+          id={"compilation-controls-field-2"}
+          aria-label={"\u56fe\u8868\u5bc6\u5ea6"}
+          value={value.figures}
+          onChange={(e) => set("figures", e.target.value)}
+        >
+          <option value="none">{"\u6587\u5b57\u4e3a\u4e3b"}</option>
+          <option value="selective">{"\u9002\u91cf\u56fe\u8868"}</option>
+          <option value="rich">{"\u4e30\u5bcc\u56fe\u8868"}</option>
         </NativeSelect>
       </Field>
       <Field orientation="labeled" labelWidth="sm">

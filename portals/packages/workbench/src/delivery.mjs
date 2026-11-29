@@ -278,7 +278,8 @@ export class DeliverySession {
               ? { fileId: this.settings.template.id, hash: this.settings.template.hash }
               : null,
           ) ||
-        JSON.stringify(job.fields || null) !== JSON.stringify(this.settings.fields || null))
+        JSON.stringify(job.fields || null) !== JSON.stringify(this.settings.fields || null) ||
+        JSON.stringify(this.manifest?.pageFurniture || null) !== JSON.stringify(this.settings.pageFurniture || null))
     );
   }
   async create() {
@@ -311,6 +312,7 @@ export class DeliverySession {
         targetPages: this.plan.value.pages,
         template: settings.template,
         fields,
+        ...(settings.pageFurniture?{pageFurniture:settings.pageFurniture}:{}),
       };
     await this.saveSettings();
     const source = await this.put('bid_delivery_source_' + id, content.markdown);
@@ -323,6 +325,7 @@ export class DeliverySession {
         ? { template: { fileId: settings.template.id, hash: settings.template.hash } }
         : {}),
       fields,
+      ...(settings.pageFurniture?{pageFurniture:settings.pageFurniture}:{}),
     };
     const old = await this.doc('bid_delivery_request');
     await this.put('bid_delivery_request', input, old?.revision || 0);

@@ -5,6 +5,7 @@
  * @author AI-Generated
  * @date 2026-11-25
  */
+import type { PageFurniture } from "@bidproposal/shared/page-furniture";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -17,7 +18,7 @@ let waiting = 0;
 export function serverLayout(
   docx: Uint8Array,
   template?: Buffer,
-  fields?: LayoutFields,
+  fields?: LayoutFields & { pageFurniture?: PageFurniture },
 ): Promise<LayoutOutput> {
   if (waiting >= 16)
     return Promise.reject(Error("The layout engine is busy; retry shortly"));
@@ -31,7 +32,7 @@ export function serverLayout(
 async function layout(
   docx: Uint8Array,
   template?: Buffer,
-  fields?: LayoutFields,
+  fields?: LayoutFields & { pageFurniture?: PageFurniture },
 ): Promise<LayoutOutput> {
   const root = await mkdtemp(join(tmpdir(), "bid-layout-"));
   try {

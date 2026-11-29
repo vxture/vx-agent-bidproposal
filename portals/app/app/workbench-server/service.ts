@@ -1,3 +1,8 @@
+import {
+  normalizePageFurniture,
+  pageFurnitureIssue,
+  type PageFurniture,
+} from "@bidproposal/shared/page-furniture";
 import {availableBranchStages,captureBranch,restoreBranch,BRANCH_REVISIONS} from "./compilation-branch";
 import {hiddenProposals,storedInformation,validateVersion,validateInputs,projectConfiguration,versionConfiguration,initializeVersionSettings} from "./proposal-configuration";
 import {COMPILATION_STAGES,type CompilationStage} from "@bidproposal/shared/compilations";
@@ -67,7 +72,7 @@ interface Options {
   layout: (
     bytes: Uint8Array,
     template?: Buffer,
-    fields?: LayoutFields,
+    fields?: LayoutFields & { pageFurniture?: PageFurniture },
   ) => Promise<LayoutOutput>;
   gateway?: AIGatewayPort;
   layoutCacheVersion: string;
@@ -90,8 +95,16 @@ export class BidRuntime {
   readonly documents: JobDocuments;
   private readonly accounting: StorageAccounting;
   private readonly storageAccess: Options["storageAccess"];
-  private readonly proposalReader:SourceReader;
-  private readonly proposalExtractions=new Map<string,{at:number;result:Promise<import("@bidproposal/shared/proposal-autofill").ProposalExtraction>}>();
+  private readonly proposalReader: SourceReader;
+  private readonly proposalExtractions = new Map<
+    string,
+    {
+      at: number;
+      result: Promise<
+        import("@bidproposal/shared/proposal-autofill").ProposalExtraction
+      >;
+    }
+  >();
   private closed = false;
   private readonly principal = new AsyncLocalStorage<Principal>();
   private readonly compilationId = new AsyncLocalStorage<string>();
@@ -120,7 +133,7 @@ export class BidRuntime {
     );
     this.storage.selfCheck();
     this.storageAccess = options.storageAccess;
-    this.proposalReader=options.reader;
+    this.proposalReader = options.reader;
     this.accounting = new StorageAccounting(
       this.storage.openLibraryStore(this.workspaceId, "bidproposal").store,
       this.workspaceId,
@@ -211,24 +224,61 @@ export class BidRuntime {
         }
       },
     };
-    const branchOffsets=new Map<string,Record<string,number>>();
-    const revisionOffset=(pid:string,product:string,id:string)=>{const key=pid+":"+product;let offsets=branchOffsets.get(key);if(!offsets){const saved=this.storage.openHostStore(pid)?.getProductDocument(product,BRANCH_REVISIONS);if(saved){offsets=JSON.parse(saved.markdown);branchOffsets.set(key,offsets!);}}return offsets?.[id]||0;};
+    const branchOffsets = new Map<string, Record<string, number>>();
+    const revisionOffset = (pid: string, product: string, id: string) => {
+      const key = pid + ":" + product;
+      let offsets = branchOffsets.get(key);
+      if (!offsets) {
+        const saved = this.storage
+          .openHostStore(pid)
+          ?.getProductDocument(product, BRANCH_REVISIONS);
+        if (saved) {
+          offsets = JSON.parse(saved.markdown);
+          branchOffsets.set(key, offsets!);
+        }
+      }
+      return offsets?.[id] || 0;
+    };
     this.documents = {
-      get: (pid, product, id) => {const row=this.storage.openHostStore(pid)?.getProductDocument(product,id);return row?{...row,revision:row.revision+revisionOffset(pid,product,id)}:undefined;},
+      get: (pid, product, id) => {
+        const row = this.storage
+          .openHostStore(pid)
+          ?.getProductDocument(product, id);
+        return row
+          ? {
+              ...row,
+              revision: row.revision + revisionOffset(pid, product, id),
+            }
+          : undefined;
+      },
       put: (pid, product, id, markdown, revision) => {
         const saved = this.storage
           .openHostStore(pid)
-          ?.putProductDocument(product, id, markdown, revision-revisionOffset(pid,product,id));
+          ?.putProductDocument(
+            product,
+            id,
+            markdown,
+            revision - revisionOffset(pid, product, id),
+          );
         if (saved && id.startsWith("runtime_output_"))
           void this.serial(() => this.observeStorage()).catch(() =>
             console.warn("Bid storage observation is pending reconciliation"),
           );
-        return saved?{...saved,revision:saved.revision+revisionOffset(pid,product,id)}:undefined;
+        return saved
+          ? {
+              ...saved,
+              revision: saved.revision + revisionOffset(pid, product, id),
+            }
+          : undefined;
       },
       list: (pid, product, prefix) =>
         this.storage
           .openHostStore(pid)
-          ?.listProductDocuments(product, prefix).map(row=>({...row,revision:row.revision+revisionOffset(pid,product,row.id)})) ?? [],
+          ?.listProductDocuments(product, prefix)
+          .map((row) => ({
+            ...row,
+            revision: row.revision + revisionOffset(pid, product, row.id),
+          })) ?? [],
     };
     this.runtime = new ProjectRuntime({
       storage,
@@ -289,7 +339,20 @@ export class BidRuntime {
       async (...args) => {
         const context = await this.renderContext(options.layoutCacheVersion);
         const output =
-          this.reusableOutput(context) ?? (await options.layout(...args));
+          this.reusableOutput(context) ??
+          (await options.layout(
+            args[0],
+            args[1],
+            context.pageFurniture
+              ? {
+                  projectName: context.job.title,
+                  documentName: context.job.title,
+                  documentNumber: "",
+                  ...args[2],
+                  pageFurniture: context.pageFurniture,
+                }
+              : args[2],
+          ));
         await this.serial(async () => {
           const { pid, job, principal, cacheKey } = context;
           const content = await this.retainedContent();
@@ -307,7 +370,13 @@ export class BidRuntime {
               pid,
               "bidproposal",
               key,
-              JSON.stringify({ principal, cacheKey }),
+              JSON.stringify({
+                principal,
+                cacheKey,
+                ...(context.pageFurniture
+                  ? { pageFurniture: context.pageFurniture }
+                  : {}),
+              }),
               saved.revision,
             )
           )
@@ -330,14 +399,17 @@ export class BidRuntime {
       this.storage.openLibraryStore(this.workspaceId, "bidproposal").store,
       this.runtime,
       this.documents,
-      (id, name) => this.ensureCompilationContainer(id,name),
+      (id, name) => this.ensureCompilationContainer(id, name),
       async (id, resource) =>
         this.library.pin(this.runtime, this.scope(), id, {
           ...resource,
           revision: this.library.selections(id, "bidproposal").revision,
         }),
-      {available:id=>availableBranchStages(this,id),restore:(id,snapshot)=>restoreBranch(this,id,snapshot)},
-      (id,setup)=>initializeVersionSettings(this,id,setup),
+      {
+        available: (id) => availableBranchStages(this, id),
+        restore: (id, snapshot) => restoreBranch(this, id, snapshot),
+      },
+      (id, setup) => initializeVersionSettings(this, id, setup),
     );
     this.assistant = new AssistantSessions(
       this.storage.openLibraryStore(this.workspaceId, "bidproposal").store,
@@ -401,6 +473,10 @@ export class BidRuntime {
       "bidproposal",
       internalAuth + "render_" + job.id,
     );
+    const pageFurniture = auth
+      ? (JSON.parse(auth.markdown) as { pageFurniture?: PageFurniture })
+          .pageFurniture
+      : undefined;
     const principal =
       auth &&
       (JSON.parse(auth.markdown) as { principal?: Principal }).principal;
@@ -424,10 +500,11 @@ export class BidRuntime {
           source.template ?? null,
           job.title,
           job.fields ?? null,
+          ...(pageFurniture ? [pageFurniture] : []),
         ]),
       )
       .digest("hex");
-    return { pid, job, principal, cacheKey };
+    return { pid, job, principal, cacheKey, pageFurniture };
   }
   private reusableOutput(
     context: Awaited<ReturnType<BidRuntime["renderContext"]>>,
@@ -487,11 +564,89 @@ export class BidRuntime {
     await this.ready;
     return this.principal.run(access.principal, operation);
   }
-  configurationMutation<T>(operation:()=>Promise<T>){return this.serial(operation);}
-  async extractProposalFile(raw:unknown,principal:Principal,signal?:AbortSignal){const inputs=validateInputs(this,{files:[raw],selections:[]}),file=inputs.files[0]!;if(file.role!=="tender")throw new WorkbenchError(400,"INVALID_INPUT","\u8bf7\u9009\u62e9\u62db\u6807\u6587\u4ef6");const key=principal.sub+":"+createHash("sha256").update(Buffer.from(file.base64,"base64")).digest("hex");for(const [id,row]of this.proposalExtractions)if(Date.now()-row.at>15*60_000)this.proposalExtractions.delete(id);const old=this.proposalExtractions.get(key);if(old)return old.result;if(this.proposalExtractions.size>=16)this.proposalExtractions.delete(this.proposalExtractions.keys().next().value!);const result=(async()=>{const read=await readProposalSource(this.proposalReader,file,signal);const extracted=await this.assistant.extractProposal(principal,read.source);return{...extracted,document:read.document};})().catch(error=>{this.proposalExtractions.delete(key);throw error;});this.proposalExtractions.set(key,{at:Date.now(),result});return result;}
-  async ensureCompilationContainer(id:string,name:string){const store=await this.storage.openProjectStore(id),meta=await store?.getMeta();if(meta){if(meta.workspaceId!==this.workspaceId||meta.productId!=="bidproposal")throw new WorkbenchError(404,"NOT_FOUND","Compilation unavailable");if((await store!.getContract())&&(await store!.getBusinessState())&&(await store!.listAuditEvents()).length)return meta;}return this.compilationId.run(id,()=>this.runtime.createProject(this.contract,name,this.workspaceId));}
-  async admitProposalFiles(files:Buffer[],principal:Principal){const content=await this.retainedContent(),before=sumBytes(content);for(const bytes of files)content.set(createHash("sha256").update(bytes).digest("hex"),bytes.length);await this.admit(principal,before,sumBytes(content));}
-  async assertCompilationIdle(id:string){if(await this.compilationBusy(id))throw new WorkbenchError(409,"COMPILATION_BUSY","\u8bf7\u5148\u5b8c\u6210\u6216\u53d6\u6d88\u5f53\u524d\u7248\u672c\u6b63\u5728\u6267\u884c\u7684\u4efb\u52a1");}
+  configurationMutation<T>(operation: () => Promise<T>) {
+    return this.serial(operation);
+  }
+  async extractProposalFile(
+    raw: unknown,
+    principal: Principal,
+    signal?: AbortSignal,
+  ) {
+    const inputs = validateInputs(this, { files: [raw], selections: [] }),
+      file = inputs.files[0]!;
+    if (file.role !== "tender")
+      throw new WorkbenchError(
+        400,
+        "INVALID_INPUT",
+        "\u8bf7\u9009\u62e9\u62db\u6807\u6587\u4ef6",
+      );
+    const key =
+      principal.sub +
+      ":" +
+      createHash("sha256")
+        .update(Buffer.from(file.base64, "base64"))
+        .digest("hex");
+    for (const [id, row] of this.proposalExtractions)
+      if (Date.now() - row.at > 15 * 60_000)
+        this.proposalExtractions.delete(id);
+    const old = this.proposalExtractions.get(key);
+    if (old) return old.result;
+    if (this.proposalExtractions.size >= 16)
+      this.proposalExtractions.delete(
+        this.proposalExtractions.keys().next().value!,
+      );
+    const result = (async () => {
+      const read = await readProposalSource(this.proposalReader, file, signal);
+      const extracted = await this.assistant.extractProposal(
+        principal,
+        read.source,
+      );
+      return { ...extracted, document: read.document };
+    })().catch((error) => {
+      this.proposalExtractions.delete(key);
+      throw error;
+    });
+    this.proposalExtractions.set(key, { at: Date.now(), result });
+    return result;
+  }
+  async ensureCompilationContainer(id: string, name: string) {
+    const store = await this.storage.openProjectStore(id),
+      meta = await store?.getMeta();
+    if (meta) {
+      if (
+        meta.workspaceId !== this.workspaceId ||
+        meta.productId !== "bidproposal"
+      )
+        throw new WorkbenchError(404, "NOT_FOUND", "Compilation unavailable");
+      if (
+        (await store!.getContract()) &&
+        (await store!.getBusinessState()) &&
+        (await store!.listAuditEvents()).length
+      )
+        return meta;
+    }
+    return this.compilationId.run(id, () =>
+      this.runtime.createProject(this.contract, name, this.workspaceId),
+    );
+  }
+  async admitProposalFiles(files: Buffer[], principal: Principal) {
+    const content = await this.retainedContent(),
+      before = sumBytes(content);
+    for (const bytes of files)
+      content.set(
+        createHash("sha256").update(bytes).digest("hex"),
+        bytes.length,
+      );
+    await this.admit(principal, before, sumBytes(content));
+  }
+  async assertCompilationIdle(id: string) {
+    if (await this.compilationBusy(id))
+      throw new WorkbenchError(
+        409,
+        "COMPILATION_BUSY",
+        "\u8bf7\u5148\u5b8c\u6210\u6216\u53d6\u6d88\u5f53\u524d\u7248\u672c\u6b63\u5728\u6267\u884c\u7684\u4efb\u52a1",
+      );
+  }
   private serial<T>(operation: () => Promise<T>): Promise<T> {
     const next = this.mutation.then(operation, operation);
     this.mutation = next.catch(() => undefined);
@@ -520,7 +675,12 @@ export class BidRuntime {
   async checkProject(id: string, write = false) {
     if (!validId(id))
       throw new WorkbenchError(404, "NOT_FOUND", "Project unavailable");
-    if(hiddenProposals(this).has(id))throw new WorkbenchError(409,"PROPOSAL_PENDING","\u6807\u4e66\u521d\u59cb\u5316\u5c1a\u672a\u5b8c\u6210\uff0c\u8bf7\u4ece\u65b0\u5efa\u9875\u9762\u91cd\u8bd5");
+    if (hiddenProposals(this).has(id))
+      throw new WorkbenchError(
+        409,
+        "PROPOSAL_PENDING",
+        "\u6807\u4e66\u521d\u59cb\u5316\u5c1a\u672a\u5b8c\u6210\uff0c\u8bf7\u4ece\u65b0\u5efa\u9875\u9762\u91cd\u8bd5",
+      );
     if (this.compilations.isCreating(id))
       throw new WorkbenchError(
         409,
@@ -548,33 +708,51 @@ export class BidRuntime {
       ...view,
       meta: {
         ...view.meta,
-        name: storedInformation(this,id)?.value.name ?? this.compilations.group(id)?.projectName ?? view.meta.name,
+        name:
+          storedInformation(this, id)?.value.name ??
+          this.compilations.group(id)?.projectName ??
+          view.meta.name,
         ...(archived ? { archivedAt: archived } : {}),
       },
     };
   }
   async listProjects() {
     const hidden = this.compilations.hiddenIds();
-    for(const id of hiddenProposals(this))hidden.add(id);
+    for (const id of hiddenProposals(this)) hidden.add(id);
     return (await this.runtime.listProjects())
       .filter((project) => !hidden.has(project.id))
       .map((project) => ({
         ...project,
         ...this.projectResponsibility(project.id),
-        name: storedInformation(this,project.id)?.value.name ?? this.compilations.group(project.id)?.projectName ?? project.name,
-        shortName: storedInformation(this,project.id)?.value.shortName,
-        number: storedInformation(this,project.id)?.value.number,
+        name:
+          storedInformation(this, project.id)?.value.name ??
+          this.compilations.group(project.id)?.projectName ??
+          project.name,
+        shortName: storedInformation(this, project.id)?.value.shortName,
+        number: storedInformation(this, project.id)?.value.number,
       }));
   }
-  private projectResponsibility(id: string): { creator?: { id: string; name: string; avatarSrc?: string }; owner?: { id: string; name: string; avatarSrc?: string } } {
-    const saved = this.documents.get(id, "bidproposal", "runtime_project_responsibility");
+  private projectResponsibility(id: string): {
+    creator?: { id: string; name: string; avatarSrc?: string };
+    owner?: { id: string; name: string; avatarSrc?: string };
+  } {
+    const saved = this.documents.get(
+      id,
+      "bidproposal",
+      "runtime_project_responsibility",
+    );
     return saved ? JSON.parse(saved.markdown) : {};
   }
   /** Explicit legacy backfill: never performed as a side effect of viewing. */
   async claimLegacyProjects(ids: string[], name: string) {
     return this.serial(async () => {
       const principal = this.principal.getStore();
-      if (!principal) throw new WorkbenchError(403, "SCOPE_REQUIRED", "Signed-in identity required");
+      if (!principal)
+        throw new WorkbenchError(
+          403,
+          "SCOPE_REQUIRED",
+          "Signed-in identity required",
+        );
       const projects = await this.listProjects();
       for (const id of ids) {
         if (!projects.some((project) => project.id === id))
@@ -583,8 +761,20 @@ export class BidRuntime {
       for (const id of ids) {
         const saved = this.projectResponsibility(id);
         if (saved.owner || saved.creator) continue;
-        const value = { owner: { id: principal.sub, ...(principal.avatarSrc ? { avatarSrc: principal.avatarSrc } : {}), name: name.trim() || "\u9879\u76ee\u8d1f\u8d23\u4eba" } };
-        this.documents.put(id, "bidproposal", "runtime_project_responsibility", JSON.stringify(value), 0);
+        const value = {
+          owner: {
+            id: principal.sub,
+            ...(principal.avatarSrc ? { avatarSrc: principal.avatarSrc } : {}),
+            name: name.trim() || "\u9879\u76ee\u8d1f\u8d23\u4eba",
+          },
+        };
+        this.documents.put(
+          id,
+          "bidproposal",
+          "runtime_project_responsibility",
+          JSON.stringify(value),
+          0,
+        );
       }
       return this.listProjects();
     });
@@ -615,23 +805,88 @@ export class BidRuntime {
   async createCompilation(id: string, body: Record<string, unknown>) {
     return this.serial(async () => {
       await this.checkProject(id, true);
-      const existing=this.compilations.group(id)?.items.find(item=>item.requestId===body.requestId);
-      if(existing){const result=await this.compilations.retry(id,existing.id);await this.observeStorage();return result;}
-      const sourceId=body.sourceId===undefined?id:body.sourceId;
-      const stage=body.startStage===undefined?"overview":body.startStage;
-      const group=await this.compilations.list(id);
-      if(typeof sourceId!=="string"||!group.items.some(item=>item.id===sourceId&&item.state==="ready")||!COMPILATION_STAGES.some(item=>item.id===stage))throw new WorkbenchError(400,"INVALID_BRANCH","Invalid source version or stage");
+      const existing = this.compilations
+        .group(id)
+        ?.items.find((item) => item.requestId === body.requestId);
+      if (existing) {
+        const result = await this.compilations.retry(id, existing.id);
+        await this.observeStorage();
+        return result;
+      }
+      const sourceId = body.sourceId === undefined ? id : body.sourceId;
+      const stage =
+        body.startStage === undefined ? "overview" : body.startStage;
+      const group = await this.compilations.list(id);
+      if (
+        typeof sourceId !== "string" ||
+        !group.items.some(
+          (item) => item.id === sourceId && item.state === "ready",
+        ) ||
+        !COMPILATION_STAGES.some((item) => item.id === stage)
+      )
+        throw new WorkbenchError(
+          400,
+          "INVALID_BRANCH",
+          "Invalid source version or stage",
+        );
       await this.checkProject(sourceId);
-      const snapshot=stage==="overview"?undefined:await captureBranch(this,sourceId,stage as CompilationStage);
-      const frozenPins=snapshot?.documents.find(document=>document.id==="runtime_library_selection");
-      const selected: {id:string;version:number}[]=snapshot?(frozenPins?JSON.parse(frozenPins.markdown):[]):body.reuseLibrary===true?this.library.selections(sourceId,"bidproposal").items:[];
-      let setup:import("./compilations").VersionInitialization|undefined;
-      if(body.version!==undefined){const value=validateVersion(body.version),inputs=validateInputs(this,body.inputs);const principal=this.principal.getStore()!;const known=(await import("./resource-configuration")).resourceMembers(this).items;if(value.ownerId!==principal.sub&&!known.some(person=>person.id===value.ownerId))throw new WorkbenchError(400,"INVALID_OWNER","\u8bf7\u9009\u62e9\u5f53\u524d\u5de5\u4f5c\u533a\u5df2\u8bb0\u5f55\u7684\u6210\u5458");if(snapshot){value.requirements=(await versionConfiguration(this,sourceId)).value.requirements;if(inputs.files.length||inputs.selections.length)throw new WorkbenchError(400,"INHERITED_INPUTS","\u4ece\u4e2d\u95f4\u73af\u8282\u5f00\u59cb\u65f6\uff0c\u4f7f\u7528\u6765\u6e90\u7248\u672c\u7684\u56fa\u5b9a\u8d44\u6599");}await this.admitProposalFiles(inputs.files.map(file=>Buffer.from(file.base64,"base64")),principal);setup={value,inputs,projectSnapshot:(await projectConfiguration(this,id)).value};}
+      const snapshot =
+        stage === "overview"
+          ? undefined
+          : await captureBranch(this, sourceId, stage as CompilationStage);
+      const frozenPins = snapshot?.documents.find(
+        (document) => document.id === "runtime_library_selection",
+      );
+      const selected: { id: string; version: number }[] = snapshot
+        ? frozenPins
+          ? JSON.parse(frozenPins.markdown)
+          : []
+        : body.reuseLibrary === true
+          ? this.library.selections(sourceId, "bidproposal").items
+          : [];
+      let setup: import("./compilations").VersionInitialization | undefined;
+      if (body.version !== undefined) {
+        const value = validateVersion(body.version),
+          inputs = validateInputs(this, body.inputs);
+        const principal = this.principal.getStore()!;
+        const known = (
+          await import("./resource-configuration")
+        ).resourceMembers(this).items;
+        if (
+          value.ownerId !== principal.sub &&
+          !known.some((person) => person.id === value.ownerId)
+        )
+          throw new WorkbenchError(
+            400,
+            "INVALID_OWNER",
+            "\u8bf7\u9009\u62e9\u5f53\u524d\u5de5\u4f5c\u533a\u5df2\u8bb0\u5f55\u7684\u6210\u5458",
+          );
+        if (snapshot) {
+          value.requirements = (
+            await versionConfiguration(this, sourceId)
+          ).value.requirements;
+          if (inputs.files.length || inputs.selections.length)
+            throw new WorkbenchError(
+              400,
+              "INHERITED_INPUTS",
+              "\u4ece\u4e2d\u95f4\u73af\u8282\u5f00\u59cb\u65f6\uff0c\u4f7f\u7528\u6765\u6e90\u7248\u672c\u7684\u56fa\u5b9a\u8d44\u6599",
+            );
+        }
+        await this.admitProposalFiles(
+          inputs.files.map((file) => Buffer.from(file.base64, "base64")),
+          principal,
+        );
+        setup = {
+          value,
+          inputs,
+          projectSnapshot: (await projectConfiguration(this, id)).value,
+        };
+      }
       const result = await this.compilations.create(id, {
-        label: setup?.value.label??body.label as string,
+        label: setup?.value.label ?? (body.label as string),
         requestId: body.requestId as string,
         revision: body.revision as number,
-        requirements: setup?.value.requirements??body.requirements,
+        requirements: setup?.value.requirements ?? body.requirements,
         setup,
         snapshot,
         selections: selected.map((item) => ({
@@ -689,11 +944,19 @@ export class BidRuntime {
   async backgroundTaskRunning(id: string) {
     return (
       (await this.runtime.listTaskInstances(id)).some((task) =>
-        ["selecting", "executing", "verifying", "finalizing"].includes(task.state),
+        ["selecting", "executing", "verifying", "finalizing"].includes(
+          task.state,
+        ),
       ) ||
-      this.jobs.list(id, "bidproposal").some((job) => job.state === "running") ||
-      this.renders.list(id, "bidproposal").some((job) => job.state === "running") ||
-      this.readings.list(id, "bidproposal").some((job) => job.state === "running")
+      this.jobs
+        .list(id, "bidproposal")
+        .some((job) => job.state === "running") ||
+      this.renders
+        .list(id, "bidproposal")
+        .some((job) => job.state === "running") ||
+      this.readings
+        .list(id, "bidproposal")
+        .some((job) => job.state === "running")
     );
   }
   private async compilationBusy(id: string) {
@@ -736,10 +999,19 @@ export class BidRuntime {
         : this.runtime.archiveProject(rootId);
     });
   }
-  async create(name: string, entitlement: Entitlement, creatorName = "\u9879\u76ee\u521b\u5efa\u4eba") {
+  async create(
+    name: string,
+    entitlement: Entitlement,
+    creatorName = "\u9879\u76ee\u521b\u5efa\u4eba",
+  ) {
     return this.serial(async () => {
       const principal = this.principal.getStore();
-      if (!principal) throw new WorkbenchError(403, "SCOPE_REQUIRED", "Signed-in identity required");
+      if (!principal)
+        throw new WorkbenchError(
+          403,
+          "SCOPE_REQUIRED",
+          "Signed-in identity required",
+        );
       if (typeof name !== "string" || !name.trim() || name.trim().length > 120)
         throw new WorkbenchError(
           400,
@@ -762,9 +1034,25 @@ export class BidRuntime {
         name.trim(),
         this.workspaceId,
       );
-      const creator = { id: principal.sub, ...(principal.avatarSrc ? { avatarSrc: principal.avatarSrc } : {}), name: creatorName.trim() || "\u9879\u76ee\u521b\u5efa\u4eba" };
-      if (!this.documents.put(project.id, "bidproposal", "runtime_project_responsibility", JSON.stringify({ creator, owner: creator }), 0))
-        throw new WorkbenchError(409, "OWNER_CONFLICT", "Project responsibility could not be saved");
+      const creator = {
+        id: principal.sub,
+        ...(principal.avatarSrc ? { avatarSrc: principal.avatarSrc } : {}),
+        name: creatorName.trim() || "\u9879\u76ee\u521b\u5efa\u4eba",
+      };
+      if (
+        !this.documents.put(
+          project.id,
+          "bidproposal",
+          "runtime_project_responsibility",
+          JSON.stringify({ creator, owner: creator }),
+          0,
+        )
+      )
+        throw new WorkbenchError(
+          409,
+          "OWNER_CONFLICT",
+          "Project responsibility could not be saved",
+        );
       return { ...project, creator, owner: creator };
     });
   }
@@ -882,21 +1170,56 @@ export class BidRuntime {
       return result;
     });
   }
-  async createRender(pid: string, body: { id: string }, principal: Principal) {
+  async createRender(
+    pid: string,
+    body: { id: string; pageFurniture?: unknown },
+    principal: Principal,
+  ) {
     await this.checkProject(pid, true);
     if (!/^[a-f0-9-]{36}$/.test(body.id))
       throw new WorkbenchError(400, "INVALID_INPUT", "Invalid render ID");
     const key = internalAuth + "render_" + body.id,
       old = this.documents.get(pid, "bidproposal", key);
+    let pageFurniture: PageFurniture | undefined;
+    try {
+      pageFurniture =
+        body.pageFurniture === undefined
+          ? undefined
+          : normalizePageFurniture(body.pageFurniture);
+    } catch {
+      throw new WorkbenchError(
+        400,
+        "INVALID_INPUT",
+        "Invalid page header/footer configuration",
+      );
+    }
+    if (pageFurniture) {
+      const issue = pageFurnitureIssue(pageFurniture);
+      if (issue) throw new WorkbenchError(400, "INVALID_INPUT", issue);
+    }
+    if (
+      old &&
+      JSON.stringify(JSON.parse(old.markdown).pageFurniture) !==
+        JSON.stringify(pageFurniture)
+    )
+      throw new WorkbenchError(
+        409,
+        "RENDER_CONFLICT",
+        "Page settings changed for this render request",
+      );
     if (!old)
       this.documents.put(
         pid,
         "bidproposal",
         key,
-        JSON.stringify({ principal }),
+        JSON.stringify({
+          principal,
+          ...(pageFurniture ? { pageFurniture } : {}),
+        }),
         0,
       );
-    return this.renders.create(pid, "bidproposal", body);
+    const { pageFurniture: _furniture, ...input } = body;
+    return this.renders.create(pid, "bidproposal", input);
   }
   async upload(id: string, name: string, bytes: Buffer, principal: Principal) {
     return this.serial(async () => {

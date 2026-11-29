@@ -155,7 +155,133 @@ def default_page_parts(parts, fields):
     parts[rel_name], parts[CONTENT_TYPES] = encode(rels), encode(types)
 
 
+def configured_page_parts(parts, fields, config):
+    """Replace furniture explicitly, preserving the template's paper and body styles."""
+    if config.get("source") != "custom":
+        return
+    document = xml(parts["word/document.xml"])
+    sections = document.findall(".//w:sectPr", NS)
+    rel_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
+    rels = xml(parts[DOCUMENT_RELATIONSHIPS])
+    types = xml(parts[CONTENT_TYPES])
+    section = sections[-1]
+    size, margin = section.find("w:pgSz", NS), section.find("w:pgMar", NS)
+    width = int(size.get("{" + W + "}w", "11906")) if size is not None else 11906
+    if margin is not None:
+        width -= int(margin.get("{" + W + "}left", "1440")) + int(margin.get("{" + W + "}right", "1440"))
+    else:
+        width -= 2880
+    if width < 1440:
+        raise ValueError("Page text area too narrow")
+
+    def text(parent, value):
+        run = E.SubElement(parent, "{" + W + "}r")
+        props = E.SubElement(run, "{" + W + "}rPr")
+        E.SubElement(props, "{" + W + "}sz").set("{" + W + "}val", "18")
+        E.SubElement(props, "{" + W + "}szCs").set("{" + W + "}val", "18")
+        node = E.SubElement(run, "{" + W + "}t")
+        node.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+        node.text = value
+
+    def page_field(parent, instruction):
+        field = E.SubElement(parent, "{" + W + "}fldSimple")
+        field.set("{" + W + "}instr", instruction)
+        text(field, "1")
+
+    for kind in ["header", "footer"]:
+        name = "word/" + kind + "BidConfigured.xml"
+        ident = "bidConfigured" + kind.title()
+        suffix = 1
+        while name in parts or any(rel.get("Id") == ident for rel in rels):
+            name = "word/" + kind + "BidConfigured" + str(suffix) + ".xml"
+            ident = "bidConfigured" + kind.title() + str(suffix)
+            suffix += 1
+        content = E.Element("{" + W + "}" + ("hdr" if kind == "header" else "ftr"), nsmap={"w": W})
+        table = E.SubElement(content, "{" + W + "}tbl")
+        props = E.SubElement(table, "{" + W + "}tblPr")
+        table_width = E.SubElement(props, "{" + W + "}tblW")
+        table_width.set("{" + W + "}type", "dxa")
+        table_width.set("{" + W + "}w", str(width))
+        if config.get(kind + "Line"):
+            borders = E.SubElement(props, "{" + W + "}tblBorders")
+            border = E.SubElement(borders, "{" + W + "}" + ("bottom" if kind == "header" else "top"))
+            for key, value in {"val": "single", "sz": "4", "color": "999999"}.items():
+                border.set("{" + W + "}" + key, value)
+        layout = E.SubElement(props, "{" + W + "}tblLayout")
+        layout.set("{" + W + "}type", "fixed")
+        grid = E.SubElement(table, "{" + W + "}tblGrid")
+        row = E.SubElement(table, "{" + W + "}tr")
+        for position in ["left", "center", "right"]:
+            E.SubElement(grid, "{" + W + "}gridCol").set("{" + W + "}w", str(width // 3))
+            cell = E.SubElement(row, "{" + W + "}tc")
+            cell_props = E.SubElement(cell, "{" + W + "}tcPr")
+            cell_width = E.SubElement(cell_props, "{" + W + "}tcW")
+            cell_width.set("{" + W + "}type", "dxa")
+            cell_width.set("{" + W + "}w", str(width // 3))
+            paragraph = E.SubElement(cell, "{" + W + "}p")
+            pprops = E.SubElement(paragraph, "{" + W + "}pPr")
+            E.SubElement(pprops, "{" + W + "}jc").set("{" + W + "}val", position)
+            slot = config[kind][position]
+            slot_type = slot["type"]
+            if slot_type == "pageNumber":
+                fmt = config["pageNumberFormat"]
+                if fmt != "fraction":
+                    text(paragraph, "\u7b2c ")
+                page_field(paragraph, "PAGE")
+                if fmt == "page":
+                    text(paragraph, " \u9875")
+                elif fmt == "fraction":
+                    text(paragraph, " / ")
+                    page_field(paragraph, "NUMPAGES")
+                else:
+                    text(paragraph, " \u9875 / \u5171 ")
+                    page_field(paragraph, "NUMPAGES")
+                    text(paragraph, " \u9875")
+            elif slot_type == "text":
+                text(paragraph, slot["text"])
+            elif slot_type != "none":
+                text(paragraph, fields.get(slot_type, ""))
+        E.SubElement(content, "{" + W + "}p")
+        parts[name] = encode(content)
+        rel = E.SubElement(rels, "{" + rel_ns + "}Relationship")
+        rel.set("Id", ident)
+        rel.set("Type", R + "/" + kind)
+        rel.set("Target", name.removeprefix("word/"))
+        override = E.SubElement(types, "{" + E.QName(types).namespace + "}Override")
+        override.set("PartName", "/" + name)
+        override.set("ContentType", "application/vnd.openxmlformats-officedocument.wordprocessingml." + kind + "+xml")
+        for page_section in sections:
+            for old in page_section.findall("w:" + kind + "Reference", NS):
+                page_section.remove(old)
+            ref = E.Element("{" + W + "}" + kind + "Reference")
+            ref.set("{" + W + "}type", "default")
+            ref.set("{" + R + "}id", ident)
+            page_section.insert(0 if kind == "header" else len(page_section.findall("w:headerReference", NS)), ref)
+    for index, page_section in enumerate(sections):
+        for old in page_section.findall("w:titlePg", NS) + page_section.findall("w:pgNumType", NS):
+            page_section.remove(old)
+        number = E.Element("{" + W + "}pgNumType")
+        if index == 0:
+            number.set("{" + W + "}start", str(config["startAt"]))
+        next_node = next((node for node in page_section if E.QName(node).localname in ["cols", "formProt", "vAlign", "noEndnote", "textDirection", "bidi", "rtlGutter", "docGrid", "printerSettings"]), None)
+        page_section.insert(list(page_section).index(next_node) if next_node is not None else len(page_section), number)
+        if not config["showOnCover"] and index == 0:
+            title = E.Element("{" + W + "}titlePg")
+            next_node = next((node for node in page_section if E.QName(node).localname in ["textDirection", "bidi", "rtlGutter", "docGrid", "printerSettings"]), None)
+            page_section.insert(list(page_section).index(next_node) if next_node is not None else len(page_section), title)
+    if "word/settings.xml" in parts:
+        settings = xml(parts["word/settings.xml"])
+        for old in settings.findall("w:evenAndOddHeaders", NS):
+            settings.remove(old)
+        parts["word/settings.xml"] = encode(settings)
+    parts["word/document.xml"] = encode(document)
+    parts[DOCUMENT_RELATIONSHIPS], parts[CONTENT_TYPES] = encode(rels), encode(types)
+
+
+
 def merge_document(source, template, fields):
+    config = fields.get("pageFurniture")
+    fields = {key: fields[key] for key in ["projectName", "documentName", "documentNumber"] if key in fields}
     parts = read_package(source)
     body_xml = xml(parts["word/document.xml"])
     mark_headings(body_xml)
@@ -175,8 +301,9 @@ def merge_document(source, template, fields):
                         for ref in refs:
                             section.insert(0, copy.deepcopy(ref))
                         break
-        for number in section.findall("w:pgNumType", NS):
-            section.remove(number)
+        if not config or config.get("source") != "template":
+            for number in section.findall("w:pgNumType", NS):
+                section.remove(number)
         styles, generated = xml(base["word/styles.xml"]), xml(parts["word/styles.xml"])
         mapping = {}
         for style in generated.findall("w:style", NS):
@@ -236,6 +363,8 @@ def merge_document(source, template, fields):
         parts = base
     else:
         default_page_parts(parts, fields)
+    if config:
+        configured_page_parts(parts, fields, config)
     for name in list(parts):
         if not re.match(r"word/(header|footer)[^/]*\.xml$", name):
             continue

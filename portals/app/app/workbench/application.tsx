@@ -217,8 +217,9 @@ function Workspace({ access }: { access: AccessState }) {
     adminPage = ["account", "members", "resource-types", "template-types"].includes(parts[1] || "")
       ? parts[1]!
       : "overview";
-  const proposalAssistant=proposalPage&&(parts[1]==="new"||parts[2]==="edit");
-  useEffect(()=>{if(proposalAssistant)setAssistantOpen(true);},[proposalAssistant,hash]);
+  const proposalAssistant=proposalPage&&((parts[1]==="new"&&parts[2]!=="version")||parts[2]==="edit");
+  const proposalVersionSetup=proposalPage&&((parts[1]==="new"&&parts[2]==="version")||(parts[2]==="versions"&&(parts[3]==="new"||parts[4]==="edit")));
+  useEffect(()=>{if(proposalAssistant)setAssistantOpen(true);else if(proposalVersionSetup)setAssistantOpen(false);},[proposalAssistant,proposalVersionSetup,hash]);
   const [lastProject, setLastProject] = useState<string>();
   const user = "user" in access ? access.user : undefined;
   const lastKey =
@@ -231,14 +232,18 @@ function Workspace({ access }: { access: AccessState }) {
       // Remembering a view is optional when browser storage is unavailable.
     }
   }, [lastKey]);
-  const navigate = useCallback((href: string) => {
+  const navigate = useCallback((href: string, options?: { replace?: boolean }) => {
     if(!window.dispatchEvent(new Event("jadera:before-navigate",{cancelable:true})))return;
     const doc = frame.current?.contentDocument;
     if (doc?.documentElement.dataset.unsaved === "true") {
       doc.dispatchEvent(new Event("bid.unsaved"));
       return;
     }
-    window.location.hash = href;
+    if(options?.replace){
+      const url=new URL(window.location.href);url.hash=href;
+      window.history.replaceState(null,"",url);
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    }else window.location.hash = href;
   }, []);
   useEffect(()=>{if(projectId&&tab==="overview"&&logicalProjectId)navigate("#projects/"+logicalProjectId+"/versions/"+projectId);},[projectId,tab,logicalProjectId,navigate]);
   const projectsLoaded=useRef(false);
@@ -653,7 +658,7 @@ function Workspace({ access }: { access: AccessState }) {
           }
         >
           <div className="jadera-work-area" ref={workRegion.ref}>
-            {proposalPage ? <ProposalPage key={hash} route={hash} assistantOpen={assistantOpen} onAssistantClose={()=>setAssistantOpen(false)} currentPerson={{id:user!.sub,name:displayNameFor(user,"\u5f53\u524d\u6210\u5458"),avatarSrc:user?.picture||undefined}} onNavigate={navigate} onChanged={reload} onOpen={id=>void openVersion(id)}/> : projectId ? (
+            {proposalPage ? <ProposalPage key={hash.split("/").slice(0,2).join("/")} route={hash} assistantOpen={assistantOpen} onAssistantClose={()=>setAssistantOpen(false)} currentPerson={{id:user!.sub,name:displayNameFor(user,"\u5f53\u524d\u6210\u5458"),avatarSrc:user?.picture||undefined}} onNavigate={navigate} onChanged={reload} onOpen={id=>void openVersion(id)}/> : projectId ? (
               <ProjectWorkspace
                 key={projectId}
                 api={api}
@@ -747,7 +752,7 @@ function Workspace({ access }: { access: AccessState }) {
                 catalog={catalog}
                 currentId={lastProject}
                 onOpen={(id) => navigate("#projects/"+id)}
-                onCreate={()=>navigate("#projects/new")}
+                onCreate={()=>navigate("#projects/new/project")}
                 onCatalog={() => navigate("#projects")}
                 onReload={() => void reload()}
                 onContinue={

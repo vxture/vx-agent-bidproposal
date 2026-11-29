@@ -11,6 +11,7 @@ import {
 import type {
   ProposalSnapshot,
   VersionSnapshot,
+  ProposalOverview,
 } from "@bidproposal/shared/proposal-configuration";
 import type { CompilationList } from "@bidproposal/shared/compilations";
 import type {
@@ -46,7 +47,7 @@ export function ProposalPage({
 }: {
   route: string;
   currentPerson: ResourcePerson;
-  onNavigate(hash: string): void;
+  onNavigate(hash: string, options?: { replace?: boolean }): void;
   onChanged(): Promise<void>;
   onOpen(id: string): void;
   assistantOpen?: boolean;
@@ -56,13 +57,22 @@ export function ProposalPage({
     creating = parts[1] === "new",
     rootId = creating ? undefined : parts[1],
     newVersion = parts[2] === "versions" && parts[3] === "new",
-    selectedId = parts[2] === "versions" && !newVersion ? parts[3] : rootId,
+    selectedId = newVersion
+      ? parts[4] || rootId
+      : parts[2] === "versions"
+        ? parts[3]
+        : rootId,
     editProject = parts[2] === "edit",
-    editVersion = parts[4] === "edit";
+    editVersion = parts[4] === "edit",
+    editing = editProject || editVersion,
+    detailOpen = parts[2] === "versions" && !newVersion && !editVersion;
+  const loadKey = creating ? "creation" : route;
   const [data, setData] = useState<{
       project?: ProposalSnapshot;
       version?: VersionSnapshot;
       versions?: CompilationList;
+      overview?: ProposalOverview;
+      versionId?: string;
       resources: ResourceData[];
       members: ResourcePerson[];
       draft?: SetupDraft;
@@ -80,36 +90,50 @@ export function ProposalPage({
     const n = ++sequence.current;
     setError("");
     try {
-      const [resources, members] = await Promise.all([
-        request<{
-          items: ResourceData[];
-        }>("library"),
-        request<{
-          items: ResourcePerson[];
-        }>("library/members"),
-      ]);
-      const result = creating
-        ? {
-            resources: resources.items,
-            members: members.items,
-            draft: await request<SetupDraft>("host/proposal-draft"),
-          }
-        : {
-            resources: resources.items,
-            members: members.items,
-            project: await compilationRequest<ProposalSnapshot>(
-              rootId!,
-              "project-configuration",
-            ),
-            versions: await compilationRequest<CompilationList>(
-              rootId!,
-              "compilations",
-            ),
-            version: await compilationRequest<VersionSnapshot>(
+      const [resources, members] =
+        creating || editing || newVersion
+          ? await Promise.all([
+              request<{
+                items: ResourceData[];
+              }>("library"),
+              request<{
+                items: ResourcePerson[];
+              }>("library/members"),
+            ])
+          : [{ items: [] }, { items: [] }];
+      const overview = creating
+        ? undefined
+        : await compilationRequest<ProposalOverview>(
+            rootId!,
+            "proposal-overview",
+          );
+      if (
+        overview &&
+        selectedId &&
+        !overview.versions.items.some((item) => item.id === selectedId)
+      )
+        throw Error(
+          "\u6240\u9009\u7248\u672c\u4e0d\u5728\u5f53\u524d\u9879\u76ee\u4e2d\uff0c\u8bf7\u8fd4\u56de\u91cd\u65b0\u9009\u62e9\u3002",
+        );
+      const snapshot =
+        !creating && (newVersion || editVersion || detailOpen)
+          ? await compilationRequest<VersionSnapshot>(
               selectedId!,
               "version-configuration",
-            ),
-          };
+            )
+          : undefined;
+      const result = {
+        resources: resources.items,
+        members: members.items,
+        overview,
+        project: overview?.project,
+        versions: overview?.versions,
+        version: snapshot,
+        versionId: snapshot ? selectedId : undefined,
+        draft: creating
+          ? await request<SetupDraft>("host/proposal-draft")
+          : undefined,
+      };
       if (
         creating &&
         "draft" in result &&
@@ -142,7 +166,7 @@ export function ProposalPage({
             : "\u9875\u9762\u672a\u80fd\u8bfb\u53d6",
         );
     }
-  }, [route]);
+  }, [loadKey]);
   useEffect(() => {
     void load();
     return () => {
@@ -170,8 +194,37 @@ export function ProposalPage({
         {"\u6b63\u5728\u8bfb\u53d6\u914d\u7f6e\u2026"}
       </main>
     );
-  const editing = editProject || editVersion;
+  if ((newVersion || editVersion) && data.versionId !== selectedId)
+    return (
+      <main className="jadera-proposal-page">
+        {error ? (
+          <>
+            <p role="alert">{error}</p>
+            <Button size="xl" onClick={() => void load()}>
+              {"\u91cd\u65b0\u8bfb\u53d6"}
+            </Button>
+            <Button size="xl" variant="ghost" onClick={() => onNavigate(base)}>
+              {"\u8fd4\u56de"}
+            </Button>
+          </>
+        ) : (
+          <p role="status">
+            {"\u6b63\u5728\u8bfb\u53d6\u7248\u672c\u914d\u7f6e\u2026"}
+          </p>
+        )}
+      </main>
+    );
   const submit = async (value: SetupSubmission, complete: () => void) => {
+    const finish = async (destination: string) => {
+      // A durable mutation is successful even if refreshing a collection fails.
+      complete();
+      try {
+        await onChanged();
+      } catch {
+        // The destination reloads its authoritative project/version snapshot.
+      }
+      onNavigate(destination);
+    };
     if (creating) {
       const saved = await request<SetupDraft>("host/proposal-draft", {
         method: "PUT",
@@ -192,9 +245,7 @@ export function ProposalPage({
       } catch {
         /* Creation must remain reachable if draft cleanup conflicts. */
       }
-      await onChanged();
-      complete();
-      onNavigate("#projects/" + result.id);
+      await finish("#projects/" + result.id);
       return;
     }
     if (newVersion) {
@@ -209,9 +260,7 @@ export function ProposalPage({
           revision: data.versions!.revision,
         }),
       });
-      await onChanged();
-      complete();
-      onNavigate(details(result.selectedId));
+      await finish(details(result.selectedId));
       return;
     }
     if (editProject)
@@ -234,9 +283,7 @@ export function ProposalPage({
           value: value.version,
         }),
       });
-    await onChanged();
-    complete();
-    onNavigate(details(selectedId));
+    await finish(editProject ? base : details(selectedId));
   };
   if (creating || newVersion || editing)
     return (
@@ -256,7 +303,7 @@ export function ProposalPage({
           })
         }
         key={[
-          route,
+          creating ? "creation" : route,
           data.project?.revision,
           data.version?.revision,
           data.version?.planRevision,
@@ -273,6 +320,21 @@ export function ProposalPage({
                 ? "edit-project"
                 : "edit-version"
         }
+        creationPage={
+          creating
+            ? parts[2] === "version"
+              ? "version"
+              : parts[2] === "project"
+                ? "project"
+                : undefined
+            : undefined
+        }
+        onCreationPageChange={
+          creating
+            ? (page, replace) =>
+                onNavigate("#projects/new/" + page, { replace })
+            : undefined
+        }
         currentPerson={currentPerson}
         information={data.project?.value}
         version={
@@ -287,6 +349,7 @@ export function ProposalPage({
             : data.version?.value
         }
         versions={data.versions}
+        sourceVersionId={newVersion ? selectedId : undefined}
         resources={data.resources}
         members={data.members}
         existingFiles={editVersion ? data.version?.files : undefined}
@@ -308,7 +371,9 @@ export function ProposalPage({
         }
         onSubmit={submit}
         onCancel={() =>
-          onNavigate(creating ? "#projects" : details(selectedId))
+          onNavigate(
+            creating ? "#projects" : editProject ? base : details(selectedId),
+          )
         }
         onSource={async (id) =>
           (
@@ -322,11 +387,22 @@ export function ProposalPage({
     );
   return (
     <>
-      {error && <p role="alert">{error}</p>}
       <ProposalDetailsPage
         project={data.project!}
         versions={data.versions!}
-        version={data.version!}
+        version={data.versionId === selectedId ? data.version : undefined}
+        summaries={data.overview?.summaries}
+        detailOpen={detailOpen}
+        detailTab={
+          parts[4] === "materials"
+            ? "materials"
+            : parts[4] === "results"
+              ? "results"
+              : "configuration"
+        }
+        loadError={error || undefined}
+        onReloadVersion={() => void load()}
+        onCloseVersion={() => onNavigate(base)}
         onRetry={async (id) => {
           await compilationRequest(rootId!, "compilations", {
             method: "POST",
@@ -338,9 +414,23 @@ export function ProposalPage({
         selectedId={selectedId!}
         onCancel={() => onNavigate("#projects")}
         onEditProject={() => onNavigate(base + "/edit")}
-        onEditVersion={() => onNavigate(details(selectedId) + "/edit")}
-        onCreateVersion={() => onNavigate(base + "/versions/new")}
-        onSelect={(id) => onNavigate(details(id))}
+        onEditVersion={(id = selectedId) => onNavigate(details(id) + "/edit")}
+        onCreateVersion={(sourceId) =>
+          onNavigate(base + "/versions/new" + (sourceId ? "/" + sourceId : ""))
+        }
+        onSelect={(id, tab) =>
+          onNavigate(
+            details(id) + (tab && tab !== "configuration" ? "/" + tab : ""),
+          )
+        }
+        onOpenResults={(id) => onNavigate("#ws/" + id + "/product/export")}
+        onArchive={async (restore) => {
+          await compilationRequest(rootId!, restore ? "restore" : "archive", {
+            method: "POST",
+          });
+          await onChanged();
+          await load();
+        }}
         onOpen={(id) => onOpen(id)}
       />
     </>

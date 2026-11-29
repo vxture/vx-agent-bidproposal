@@ -53,6 +53,38 @@ class LayoutRegression(unittest.TestCase):
             self.assertEqual(parts["word/headerBidDefault.xml"], original["word/headerBidDefault.xml"])
             self.assertEqual(parts["word/footerBidDefault.xml"], original["word/footerBidDefault.xml"])
 
+
+    def test_configured_left_center_right_and_real_page_fields(self):
+        slot = lambda kind, text="": {"type": kind, "text": text}
+        config = {"source": "custom", "header": {"left": slot("text", "Literal <&> header"), "center": slot("documentName"), "right": slot("documentNumber")}, "footer": {"left": slot("projectName"), "center": slot("none"), "right": slot("pageNumber")}, "pageNumberFormat": "page-total", "startAt": 5, "showOnCover": False, "headerLine": True, "footerLine": False}
+        parts = engine.merge_document(FIXTURE, FIXTURE.with_name("absent.docx"), {**FIELDS, "pageFurniture": config})
+        header = engine.xml(parts["word/headerBidConfigured.xml"])
+        cells = header.findall(".//w:tr/w:tc", engine.NS)
+        self.assertEqual(len(cells), 3)
+        self.assertEqual(["".join(cell.xpath(".//w:t/text()", namespaces=engine.NS)) for cell in cells], ["Literal <&> header", FIELDS["documentName"], FIELDS["documentNumber"]])
+        self.assertEqual(header.xpath("//w:tc/w:p/w:pPr/w:jc/@w:val", namespaces=engine.NS), ["left", "center", "right"])
+        self.assertTrue(header.xpath("//w:tblBorders/w:bottom", namespaces=engine.NS))
+        self.assertEqual([engine.E.QName(node).localname for node in header.find("w:tbl/w:tblPr", engine.NS)], ["tblW", "tblBorders", "tblLayout"])
+        footer = engine.xml(parts["word/footerBidConfigured.xml"])
+        self.assertEqual(footer.xpath("//w:fldSimple/@w:instr", namespaces=engine.NS), ["PAGE", "NUMPAGES"])
+        document = engine.xml(parts["word/document.xml"])
+        self.assertEqual(document.xpath("//w:pgNumType/@w:start", namespaces=engine.NS), ["5"])
+        self.assertTrue(document.xpath("//w:titlePg", namespaces=engine.NS))
+        config["showOnCover"], config["pageNumberFormat"] = True, "page"
+        changed = engine.merge_document(FIXTURE, FIXTURE.with_name("absent.docx"), {**FIELDS, "pageFurniture": config})
+        self.assertFalse(engine.xml(changed["word/document.xml"]).xpath("//w:titlePg", namespaces=engine.NS))
+        self.assertEqual(engine.xml(changed["word/footerBidConfigured.xml"]).xpath("//w:fldSimple/@w:instr", namespaces=engine.NS), ["PAGE"])
+        with tempfile.TemporaryDirectory(prefix="bid-custom-furniture-") as directory:
+            template = Path(directory) / "template.docx"
+            self.write(template, parts)
+            inherited = engine.merge_document(FIXTURE, template, {**FIELDS, "pageFurniture": {**config, "source": "template"}})
+            self.assertEqual(inherited["word/headerBidConfigured.xml"], parts["word/headerBidConfigured.xml"])
+            self.assertEqual(engine.xml(inherited["word/document.xml"]).xpath("//w:pgNumType/@w:start", namespaces=engine.NS), ["5"])
+            overridden = engine.merge_document(FIXTURE, template, {**FIELDS, "pageFurniture": config})
+            self.assertIn("word/headerBidConfigured1.xml", overridden)
+            self.assertEqual(engine.xml(overridden["word/document.xml"]).xpath("//w:sectPr/w:headerReference/@r:id", namespaces=engine.NS), ["bidConfiguredHeader1"])
+
+
     @staticmethod
     def write(path, parts):
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -60,6 +92,27 @@ class LayoutRegression(unittest.TestCase):
                 archive.writestr(name, data)
 
     # --- Actual non-interactive Writer rendering -------------------------
+    def test_actual_configured_furniture_reaches_docx_and_pdf(self):
+        slot = lambda kind, text="": {"type": kind, "text": text}
+        config = {"source": "custom", "header": {"left": slot("text", "Configured left"), "center": slot("documentName"), "right": slot("documentNumber")}, "footer": {"left": slot("text", "Configured footer"), "center": slot("pageNumber"), "right": slot("none")}, "pageNumberFormat": "page-total", "startAt": 32768, "showOnCover": True, "headerLine": True, "footerLine": True}
+        with tempfile.TemporaryDirectory(prefix="bid-layout-furniture-") as directory:
+            root = Path(directory)
+            shutil.copyfile(FIXTURE, root / "input.docx")
+            (root / "fields.json").write_text(json.dumps({**FIELDS, "pageFurniture": config}))
+            engine.layout(root)
+            result = json.loads((root / "result.json").read_text())
+            self.assertGreaterEqual(result["pages"], 4)
+            self.assertTrue((root / "output.pdf").read_bytes().startswith(b"%PDF-"))
+            parts = engine.read_package(root / "output.docx")
+            headers = [engine.xml(data) for name, data in parts.items() if re.fullmatch(r"word/header[^/]*\.xml", name)]
+            footers = [engine.xml(data) for name, data in parts.items() if re.fullmatch(r"word/footer[^/]*\.xml", name)]
+            self.assertIn("Configured left", " ".join(" ".join(node.xpath("//w:t/text()", namespaces=engine.NS)) for node in headers))
+            self.assertIn("Configured footer", " ".join(" ".join(node.xpath("//w:t/text()", namespaces=engine.NS)) for node in footers))
+            fields = " ".join(" ".join(node.xpath("//w:instrText/text() | //w:fldSimple/@w:instr", namespaces=engine.NS)) for node in footers)
+            self.assertRegex(fields, r"\bPAGE\b")
+            self.assertRegex(fields, r"\bNUMPAGES\b")
+            self.assertIn("32768", engine.xml(parts["word/document.xml"]).xpath("//w:pgNumType/@w:start", namespaces=engine.NS))
+
     def test_actual_wrapped_cover_does_not_inherit_fixed_body_line_height(self):
         title = "\u5408\u6210\u56ed\u533a\u5de1\u68c0\u670d\u52a1\u7efc\u5408\u6807\u8f6f\u4ef6\u9a8c\u6536\u8349\u7a3f" * 3
         with tempfile.TemporaryDirectory(prefix="bid-layout-cover-") as directory:

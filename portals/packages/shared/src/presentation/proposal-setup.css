@@ -8,7 +8,9 @@
   font-size: 14px;
   color: var(--foreground);
 }
-.jadera-proposal-page::-webkit-scrollbar { display: none; }
+.jadera-proposal-page::-webkit-scrollbar {
+  display: none;
+}
 .jadera-proposal-frame {
   width: 100%;
   box-sizing: border-box;
@@ -108,13 +110,404 @@
 .jadera-setup-section .jadera-requirements-wide {
   grid-column: 1/-1;
 }
-.jadera-setup-section-heading { margin-bottom: 20px; }
-.jadera-setup-section-heading button { flex-shrink: 0; }
+.jadera-scope-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  container: scope-input / inline-size;
+}
+.jadera-scope-controls > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.jadera-response-scope[data-expanded="true"]
+  .jadera-scope-controls
+  > :first-child {
+  flex: 0 0 128px;
+}
+.jadera-scope-controls > input {
+  flex: 1 1 120px;
+  width: 0;
+  min-width: 0;
+}
+@container scope-input (max-width:260px) {
+  .jadera-response-scope[data-expanded="true"]
+    .jadera-scope-controls
+    > :first-child {
+    flex-basis: 100%;
+  }
+  .jadera-scope-controls > input {
+    flex-basis: 100%;
+    width: 100%;
+  }
+}
+.jadera-output-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  gap: 24px;
+  align-items: start;
+  min-width: 0;
+}
+.jadera-output-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.jadera-output-controls > .jadera-setup-help {
+  margin: 0;
+}
+.jadera-output-card {
+  padding-block: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.jadera-output-card-header {
+  padding: 16px 24px;
+}
+.jadera-output-card-header h3 {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.jadera-output-card-content {
+  padding: 0 24px 24px;
+}
+.jadera-output-controls .jadera-output-identity-row[data-slot="field"] {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.jadera-output-identity-inputs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.jadera-output-project-name {
+  grid-column: span 2;
+}
+.jadera-output-identity-inputs > [data-slot="field"] {
+  min-width: 0;
+}
+@container proposal-form (max-width:600px) {
+  .jadera-output-controls .jadera-output-identity-row[data-slot="field"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .jadera-output-identity-inputs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .jadera-output-project-name {
+    grid-column: auto;
+  }
+}
+.jadera-output-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+}
+.jadera-output-card-heading > button {
+  flex-shrink: 0;
+}
+.jadera-output-controls .jadera-output-template-row[data-slot="field"] {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.jadera-output-template-select {
+  width: calc((100% - 24px) * 2 / 3 + 12px);
+  min-width: 0;
+}
+.jadera-page-furniture-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.jadera-page-furniture-fields:disabled {
+  opacity: 0.5;
+}
+.jadera-page-furniture-row {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+.jadera-page-furniture-row-label {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.jadera-page-furniture-slots,
+.jadera-page-furniture-options,
+.jadera-page-furniture-checks,
+.jadera-page-furniture-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+.jadera-page-furniture-columns {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted-foreground);
+}
+.jadera-page-format-select {
+  grid-column: span 2;
+  min-width: 0;
+}
+.jadera-output-controls [data-slot="field"] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+.jadera-output-controls :is(input, select) {
+  height: 32px;
+  font-size: 14px;
+}
+.jadera-output-controls [data-slot="field-label"],
+.jadera-output-controls .jadera-setup-grid [data-slot="field-label"] {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+}
+.jadera-page-furniture-checks label {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.jadera-page-start-input {
+  height: 32px;
+  min-width: 0;
+  font-size: 14px;
+}
+.jadera-page-start-input label {
+  font-size: 14px;
+  color: var(--foreground);
+  white-space: nowrap;
+}
+.jadera-page-start-input input {
+  min-width: 0;
+  text-align: right;
+  padding-inline: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.jadera-page-furniture-preview {
+  position: sticky;
+  top: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  background: var(--muted);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+}
+.jadera-page-furniture-preview figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--muted-foreground);
+}
+.jadera-page-furniture-preview figcaption strong {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.jadera-a4-paper {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  aspect-ratio: 210/297;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 24px 20px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  font-size: 10px;
+  line-height: 1.5;
+  overflow: hidden;
+}
+.jadera-a4-header,
+.jadera-a4-footer {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+  min-height: 24px;
+  font-size: 10px;
+}
+.jadera-a4-header[data-line="true"] {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+}
+.jadera-a4-footer[data-line="true"] {
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+.jadera-a4-header > span,
+.jadera-a4-footer > span {
+  overflow-wrap: anywhere;
+  max-height: 3em;
+  overflow: hidden;
+}
+.jadera-a4-header > [data-content="pageNumber"],
+.jadera-a4-footer > [data-content="pageNumber"] {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  max-height: none;
+  overflow: visible;
+  font-size: 8px;
+}
+.jadera-a4-header > span:nth-child(2),
+.jadera-a4-footer > span:nth-child(2) {
+  text-align: center;
+}
+.jadera-a4-header > span:nth-child(3),
+.jadera-a4-footer > span:nth-child(3) {
+  text-align: right;
+}
+.jadera-a4-template-label {
+  grid-column: 1/-1;
+  text-align: center;
+  color: var(--muted-foreground);
+  border: 1px dashed var(--border);
+  padding: 4px;
+}
+.jadera-a4-body {
+  padding-block: 24px;
+  min-height: 0;
+  overflow: hidden;
+}
+.jadera-a4-body > strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+  max-height: 4.5em;
+  overflow: hidden;
+}
+.jadera-a4-body > span {
+  display: block;
+  text-align: center;
+  color: var(--muted-foreground);
+  margin-top: 8px;
+  max-height: 3em;
+  overflow: hidden;
+}
+.jadera-a4-text-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 24px;
+}
+.jadera-a4-text-lines i {
+  display: block;
+  height: 3px;
+  background: var(--border);
+  flex: none;
+}
+.jadera-a4-text-lines i:nth-child(4n) {
+  width: 72%;
+  margin-bottom: 8px;
+}
+.jadera-page-furniture-preview .jadera-a4-preview-note {
+  margin: 12px 0 0;
+  font-size: 10px;
+  line-height: 16px;
+  color: var(--muted-foreground);
+}
+@container proposal-form (max-width:1000px) {
+  .jadera-output-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .jadera-page-furniture-preview {
+    position: static;
+    width: min(100%, 360px);
+    box-sizing: border-box;
+    justify-self: center;
+  }
+}
+@container proposal-form (max-width:600px) {
+  .jadera-page-furniture-row,
+  .jadera-output-controls .jadera-output-template-row[data-slot="field"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .jadera-output-template-select {
+    width: 100%;
+  }
+  .jadera-page-furniture-column-row {
+    display: none;
+  }
+  .jadera-page-furniture-slots,
+  .jadera-page-furniture-options,
+  .jadera-page-furniture-checks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .jadera-page-format-select {
+    grid-column: auto;
+  }
+  .jadera-page-furniture-slots [data-slot="field-label"] {
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+    overflow: visible;
+    white-space: normal;
+    margin: 0;
+  }
+  .jadera-output-card-heading {
+    flex-wrap: wrap;
+  }
+}
+.jadera-setup-material-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  align-self: flex-end;
+  flex-shrink: 0;
+}
+.jadera-setup-section-heading {
+  margin-bottom: 20px;
+}
+.jadera-setup-section-heading button {
+  flex-shrink: 0;
+}
 @container proposal-form (max-width: 760px) {
-  .jadera-setup-section .jadera-requirements-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .jadera-setup-section .jadera-requirements-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @container proposal-form (max-width: 480px) {
-  .jadera-setup-section .jadera-requirements-fields { grid-template-columns: minmax(0, 1fr); }
+  .jadera-setup-section .jadera-requirements-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .jadera-setup-help,
 .jadera-proposal-summary > p,
@@ -159,12 +552,19 @@
   min-width: 0;
   text-align: right;
 }
-.jadera-setup-actions > button { flex-shrink: 0; }
-.jadera-setup-info-heading { margin-bottom: 20px; }
-.jadera-setup-info-heading .jadera-setup-feedback { max-width: 220px; }
-.jadera-setup-header-actions-form { padding-bottom: max(48px, env(safe-area-inset-bottom)); }
-.jadera-setup-section header button,
-.jadera-proposal-version-list > div > button:last-child {
+.jadera-setup-actions > button {
+  flex-shrink: 0;
+}
+.jadera-setup-info-heading {
+  margin-bottom: 20px;
+}
+.jadera-setup-info-heading .jadera-setup-feedback {
+  max-width: 220px;
+}
+.jadera-setup-header-actions-form {
+  padding-bottom: max(48px, env(safe-area-inset-bottom));
+}
+.jadera-setup-section header button {
   height: 32px;
   min-height: 32px;
   font-size: 14px;
@@ -215,22 +615,6 @@
   gap: 8px;
   font-size: 14px;
 }
-.jadera-setup-project-context {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  margin-bottom: 28px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--border);
-}
-.jadera-setup-project-context > span,
-.jadera-setup-project-context > small {
-  font-size: 12px;
-  color: var(--muted-foreground);
-}
-.jadera-setup-project-context > small {
-  width: 100%;
-}
 .jadera-proposal-confirm dl {
   display: grid;
   grid-template-columns: 80px 1fr;
@@ -251,60 +635,13 @@
   padding: 12px 0;
   border-bottom: 1px solid var(--border);
 }
-.jadera-setup-resource-list > div > label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.jadera-setup-resource-list > div > span { flex: 0 0 112px; }
-.jadera-proposal-readonly {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 28px;
-  margin: 0;
-}
-.jadera-proposal-readonly > div {
-  min-width: 0;
-}
-.jadera-proposal-readonly dt {
-  font-size: 12px;
-  color: var(--muted-foreground);
-  margin-bottom: 6px;
-}
-.jadera-proposal-readonly dd {
-  font-size: 14px;
-  line-height: 22px;
-  margin: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.jadera-proposal-version-list > div {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
-}
-.jadera-proposal-version-list > div > button:first-child {
-  justify-content: flex-start;
+.jadera-setup-resource-list > div > label {
   flex: 1;
   min-width: 0;
-  height: auto;
-  padding: 8px;
+  overflow-wrap: anywhere;
 }
-.jadera-proposal-version-list > div > button:first-child span {
-  text-align: left;
-  min-width: 0;
-}
-.jadera-proposal-version-list strong {
-  display: block;
-  font-size: 14px;
-}
-.jadera-proposal-version-list small {
-  display: block;
-  font-size: 12px;
-  color: var(--muted-foreground);
-  font-weight: 400;
-  margin-top: 4px;
-}
-.jadera-proposal-version-list [data-selected] strong {
-  color: var(--primary);
+.jadera-setup-resource-list > div > span {
+  flex: 0 0 112px;
 }
 @media (max-width: 1000px) {
   .jadera-proposal-layout {
@@ -319,11 +656,10 @@
 }
 @media (max-width: 560px) {
   .jadera-setup-grid,
-  .jadera-setup-section .jadera-requirements-fields,
-  .jadera-proposal-readonly {
+  .jadera-setup-section .jadera-requirements-fields {
     grid-template-columns: minmax(0, 1fr);
   }
-    .jadera-setup-footer {
+  .jadera-setup-footer {
     flex-wrap: wrap;
   }
   .jadera-setup-actions > .jadera-setup-feedback {
@@ -332,12 +668,9 @@
   .jadera-setup-section > header {
     flex-wrap: wrap;
   }
-  .jadera-proposal-version-list > div {
-    gap: 8px;
-  }
 }
 
-/* Creation keeps its full content width; the summary is a separate third tab. */
+/* Project and shared four-tab version pages use the same content frame. */
 .jadera-proposal-setup-shell {
   display: flex;
   flex: 1;
@@ -370,11 +703,31 @@
   font-size: 14px;
   gap: 20px;
 }
-.jadera-owner-select, .jadera-deadline-date { width: 100%; height: 32px; min-height: 32px; font-size: 14px; font-weight: 400; }
-.jadera-owner-select .jadera-resource-person { flex-wrap: nowrap; overflow: hidden; }
-.jadera-owner-select .jadera-resource-person > span:last-child { overflow: hidden; text-overflow: ellipsis; }
-.jadera-deadline-picker { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 8px; min-width: 0; }
-.jadera-deadline-picker > input { min-width: 0; }
+.jadera-owner-select,
+.jadera-deadline-date {
+  width: 100%;
+  height: 32px;
+  min-height: 32px;
+  font-size: 14px;
+  font-weight: 400;
+}
+.jadera-owner-select .jadera-resource-person {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.jadera-owner-select .jadera-resource-person > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jadera-deadline-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px;
+  gap: 8px;
+  min-width: 0;
+}
+.jadera-deadline-picker > input {
+  min-width: 0;
+}
 .jadera-proposal-autofill {
   flex: 0 0 360px;
   width: 360px;
@@ -476,7 +829,7 @@
   .jadera-proposal-setup-shell .jadera-proposal-frame {
     padding-inline: 24px;
   }
-  }
+}
 @media (max-width: 800px) {
   .jadera-proposal-setup-shell {
     flex-direction: column-reverse;
@@ -505,29 +858,116 @@
     height: auto;
   }
 }
-.jadera-setup-grid .jadera-project-description { min-height: 32px; padding-block: 4px; resize: none; overflow: hidden; }
-.jadera-setup-grid [data-slot="field-label"], .jadera-setup-section .jadera-requirements-fields [data-slot="field-label"] { min-height: 20px; font-size: 14px; line-height: 20px; font-weight: 500; }
-.jadera-proposal-fields > .jadera-setup-section:last-child { padding-bottom: 16px; margin-bottom: 0; border-bottom: 0; }
+.jadera-setup-grid .jadera-project-description {
+  min-height: 32px;
+  padding-block: 4px;
+  resize: none;
+  overflow: hidden;
+}
+.jadera-setup-grid [data-slot="field-label"],
+.jadera-setup-section .jadera-requirements-fields [data-slot="field-label"] {
+  min-height: 20px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.jadera-proposal-fields > .jadera-setup-section:last-child {
+  padding-bottom: 16px;
+  margin-bottom: 0;
+  border-bottom: 0;
+}
 
+.jadera-creation-tabs {
+  margin: 16px 0 24px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.jadera-creation-tabs::-webkit-scrollbar {
+  display: none;
+}
+.jadera-creation-step-number {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 1;
+  flex: none;
+}
+.jadera-proposal-heading {
+  margin-bottom: 20px;
+}
+.jadera-proposal-heading > .jadera-setup-actions {
+  max-width: 100%;
+}
+.jadera-tender-intake {
+  padding: 20px;
+  margin-bottom: 24px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--primary) 3%, var(--background));
+  min-width: 0;
+}
+.jadera-tender-intake > .jadera-proposal-heading {
+  margin-bottom: 0;
+}
+.jadera-tender-file {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 14px;
+  margin-top: 16px;
+}
+.jadera-tender-file small {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.jadera-tender-file strong {
+  overflow-wrap: anywhere;
+}
+.jadera-tender-intake > :is(.jadera-tender-file, [role]) {
+  margin-inline-start: calc(var(--spacing-icon-xl) + var(--space-md));
+  min-width: 0;
+}
+.jadera-tender-intake > [role] {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 20px;
+}
+.jadera-tender-intake > [role="alert"] {
+  color: var(--destructive-text);
+}
 
-.jadera-creation-tabs { margin: 16px 0 24px; padding-bottom: 12px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
-.jadera-creation-tabs::-webkit-scrollbar { display: none; }
-.jadera-creation-step-number { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1px solid currentColor; border-radius: 50%; font-size: 12px; line-height: 1; flex: none; }
-.jadera-proposal-heading { margin-bottom: 20px; }
-.jadera-proposal-heading > .jadera-setup-actions { max-width: 100%; }
-.jadera-tender-intake { padding: 20px; margin-bottom: 24px; border: 1px dashed var(--border); border-radius: var(--radius-md); background: color-mix(in srgb, var(--primary) 3%, var(--background)); min-width: 0; }
-.jadera-tender-intake > .jadera-proposal-heading { margin-bottom: 0; }
-.jadera-tender-file { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 14px; margin-top: 16px; }
-.jadera-tender-file small { font-size: 12px; color: var(--muted-foreground); }
-.jadera-tender-file strong { overflow-wrap: anywhere; }
-.jadera-tender-intake > :is(.jadera-tender-file,[role]) { margin-inline-start: calc(var(--spacing-icon-xl) + var(--space-md)); min-width: 0; }
-.jadera-tender-intake > [role] { margin-top: 12px; font-size: 12px; line-height: 20px; }
-.jadera-tender-intake > [role=alert] { color: var(--destructive-text); }
-
-.jadera-creation-issues { margin-block: 0 24px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 12px; }
-.jadera-creation-issues > p { margin: 0 0 8px; color: var(--destructive-text); }
-.jadera-creation-issues ul { list-style: none; padding: 0; margin: 0; }
-.jadera-creation-issues button { width: 100%; height: auto; min-height: 32px; justify-content: flex-start; white-space: normal; text-align: start; font-size: 12px; }
+.jadera-creation-issues {
+  margin-block: 0 24px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+}
+.jadera-creation-issues > p {
+  margin: 0 0 8px;
+  color: var(--destructive-text);
+}
+.jadera-creation-issues ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.jadera-creation-issues button {
+  width: 100%;
+  height: auto;
+  min-height: 32px;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: start;
+  font-size: 12px;
+}
 
 /* Creation actions belong to the main frame, independently of step content. */
 .jadera-proposal-page.jadera-proposal-creation-page {
@@ -543,7 +983,9 @@
   scrollbar-width: none;
   padding-block: 24px 40px;
 }
-.jadera-proposal-scroll::-webkit-scrollbar { display: none; }
+.jadera-proposal-scroll::-webkit-scrollbar {
+  display: none;
+}
 .jadera-creation-footer {
   flex: none;
   margin: 0;
@@ -551,19 +993,70 @@
   border: 0;
   background: transparent;
 }
-.jadera-creation-footer .jadera-setup-actions { border-top: 1px solid var(--border); padding-block: 12px max(20px, env(safe-area-inset-bottom)); background: var(--background); }
-.jadera-creation-footer [data-setup-action="primary"] { width: 168px; }
+.jadera-creation-footer .jadera-setup-actions {
+  border-top: 1px solid var(--border);
+  padding-block: 12px max(20px, env(safe-area-inset-bottom));
+  background: var(--background);
+}
+.jadera-creation-footer [data-setup-action="primary"] {
+  width: 168px;
+}
 @container proposal-form (max-width: 480px) {
-  .jadera-creation-footer .jadera-setup-actions { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
-  .jadera-creation-footer [data-setup-action="cancel"] { grid-area: 1 / 1; margin: 0; }
-  .jadera-creation-footer [data-setup-action="feedback"] { grid-area: 1 / 2; }
-  .jadera-creation-footer [data-setup-action="draft"] { grid-area: 1 / 3; }
-  .jadera-creation-footer [data-setup-action="previous"] { grid-area: 2 / 1; }
-  .jadera-creation-footer [data-setup-action="primary"] { grid-area: 2 / 2 / 3 / 4; justify-self: end; max-width: 100%; }
+  .jadera-creation-footer .jadera-setup-actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .jadera-creation-footer [data-setup-action="cancel"] {
+    grid-area: 1 / 1;
+    margin: 0;
+  }
+  .jadera-creation-footer [data-setup-action="feedback"] {
+    grid-area: 1 / 2;
+  }
+  .jadera-creation-footer [data-setup-action="draft"] {
+    grid-area: 1 / 3;
+  }
+  .jadera-creation-footer [data-setup-action="previous"] {
+    grid-area: 2 / 1;
+  }
+  .jadera-creation-footer [data-setup-action="primary"] {
+    grid-area: 2 / 2 / 3 / 4;
+    justify-self: end;
+    max-width: 100%;
+  }
 }
 
-.jadera-proposal-setup-shell { --bidproposal-section-inset: calc(var(--spacing-icon-xl) + var(--space-md)); }
+.jadera-proposal-setup-shell {
+  --bidproposal-section-inset: calc(var(--spacing-icon-xl) + var(--space-md));
+}
 .jadera-proposal-fields > .jadera-setup-section,
-.jadera-proposal-review { padding-inline-start: var(--bidproposal-section-inset); }
+.jadera-proposal-review {
+  padding-inline-start: var(--bidproposal-section-inset);
+}
 .jadera-proposal-fields > .jadera-setup-section > [data-proposal-heading],
-.jadera-proposal-review > [data-proposal-heading] { margin-inline-start: calc(-1 * var(--bidproposal-section-inset)); }
+.jadera-proposal-review > [data-proposal-heading] {
+  margin-inline-start: calc(-1 * var(--bidproposal-section-inset));
+}
+.jadera-proposal-fields > .jadera-setup-section.jadera-output-section-card {
+  padding: 24px;
+  margin: 0;
+  gap: 0;
+  border: 1px solid var(--border);
+}
+.jadera-proposal-fields
+  > .jadera-output-section-card
+  > [data-proposal-heading] {
+  margin-inline-start: 0;
+}
+@container proposal-form (max-width:600px) {
+  .jadera-proposal-fields > .jadera-setup-section.jadera-output-section-card {
+    padding: 20px;
+  }
+  .jadera-output-card-header {
+    padding-inline: 20px;
+  }
+  .jadera-output-card-content {
+    padding-inline: 20px;
+  }
+}

@@ -10,22 +10,24 @@ export function ProposalSectionHeading({
   className = "",
   divider = true,
 }: {
-  icon: IconName;
+  icon?: IconName;
   title: ReactNode;
-  description: ReactNode;
+  description?: ReactNode;
   action?: ReactNode;
   className?: string;
   divider?: boolean;
 }) {
   return (
     <Stack
-      align="end"
+      align={description ? "end" : "center"}
       gap="md"
       data-proposal-heading
-      className={`jadera-proposal-heading flex-row flex-wrap ${divider ? "border-b border-dashed border-border pb-md" : ""} ${className}`}
+      className={`jadera-proposal-heading flex-row ${description ? "flex-wrap" : "jadera-proposal-heading-compact"} ${divider ? "border-b border-dashed border-border pb-md" : ""} ${className}`}
     >
       <SectionHeader
-        className="min-w-0 flex-1 basis-[18rem]"
+        className={
+          description ? "min-w-0 flex-1 basis-[18rem]" : "min-w-0 flex-1"
+        }
         divider={false}
         icon={icon}
         title={title}

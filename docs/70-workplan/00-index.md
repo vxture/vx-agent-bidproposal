@@ -1,5 +1,17 @@
 # 70-workplan - Build plan and batch tracker
 
+Owner authorized the complete creation-flow audit and publication on2026-11-29.
+Current plan and release evidence: [250-creation-release.md](250-creation-release.md).
+This supersedes the earlier local-only release boundary for accepted batches230/240.
+
+The owner-authorized separation of project creation from the shared first/new/
+edit version page is local-only in
+[240-shared-version-setup.md](240-shared-version-setup.md).
+
+The project overview and version-navigation follow-up is local-only in
+[230-project-overview.md](230-project-overview.md). It follows the published
+v0.3.16 creation flow; publication awaits the owner's separate instruction.
+
 Web v0.3.6 / 05ce0bea is live. The accepted workflow correction, continuous
 document surfaces, Tiptap editor and real form-save acceptance are recorded in
 [200-web-design-conformance.md](200-web-design-conformance.md), including retained

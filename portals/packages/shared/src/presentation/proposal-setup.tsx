@@ -7,6 +7,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Button,
+  Card,
   Field,
   FieldLabel,
   Icon,
@@ -35,6 +36,8 @@ import {
 import { ResourcePersonLabel } from "./resource-person";
 import { ProposalSectionHeading } from "./proposal-heading";
 import { RequirementsFields } from "./compilation-controls";
+import { PageFurnitureFields } from "./page-furniture-fields";
+import { defaultPageFurniture } from "../page-furniture";
 import { ProposalAutofillDock } from "./proposal-autofill-dock";
 import {
   fillEmptyProposalFields,
@@ -60,7 +63,6 @@ import {
   type ProposalInformation,
   type VersionSettings,
   type ProposalFile,
-  type ProposalSnapshot,
   type VersionSnapshot,
 } from "../proposal-configuration";
 import type { ResourceData, ResourcePerson } from "../resources";
@@ -94,7 +96,7 @@ const fieldLabels: Record<keyof ProposalInformation, string> = {
 };
 const creationSteps = [
   "\u521b\u5efa\u9879\u76ee",
-  "\u9996\u7248\u914d\u7f6e",
+  "\u7248\u672c\u914d\u7f6e",
   "\u672c\u7248\u8d44\u6599",
   "\u6210\u679c\u683c\u5f0f",
   "\u914d\u7f6e\u6458\u8981",
@@ -125,7 +127,13 @@ export function ProposalSetupPage({
   extractionPreview = false,
   existingFiles = [],
   existingSelections = [],
+  sourceVersionId,
+  creationPage,
+  onCreationPageChange,
 }: {
+  creationPage?: "project" | "version";
+  onCreationPageChange?(page: "project" | "version", replace?: boolean): void;
+  sourceVersionId?: string;
   assistantOpen?: boolean;
   onAssistantClose?(): void;
   onExtract?(source: string): Promise<ProposalExtraction>;
@@ -161,6 +169,9 @@ export function ProposalSetupPage({
           },
           version: {
             ...draft.value.version,
+            pageFurniture:
+              draft.value.version.pageFurniture ||
+              defaultPageFurniture(!!draft.value.version.templateFileId),
             ...versionBidIdentity(draft.value.version, draft.value.project),
           },
         }
@@ -172,7 +183,13 @@ export function ProposalSetupPage({
             ownerId: currentPerson.id,
           },
           version: version
-            ? { ...version, ...versionBidIdentity(version, information) }
+            ? {
+                ...version,
+                ...versionBidIdentity(version, information),
+                pageFurniture:
+                  version.pageFurniture ||
+                  defaultPageFurniture(!!version.templateFileId),
+              }
             : firstVersion(currentPerson.id),
           inputs: {
             files: [],
@@ -181,18 +198,24 @@ export function ProposalSetupPage({
               version,
             })),
           },
-          sourceId: versions?.items.at(-1)?.id || "",
+          sourceId: sourceVersionId || versions?.items.at(-1)?.id || "",
           startStage: "overview",
           reuseLibrary: false,
         },
   );
+  // Persisted steps stay compatible: 1 is the project page, 2..5 are version tabs.
   const [step, setStep] = useState(
-      creating &&
-        Number.isInteger(draft?.value?.step) &&
-        draft!.value!.step! >= 1 &&
-        draft!.value!.step! <= 5
-        ? draft!.value!.step!
-        : 1,
+      creating && creationPage === "project"
+        ? 1
+        : Number.isInteger(draft?.value?.step) &&
+            draft!.value!.step! >= 1 &&
+            draft!.value!.step! <= 5
+          ? creationPage === "version"
+            ? Math.max(2, draft!.value!.step!)
+            : draft!.value!.step!
+          : creating && creationPage !== "version"
+            ? 1
+            : 2,
     ),
     [busy, setBusy] = useState(false),
     [dirty, setDirty] = useState(false),
@@ -210,6 +233,27 @@ export function ProposalSetupPage({
     [tenderBusy, setTenderBusy] = useState(false),
     [tenderError, setTenderError] = useState(""),
     [tenderResult, setTenderResult] = useState<ProposalExtraction>();
+  const projectPage = creating && step === 1,
+    versionPage = !projectOnly && !projectPage,
+    projectForm = projectOnly || projectPage,
+    lastVersionStep = useRef(Math.max(2, step));
+  useEffect(() => {
+    if (!creating || !creationPage) return;
+    setStep((previous) =>
+      creationPage === "project"
+        ? 1
+        : previous >= 2
+          ? previous
+          : lastVersionStep.current,
+    );
+  }, [creating, creationPage]);
+  useEffect(() => {
+    if (creating && !creationPage)
+      onCreationPageChange?.(step === 1 ? "project" : "version", true);
+  }, [creating, creationPage]);
+  useEffect(() => {
+    if (step >= 2) lastVersionStep.current = step;
+  }, [step]);
   const alive = useRef(true),
     release = useRef(false),
     sourceSequence = useRef(0),
@@ -265,13 +309,13 @@ export function ProposalSetupPage({
   });
   useEffect(() => {
     const guard = (event: Event) => {
-        if (!release.current && (dirty || busy || tenderBusy)) {
+        if (!release.current && (dirty || busy || sourceBusy || tenderBusy)) {
           event.preventDefault();
           setDiscard(true);
         }
       },
       unload = (event: BeforeUnloadEvent) => {
-        if (!release.current && (dirty || busy)) {
+        if (!release.current && (dirty || busy || sourceBusy || tenderBusy)) {
           event.preventDefault();
           event.returnValue = "";
         }
@@ -282,7 +326,7 @@ export function ProposalSetupPage({
       window.removeEventListener("jadera:before-navigate", guard);
       window.removeEventListener("beforeunload", unload);
     };
-  }, [dirty, busy, tenderBusy]);
+  }, [dirty, busy, sourceBusy, tenderBusy]);
   const change = (patch: Partial<SetupSubmission>) => {
     release.current = false;
     setValue((v) => ({ ...v, ...patch }));
@@ -296,11 +340,14 @@ export function ProposalSetupPage({
     change({ version: { ...value.version, ...patch } });
   const scopeMode =
     value.version.scopeMode || (value.version.lot ? "custom" : "all");
-  const creationIssues =
-    creating && validationAttempted ? proposalCreationIssues(value) : [];
-  const validCreation = () => {
+  const configurationIssues = () =>
+    proposalCreationIssues(value).filter(
+      (issue) => creating || issue.step !== 1,
+    );
+  const creationIssues = validationAttempted ? configurationIssues() : [];
+  const validConfiguration = () => {
     setValidationAttempted(true);
-    if (!proposalCreationIssues(value).length) return true;
+    if (!configurationIssues().length) return true;
     setConfirm(false);
     setStep(5);
     setError("");
@@ -310,56 +357,50 @@ export function ProposalSetupPage({
     );
     return false;
   };
-  const validVersion = () => {
-    if (!value.version.label.trim()) {
-      setError("\u8bf7\u586b\u5199\u7248\u672c\u540d\u79f0\u3002");
-      return false;
-    }
-    if (scopeMode !== "all" && !value.version.lot.trim()) {
-      setError(
-        "\u8bf7\u586b\u5199\u54cd\u5e94\u6807\u5305\u6216\u8303\u56f4\u3002",
-      );
-      return false;
-    }
-    return true;
-  };
   const scopeControl = (
-    <Field orientation="labeled" labelWidth="sm">
+    <Field
+      orientation="labeled"
+      labelWidth="sm"
+      className="jadera-response-scope"
+      data-expanded={scopeMode !== "all"}
+    >
       <FieldLabel htmlFor="proposal-response-scope">
         {"\u54cd\u5e94\u6807\u5305\uff0f\u8303\u56f4"}
       </FieldLabel>
-      <NativeSelect
-        id="proposal-response-scope"
-        aria-label={"\u54cd\u5e94\u6807\u5305\uff0f\u8303\u56f4"}
-        value={scopeMode}
-        onChange={(event) =>
-          setup({
-            scopeMode: event.target.value as VersionSettings["scopeMode"],
-            lot: "",
-          })
-        }
-      >
-        <option value="all">{"\u5168\u90e8\u6807\u5305"}</option>
-        <option value="lots">{"\u6307\u5b9a\u6807\u5305"}</option>
-        <option value="custom">{"\u81ea\u5b9a\u4e49\u8303\u56f4"}</option>
-      </NativeSelect>
-      {scopeMode !== "all" && (
-        <Input
-          aria-label={
-            scopeMode === "lots"
-              ? "\u6307\u5b9a\u6807\u5305"
-              : "\u81ea\u5b9a\u4e49\u8303\u56f4"
+      <div className="jadera-scope-controls">
+        <NativeSelect
+          id="proposal-response-scope"
+          aria-label={"\u54cd\u5e94\u6807\u5305\uff0f\u8303\u56f4"}
+          value={scopeMode}
+          onChange={(event) =>
+            setup({
+              scopeMode: event.target.value as VersionSettings["scopeMode"],
+              lot: "",
+            })
           }
-          maxLength={500}
-          value={value.version.lot}
-          placeholder={
-            scopeMode === "lots"
-              ? "\u586b\u5199\u6807\u5305\u7f16\u53f7\u6216\u540d\u79f0"
-              : "\u586b\u5199\u672c\u7248\u54cd\u5e94\u8303\u56f4"
-          }
-          onChange={(event) => setup({ lot: event.target.value })}
-        />
-      )}
+        >
+          <option value="all">{"\u5168\u90e8\u6807\u5305"}</option>
+          <option value="lots">{"\u6307\u5b9a\u6807\u5305"}</option>
+          <option value="custom">{"\u81ea\u5b9a\u4e49\u8303\u56f4"}</option>
+        </NativeSelect>
+        {scopeMode !== "all" && (
+          <Input
+            aria-label={
+              scopeMode === "lots"
+                ? "\u6307\u5b9a\u6807\u5305"
+                : "\u81ea\u5b9a\u4e49\u8303\u56f4"
+            }
+            maxLength={500}
+            value={value.version.lot}
+            placeholder={
+              scopeMode === "lots"
+                ? "\u586b\u5199\u6807\u5305\u7f16\u53f7\u6216\u540d\u79f0"
+                : "\u586b\u5199\u672c\u7248\u54cd\u5e94\u8303\u56f4"
+            }
+            onChange={(event) => setup({ lot: event.target.value })}
+          />
+        )}
+      </div>
     </Field>
   );
   const people = [
@@ -475,10 +516,10 @@ export function ProposalSetupPage({
     if (busy || sourceBusy || tenderBusy) return;
     if (
       creating
-        ? !validCreation()
+        ? !validConfiguration()
         : projectOnly
           ? !validProject()
-          : !validVersion()
+          : !validConfiguration()
     )
       return;
     setBusy(true);
@@ -527,14 +568,20 @@ export function ProposalSetupPage({
     !creating && mode === "version" && value.startStage !== "overview";
   const chooseSource = async (id: string, stage: CompilationStage) => {
     const sequence = ++sourceSequence.current;
-    change({ sourceId: id, startStage: stage });
-    if (!onSource || stage === "overview") return;
+    if (!onSource || stage === "overview") {
+      change({ sourceId: id, startStage: stage });
+      return;
+    }
     setSourceBusy(true);
+    setError("");
     try {
       const source = await onSource(id);
-      if (sequence === sourceSequence.current)
+      if (alive.current && sequence === sourceSequence.current) {
+        release.current = false;
         setValue((v) => ({
           ...v,
+          sourceId: id,
+          startStage: stage,
           version: {
             ...source,
             label: v.version.label,
@@ -542,16 +589,67 @@ export function ProposalSetupPage({
           },
           inputs: { files: [], selections: [] },
         }));
+        setDirty(true);
+        setNotice("");
+      }
     } catch (err) {
-      if (sequence === sourceSequence.current)
+      if (alive.current && sequence === sourceSequence.current)
         setError(
           err instanceof Error
             ? err.message
             : "\u6765\u6e90\u914d\u7f6e\u672a\u80fd\u8bfb\u53d6",
         );
     } finally {
-      if (sequence === sourceSequence.current) setSourceBusy(false);
+      if (alive.current && sequence === sourceSequence.current)
+        setSourceBusy(false);
     }
+  };
+  const moveCreationPage = async (nextPage: "project" | "version") => {
+    if (busy || sourceBusy || tenderBusy) return;
+    const nextStep = nextPage === "project" ? 1 : lastVersionStep.current;
+    const nextValue: SetupSubmission = {
+      ...value,
+      schemaVersion: PROPOSAL_SCHEMA_VERSION,
+      step: nextStep,
+      version: {
+        ...value.version,
+        title: value.version.title || value.project.name,
+        ownerId: value.version.ownerId || value.project.ownerId,
+      },
+    };
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      if (onDraft) await onDraft(nextValue);
+      setValue(nextValue);
+      setDirty(false);
+      setStep(nextStep);
+      release.current = true;
+      onCreationPageChange?.(nextPage);
+    } catch (error) {
+      release.current = false;
+      setError(
+        error instanceof Error
+          ? error.message
+          : "\u8349\u7a3f\u672a\u80fd\u4fdd\u5b58\uff0c\u5df2\u586b\u5185\u5bb9\u4fdd\u7559\u3002",
+      );
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  };
+  const goToIssue = async (targetStep: number) => {
+    if (targetStep === 1 && creating) {
+      await moveCreationPage("project");
+      requestAnimationFrame(() =>
+        document.getElementById("proposal-setup-field-0")?.focus(),
+      );
+      return;
+    }
+    setStep(targetStep);
+    requestAnimationFrame(() =>
+      document.getElementById("proposal-tab-" + targetStep)?.focus(),
+    );
   };
   const headerActions = projectOnly;
   const setupActions = (
@@ -562,7 +660,7 @@ export function ProposalSetupPage({
         type="button"
         data-setup-action="cancel"
         variant="ghost"
-        disabled={busy}
+        disabled={busy || sourceBusy || tenderBusy}
         onClick={cancel}
       >
         {"\u53d6\u6d88"}
@@ -589,20 +687,24 @@ export function ProposalSetupPage({
           type="button"
           data-setup-action="draft"
           variant="outline"
-          disabled={busy}
+          disabled={busy || sourceBusy || tenderBusy}
           onClick={() => void saveDraft()}
         >
           {"\u4fdd\u5b58\u8349\u7a3f"}
         </Button>
       )}
-      {creating && (
+      {versionPage && (
         <Button
           size="xl"
           type="button"
           data-setup-action="previous"
           variant="outline"
-          disabled={busy || sourceBusy || step === 1}
-          onClick={() => setStep(step - 1)}
+          disabled={
+            busy || sourceBusy || tenderBusy || (!creating && step === 2)
+          }
+          onClick={() =>
+            step === 2 ? void moveCreationPage("project") : setStep(step - 1)
+          }
         >
           {"\u4e0a\u4e00\u6b65"}
         </Button>
@@ -611,21 +713,15 @@ export function ProposalSetupPage({
         size="xl"
         type="submit"
         data-setup-action="primary"
-        form={creating ? `proposal-panel-${step}` : undefined}
-        disabled={busy || sourceBusy || (step === 5 && tenderBusy)}
+        form="proposal-setup-form"
+        disabled={busy || sourceBusy || tenderBusy}
       >
         {busy
           ? "\u6b63\u5728\u4fdd\u5b58\u2026"
-          : creating && step === 1
-            ? "\u4e0b\u4e00\u6b65\uff1a\u9996\u7248\u914d\u7f6e"
-            : creating && step < 5
-              ? [
-                  "",
-                  "",
-                  "\u4e0b\u4e00\u6b65\uff1a\u672c\u7248\u8d44\u6599",
-                  "\u4e0b\u4e00\u6b65\uff1a\u6210\u679c\u683c\u5f0f",
-                  "\u4e0b\u4e00\u6b65\uff1a\u914d\u7f6e\u6458\u8981",
-                ][step]
+          : projectPage
+            ? "\u4e0b\u4e00\u6b65\uff1a\u914d\u7f6e\u7248\u672c"
+            : versionPage && step < 5
+              ? "\u4e0b\u4e00\u6b65\uff1a" + creationSteps[step]
               : creating
                 ? "\u521b\u5efa\u6807\u4e66"
                 : mode === "version"
@@ -637,40 +733,53 @@ export function ProposalSetupPage({
   return (
     <div className="jadera-proposal-setup-shell">
       <main
-        className={`jadera-proposal-page${creating ? " jadera-proposal-creation-page" : ""}`}
-        data-page-scroll={creating ? undefined : true}
+        className={`jadera-proposal-page${!projectOnly ? " jadera-proposal-creation-page" : ""}`}
+        data-page-scroll={projectOnly ? true : undefined}
+        data-setup-page={projectForm ? "project" : "version"}
       >
         <div
-          className={creating ? "jadera-proposal-scroll" : undefined}
-          data-page-scroll={creating ? true : undefined}
+          className={!projectOnly ? "jadera-proposal-scroll" : undefined}
+          data-page-scroll={!projectOnly ? true : undefined}
         >
           <ContentWidthContainer className="jadera-proposal-frame">
             <ViewHeader
               title={
-                creating
-                  ? "\u65b0\u5efa\u6807\u4e66"
-                  : mode === "version"
-                    ? "\u65b0\u5efa\u7f16\u5236\u7248\u672c"
-                    : projectOnly
-                      ? "\u7f16\u8f91\u9879\u76ee\u4fe1\u606f"
-                      : "\u7f16\u8f91\u7248\u672c\u914d\u7f6e"
+                projectForm
+                  ? projectOnly
+                    ? "\u7f16\u8f91\u9879\u76ee\u4fe1\u606f"
+                    : "\u521b\u5efa\u9879\u76ee"
+                  : "\u7248\u672c\u914d\u7f6e"
               }
               icon="file-text"
               description={
-                creating
-                  ? "\u4e0a\u4f20\u62db\u6807\u6587\u4ef6\uff0c\u6838\u5bf9\u9879\u76ee\u4fe1\u606f\uff0c\u518d\u914d\u7f6e\u9996\u7248\u3002"
-                  : projectOnly
-                    ? "\u6b64\u5904\u4fee\u6539\u6574\u4efd\u6807\u4e66\u7684\u5171\u7528\u4fe1\u606f\u3002\u5df2\u6709\u7248\u672c\u7684\u6210\u679c\u4fe1\u606f\u4fdd\u7559\u3002"
-                    : "\u672c\u9875\u53ea\u5f71\u54cd\u5f53\u524d\u7f16\u5236\u7248\u672c\u3002"
+                projectForm
+                  ? projectOnly
+                    ? "\u9879\u76ee\u5171\u7528\u4fe1\u606f"
+                    : "\u4e0a\u4f20\u62db\u6807\u6587\u4ef6\uff0c\u586b\u5199\u9879\u76ee\u5171\u7528\u4fe1\u606f\u3002"
+                  : [
+                      value.project.number,
+                      value.project.shortName || value.project.name,
+                    ]
+                      .filter(Boolean)
+                      .join(" \u00b7 ")
               }
               action={
-                <Button variant="ghost" disabled={busy} onClick={cancel}>
+                <Button
+                  size="xl"
+                  variant="ghost"
+                  disabled={busy || tenderBusy}
+                  onClick={() =>
+                    creating && versionPage
+                      ? void moveCreationPage("project")
+                      : cancel()
+                  }
+                >
                   <Icon name="arrow-left" size="sm" />
                   {"\u8fd4\u56de"}
                 </Button>
               }
             />
-            {creating && (
+            {versionPage && (
               <Tabs
                 value={String(step)}
                 onValueChange={(next) => setStep(Number(next))}
@@ -679,15 +788,15 @@ export function ProposalSetupPage({
               >
                 <TabsList
                   className="h-control-2xl max-w-full justify-start gap-xs bg-transparent p-0"
-                  aria-label={"\u65b0\u5efa\u6b65\u9aa4"}
+                  aria-label={"\u7248\u672c\u914d\u7f6e"}
                 >
-                  {creationSteps.map((label, index) => (
+                  {creationSteps.slice(1).map((label, index) => (
                     <TabsTrigger
-                      id={`proposal-tab-${index + 1}`}
-                      aria-controls={`proposal-panel-${index + 1}`}
+                      id={`proposal-tab-${index + 2}`}
+                      aria-controls={`proposal-panel-${index + 2}`}
                       key={label}
-                      value={String(index + 1)}
-                      disabled={busy || sourceBusy}
+                      value={String(index + 2)}
+                      disabled={busy || sourceBusy || tenderBusy}
                       className="flex-none h-control-xl px-md text-label"
                     >
                       <span className="jadera-creation-step-number">
@@ -714,46 +823,41 @@ export function ProposalSetupPage({
               </p>
             )}
             <form
-              noValidate={creating}
-              id={creating ? `proposal-panel-${step}` : undefined}
-              role={creating ? "tabpanel" : undefined}
-              aria-labelledby={creating ? `proposal-tab-${step}` : undefined}
+              noValidate
+              id="proposal-setup-form"
               className={
                 headerActions ? "jadera-setup-header-actions-form" : undefined
               }
               onSubmit={(e) => {
                 e.preventDefault();
                 if (busy || sourceBusy) return;
-                if (creating && step === 1) {
-                  setStep(2);
-                  setValue((v) => ({
-                    ...v,
-                    version: {
-                      ...v.version,
-                      title: v.version.title || v.project.name,
-                      ownerId: v.version.ownerId || v.project.ownerId,
-                    },
-                  }));
-                } else if (creating && step < 5) {
+                if (projectPage) {
+                  void moveCreationPage("version");
+                } else if (versionPage && step < 5) {
                   setStep(step + 1);
-                } else if (projectOnly || mode === "edit-version")
+                } else if (projectOnly) {
                   void submit();
-                else if (creating) {
-                  if (!tenderBusy && validCreation()) setConfirm(true);
-                } else if (!validVersion()) setStep(2);
-                else setConfirm(true);
+                } else if (validConfiguration()) {
+                  if (editing) void submit();
+                  else setConfirm(true);
+                }
               }}
             >
               <fieldset
+                id={versionPage ? `proposal-panel-${step}` : undefined}
+                role={versionPage ? "tabpanel" : undefined}
+                aria-labelledby={
+                  versionPage ? `proposal-tab-${step}` : undefined
+                }
                 disabled={busy || sourceBusy}
                 className="jadera-setup-fieldset"
               >
                 <div className="jadera-proposal-layout jadera-proposal-configuration-layout">
                   <div
                     className="jadera-proposal-fields"
-                    hidden={creating && step === 5}
+                    hidden={versionPage && step === 5}
                   >
-                    {creating && step === 1 && (
+                    {projectPage && (
                       <section className="jadera-tender-intake">
                         <ProposalSectionHeading
                           divider={false}
@@ -827,7 +931,7 @@ export function ProposalSetupPage({
                         )}
                       </section>
                     )}
-                    {projectOnly || (creating && step === 1) ? (
+                    {projectForm ? (
                       <section className="jadera-setup-section">
                         <ProposalSectionHeading
                           className="jadera-setup-info-heading"
@@ -965,22 +1069,8 @@ export function ProposalSetupPage({
                       </section>
                     ) : (
                       <>
-                        {!creating && (
-                          <section className="jadera-setup-project-context">
-                            <span>
-                              {information?.number ||
-                                "\u6807\u4e66\u9879\u76ee"}
-                            </span>
-                            <strong>{information?.name}</strong>
-                            <small>
-                              {
-                                "\u9879\u76ee\u603b\u4fe1\u606f\u4e0d\u5728\u672c\u9875\u4fee\u6539"
-                              }
-                            </small>
-                          </section>
-                        )}
                         <section
-                          hidden={creating && step !== 2}
+                          hidden={step !== 2}
                           className="jadera-setup-section"
                         >
                           <ProposalSectionHeading
@@ -989,11 +1079,7 @@ export function ProposalSetupPage({
                             description={
                               "\u8bbe\u7f6e\u7248\u672c\u540d\u79f0\u4e0e\u8d1f\u8d23\u4eba\uff0c\u540e\u7eed\u914d\u7f6e\u72ec\u7acb\u4fdd\u5b58\u3002"
                             }
-                            title={
-                              creating
-                                ? "\u9996\u4e2a\u7f16\u5236\u7248\u672c"
-                                : "\u7f16\u5236\u7248\u672c"
-                            }
+                            title={"\u7f16\u5236\u7248\u672c"}
                           />
                           <div className="jadera-setup-grid">
                             <Field>
@@ -1043,7 +1129,7 @@ export function ProposalSetupPage({
                               </Field>
                             ))}
 
-                            {mode === "version" && (
+                            {!editing && (
                               <>
                                 <Field>
                                   <FieldLabel
@@ -1054,6 +1140,7 @@ export function ProposalSetupPage({
                                   <NativeSelect
                                     id={"proposal-setup-field-4"}
                                     aria-label={"\u7248\u672c\u8d77\u70b9"}
+                                    disabled={creating}
                                     value={value.startStage}
                                     onChange={(e) =>
                                       void chooseSource(
@@ -1093,6 +1180,7 @@ export function ProposalSetupPage({
                                   <NativeSelect
                                     id={"proposal-setup-field-5"}
                                     aria-label={"\u6765\u6e90\u7248\u672c"}
+                                    disabled={creating}
                                     value={value.sourceId}
                                     onChange={(e) =>
                                       void chooseSource(
@@ -1101,6 +1189,11 @@ export function ProposalSetupPage({
                                       )
                                     }
                                   >
+                                    {creating && (
+                                      <option value="">
+                                        {"\u65e0\u5386\u53f2\u7248\u672c"}
+                                      </option>
+                                    )}
                                     {versions?.items
                                       .filter((v) => v.state === "ready")
                                       .map((v) => (
@@ -1110,19 +1203,22 @@ export function ProposalSetupPage({
                                       ))}
                                   </NativeSelect>
                                 </Field>
-                                {value.startStage === "overview" && (
-                                  <Label className="jadera-setup-check">
-                                    <Checkbox
-                                      checked={value.reuseLibrary}
-                                      onCheckedChange={(next) =>
-                                        change({ reuseLibrary: next === true })
+                                {!creating &&
+                                  value.startStage === "overview" && (
+                                    <Label className="jadera-setup-check">
+                                      <Checkbox
+                                        checked={value.reuseLibrary}
+                                        onCheckedChange={(next) =>
+                                          change({
+                                            reuseLibrary: next === true,
+                                          })
+                                        }
+                                      />
+                                      {
+                                        "\u590d\u7528\u6765\u6e90\u7248\u672c\u5df2\u9009\u8d44\u6599\u7684\u56fa\u5b9a\u7248\u672c"
                                       }
-                                    />
-                                    {
-                                      "\u590d\u7528\u6765\u6e90\u7248\u672c\u5df2\u9009\u8d44\u6599\u7684\u56fa\u5b9a\u7248\u672c"
-                                    }
-                                  </Label>
-                                )}
+                                    </Label>
+                                  )}
                               </>
                             )}
                           </div>
@@ -1135,7 +1231,7 @@ export function ProposalSetupPage({
                           )}
                         </section>
                         <section
-                          hidden={creating && step !== 2}
+                          hidden={step !== 2}
                           className="jadera-setup-section"
                         >
                           <ProposalSectionHeading
@@ -1154,7 +1250,7 @@ export function ProposalSetupPage({
                           />
                         </section>
                         <section
-                          hidden={creating && step !== 3}
+                          hidden={step !== 3}
                           className="jadera-setup-section"
                         >
                           <ProposalSectionHeading
@@ -1165,13 +1261,13 @@ export function ProposalSetupPage({
                             }
                             title={"\u672c\u7248\u8d44\u6599"}
                             action={
-                              <div>
+                              <div className="jadera-setup-material-actions">
                                 {!inherited && (
                                   <>
                                     <Button
                                       size="xl"
                                       type="button"
-                                      variant="ghost"
+                                      variant="default"
                                       onClick={() => setResourcePanel(true)}
                                     >
                                       {"\u9009\u62e9\u8d44\u6599"}
@@ -1179,7 +1275,7 @@ export function ProposalSetupPage({
                                     <Button
                                       size="xl"
                                       type="button"
-                                      variant="ghost"
+                                      variant="default"
                                       onClick={() => setFilePanel(true)}
                                     >
                                       <Icon name="plus" size="sm" />
@@ -1302,98 +1398,86 @@ export function ProposalSetupPage({
                             </>
                           )}
                         </section>
-                        <section
-                          hidden={creating && step !== 4}
-                          className="jadera-setup-section"
+                        <Card
+                          hidden={step !== 4}
+                          className="jadera-setup-section jadera-output-section-card"
                         >
                           <ProposalSectionHeading
                             className="jadera-setup-section-heading"
                             icon="file-text"
                             description={
-                              "\u8bbe\u7f6e\u6210\u679c\u540d\u79f0\u4e0e\u9875\u7709\uff0c\u9ed8\u8ba4 A4 \u6392\u7248\u3002"
+                              "\u8bbe\u7f6e\u9879\u76ee\u540d\u79f0\u3001\u6587\u4ef6\u540d\u79f0\u4e0e\u9875\u7709\u9875\u811a\u3002"
                             }
                             title={"\u6210\u679c\u683c\u5f0f"}
                           />
-                          <div className="jadera-setup-grid">
-                            <Field>
-                              <FieldLabel htmlFor={"proposal-setup-field-6"}>
-                                {"\u6210\u679c\u540d\u79f0"}
-                              </FieldLabel>
-                              <Input
-                                id={"proposal-setup-field-6"}
-                                aria-label={"\u6210\u679c\u540d\u79f0"}
-                                maxLength={120}
-                                value={value.version.title}
-                                placeholder={
-                                  value.project.name || information?.name
-                                }
-                                onChange={(e) =>
-                                  setup({ title: e.target.value })
-                                }
-                              />
-                            </Field>
-                            <Field>
-                              <FieldLabel htmlFor={"proposal-setup-field-7"}>
-                                {"\u9875\u7709\u6587\u4ef6\u540d\u79f0"}
-                              </FieldLabel>
-                              <Input
-                                id={"proposal-setup-field-7"}
-                                aria-label={
-                                  "\u9875\u7709\u6587\u4ef6\u540d\u79f0"
-                                }
-                                maxLength={80}
-                                value={value.version.documentName}
-                                placeholder={"\u6295\u6807\u6587\u4ef6"}
-                                onChange={(e) =>
-                                  setup({ documentName: e.target.value })
-                                }
-                              />
-                            </Field>
-                          </div>
-                          {mode === "edit-version" && (
-                            <Field>
-                              <FieldLabel htmlFor={"proposal-setup-field-8"}>
-                                {"\u6392\u7248\u6a21\u677f"}
-                              </FieldLabel>
-                              <NativeSelect
-                                id={"proposal-setup-field-8"}
-                                aria-label={"\u6392\u7248\u6a21\u677f"}
-                                value={value.version.templateFileId || ""}
-                                onChange={(e) =>
-                                  setup({ templateFileId: e.target.value })
-                                }
-                              >
-                                <option value="">
-                                  {"\u6807\u51c6 A4 \u6392\u7248"}
-                                </option>
-                                {existingFiles
-                                  .filter((f) => /\.docx$/i.test(f.name))
-                                  .map((f) => (
-                                    <option key={f.id} value={f.id}>
-                                      {f.name}
-                                    </option>
-                                  ))}
-                              </NativeSelect>
-                            </Field>
-                          )}
-                          <p className="jadera-setup-help">
-                            {
-                              "\u9ed8\u8ba4\u6807\u51c6 A4 \u6392\u7248\u3002\u53ef\u5728\u201c\u6dfb\u52a0\u539f\u4ef6\u201d\u9762\u677f\u9009\u7528 DOCX \u6392\u7248\u6a21\u677f\uff1b\u62db\u6807\u7f16\u53f7\u548c\u9879\u76ee\u540d\u79f0\u81ea\u52a8\u5e26\u5165\u3002"
+                          <PageFurnitureFields
+                            value={
+                              value.version.pageFurniture ||
+                              defaultPageFurniture()
                             }
-                          </p>
-                        </section>
+                            onChange={(pageFurniture) =>
+                              setup({ pageFurniture })
+                            }
+                            projectName={value.project.name}
+                            outputProjectName={
+                              value.version.title || value.project.name
+                            }
+                            documentName={value.version.documentName}
+                            documentNumber={value.project.tenderNumber}
+                          >
+                            <Field className="jadera-output-identity-row">
+                              <FieldLabel htmlFor={"proposal-setup-field-6"}>
+                                {"\u9879\u76ee\u540d\u79f0"}
+                              </FieldLabel>
+                              <div className="jadera-output-identity-inputs">
+                                <Input
+                                  id={"proposal-setup-field-6"}
+                                  className="jadera-output-project-name"
+                                  aria-label={"\u9879\u76ee\u540d\u79f0"}
+                                  maxLength={120}
+                                  value={value.version.title}
+                                  placeholder={
+                                    value.project.name || information?.name
+                                  }
+                                  onChange={(e) =>
+                                    setup({ title: e.target.value })
+                                  }
+                                />
+                                <Field>
+                                  <FieldLabel
+                                    className="sr-only"
+                                    htmlFor={"proposal-setup-field-7"}
+                                  >
+                                    {"\u6587\u4ef6\u540d\u79f0"}
+                                  </FieldLabel>
+                                  <Input
+                                    id={"proposal-setup-field-7"}
+                                    aria-label={"\u6587\u4ef6\u540d\u79f0"}
+                                    maxLength={80}
+                                    value={value.version.documentName}
+                                    placeholder={"\u6587\u4ef6\u540d\u79f0"}
+                                    title={"\u6587\u4ef6\u540d\u79f0"}
+                                    onChange={(e) =>
+                                      setup({ documentName: e.target.value })
+                                    }
+                                  />
+                                </Field>
+                              </div>
+                            </Field>
+                          </PageFurnitureFields>
+                        </Card>
                       </>
                     )}
                   </div>
                   <section
                     className="jadera-proposal-summary jadera-proposal-review"
-                    hidden={!creating || step !== 5}
+                    hidden={!versionPage || step !== 5}
                   >
                     <ProposalSectionHeading
                       icon="clipboard"
                       title={"\u914d\u7f6e\u6458\u8981"}
                       description={
-                        "\u786e\u8ba4\u9879\u76ee\u3001\u7248\u672c\u8d44\u6599\u548c\u6210\u679c\u914d\u7f6e\uff0c\u518d\u521b\u5efa\u6807\u4e66\u3002"
+                        "\u786e\u8ba4\u672c\u7248\u914d\u7f6e\u3001\u8d44\u6599\u548c\u6210\u679c\u683c\u5f0f\u3002"
                       }
                     />
                     {creationIssues.length > 0 && (
@@ -1405,7 +1489,7 @@ export function ProposalSetupPage({
                         aria-labelledby="proposal-issues-title"
                       >
                         <p id="proposal-issues-title">
-                          {"\u521b\u5efa\u524d\u8bf7\u5b8c\u5584\u4ee5\u4e0b " +
+                          {"\u8bf7\u5b8c\u5584\u4ee5\u4e0b " +
                             creationIssues.length +
                             " \u9879"}
                         </p>
@@ -1416,16 +1500,7 @@ export function ProposalSetupPage({
                                 type="button"
                                 size="xl"
                                 variant="ghost"
-                                onClick={() => {
-                                  setStep(issue.step);
-                                  requestAnimationFrame(() =>
-                                    document
-                                      .getElementById(
-                                        `proposal-tab-${issue.step}`,
-                                      )
-                                      ?.focus(),
-                                  );
-                                }}
+                                onClick={() => void goToIssue(issue.step)}
                               >
                                 {creationSteps[issue.step - 1] +
                                   "\uff1a" +
@@ -1481,12 +1556,19 @@ export function ProposalSetupPage({
                       </dd>
                       <dt>{"\u9009\u7528\u8d44\u6599"}</dt>
                       <dd>
-                        {value.inputs.files.length +
+                        {existingFiles.length +
+                          value.inputs.files.length +
                           value.inputs.selections.length}
                         {" \u4efd"}
                         {inherited
                           ? " \u00b7 \u53e6\u7ee7\u627f\u524d\u5e8f\u8d44\u6599"
                           : ""}
+                      </dd>
+                      <dt>{"\u9875\u7709\u9875\u811a"}</dt>
+                      <dd>
+                        {value.version.pageFurniture?.source === "template"
+                          ? "\u6cbf\u7528\u6392\u7248\u6a21\u677f"
+                          : "\u672c\u7248\u914d\u7f6e\uff08\u5de6\uff0f\u4e2d\uff0f\u53f3\uff09"}
                       </dd>
                     </dl>
                     <p>
@@ -1497,9 +1579,6 @@ export function ProposalSetupPage({
                   </section>
                 </div>
               </fieldset>
-              {!creating && !headerActions && (
-                <footer className="jadera-setup-footer">{setupActions}</footer>
-              )}
             </form>
             <Dialog
               open={confirm}
@@ -1577,7 +1656,7 @@ export function ProposalSetupPage({
               <DialogContent width="lg" layout="spacious">
                 <DialogHeader>
                   <DialogTitle>
-                    {creating && step === 1
+                    {projectPage
                       ? "\u4e0a\u4f20\u62db\u6807\u6587\u4ef6"
                       : "\u6dfb\u52a0\u672c\u7248\u539f\u4ef6"}
                   </DialogTitle>
@@ -1587,7 +1666,7 @@ export function ProposalSetupPage({
                     }
                   </DialogDescription>
                 </DialogHeader>
-                {!(creating && step === 1) && (
+                {!projectPage && (
                   <Field orientation="labeled" labelWidth="sm">
                     <FieldLabel htmlFor={"proposal-setup-field-10"}>
                       {"\u6587\u4ef6\u7528\u9014"}
@@ -1674,7 +1753,7 @@ export function ProposalSetupPage({
                             ...bytes.subarray(i, i + 16384),
                           );
                         const files = [
-                          ...(creating && step === 1 && role === "tender"
+                          ...(projectPage && role === "tender"
                             ? value.inputs.files.filter(
                                 (f) => f.role !== "tender",
                               )
@@ -1700,7 +1779,7 @@ export function ProposalSetupPage({
                         change({ inputs: { ...value.inputs, files } });
                         setFile(undefined);
                         setFilePanel(false);
-                        if (creating && step === 1 && role === "tender")
+                        if (projectPage && role === "tender")
                           void extractTender(files.at(-1)!);
                       } catch (err) {
                         setFileError(
@@ -1711,7 +1790,7 @@ export function ProposalSetupPage({
                       }
                     }}
                   >
-                    {creating && step === 1 && role === "tender"
+                    {projectPage && role === "tender"
                       ? "\u4e0a\u4f20\u5e76\u63d0\u53d6\u4fe1\u606f"
                       : "\u52a0\u5165\u672c\u7248"}
                   </Button>
@@ -1875,7 +1954,7 @@ export function ProposalSetupPage({
             </Dialog>
           </ContentWidthContainer>
         </div>
-        {creating && (
+        {!projectOnly && (
           <footer className="jadera-setup-footer jadera-creation-footer">
             <ContentWidthContainer className="jadera-proposal-frame">
               {setupActions}
@@ -1883,7 +1962,7 @@ export function ProposalSetupPage({
           </footer>
         )}
       </main>
-      {(creating || projectOnly) && (
+      {projectForm && (
         <ProposalAutofillDock
           open={assistantOpen ?? localAssistantOpen}
           onClose={() => {
@@ -1901,310 +1980,4 @@ export function ProposalSetupPage({
     </div>
   );
 }
-export function ProposalDetailsPage({
-  project,
-  versions,
-  version,
-  selectedId,
-  onEditProject,
-  onEditVersion,
-  onCreateVersion,
-  onSelect,
-  onOpen,
-  onCancel,
-  onRetry,
-}: {
-  project: ProposalSnapshot;
-  onRetry?(id: string): Promise<void>;
-  versions: CompilationList;
-  version: VersionSnapshot;
-  selectedId: string;
-  onEditProject(): void;
-  onEditVersion(): void;
-  onCreateVersion(): void;
-  onSelect(id: string): void;
-  onOpen(id: string): void;
-  onCancel(): void;
-}) {
-  const [retrying, setRetrying] = useState(""),
-    [retryError, setRetryError] = useState("");
-  const info = project.value,
-    settings = {
-      ...version.value,
-      ...versionBidIdentity(version.value, version.projectSnapshot),
-    };
-  return (
-    <main className="jadera-proposal-page" data-page-scroll>
-      <ContentWidthContainer className="jadera-proposal-frame">
-        <ViewHeader
-          icon="file-text"
-          title={info.shortName || info.name}
-          description={[
-            info.number || "\u6807\u4e66\u9879\u76ee",
-            info.name !== info.shortName && info.shortName ? info.name : "",
-          ]
-            .filter(Boolean)
-            .join(" \u00b7 ")}
-          action={
-            <Button variant="ghost" onClick={onCancel}>
-              <Icon name="arrow-left" size="sm" />
-              {"\u8fd4\u56de"}
-            </Button>
-          }
-        />
-        <div className="jadera-proposal-layout">
-          <div className="jadera-proposal-fields">
-            <section className="jadera-setup-section">
-              <header>
-                <h2>{"\u9879\u76ee\u4fe1\u606f"}</h2>
-                <Button
-                  variant="ghost"
-                  disabled={project.archived}
-                  onClick={onEditProject}
-                >
-                  {"\u7f16\u8f91"}
-                </Button>
-              </header>
-              <dl className="jadera-proposal-readonly">
-                {(
-                  [
-                    "number",
-                    "name",
-                    "shortName",
-                    "tenderNumber",
-                    "customer",
-                    "deadline",
-                    "description",
-                  ] as const
-                ).map((key) => (
-                  <div key={key}>
-                    <dt>{fieldLabels[key]}</dt>
-                    <dd>
-                      {(key === "deadline" && info[key]
-                        ? new Date(info[key]).toLocaleString("zh-CN", {
-                            hour12: false,
-                          })
-                        : info[key]) || "\u672a\u586b\u5199"}
-                    </dd>
-                  </div>
-                ))}
-                <div>
-                  <dt>{"\u603b\u8d1f\u8d23\u4eba"}</dt>
-                  <dd>{project.owner?.name || "\u672a\u8bb0\u5f55"}</dd>
-                </div>
-              </dl>
-            </section>
-            <section className="jadera-setup-section">
-              <header>
-                <h2>
-                  {"\u7f16\u5236\u7248\u672c "}
-                  <small>{versions.items.length}</small>
-                </h2>
-                <Button
-                  variant="ghost"
-                  disabled={project.archived}
-                  onClick={onCreateVersion}
-                >
-                  <Icon name="plus" size="sm" />
-                  {"\u65b0\u5efa\u7248\u672c"}
-                </Button>
-              </header>
-              {retryError && <p role="alert">{retryError}</p>}
-              <div className="jadera-proposal-version-list">
-                {versions.items.map((item) => (
-                  <div
-                    key={item.id}
-                    data-selected={item.id === selectedId || undefined}
-                  >
-                    <Button
-                      variant="ghost"
-                      onClick={() => onSelect(item.id)}
-                      disabled={item.state !== "ready"}
-                    >
-                      <Icon name="file-text" size="sm" />
-                      <span>
-                        <strong>{item.label}</strong>
-                        <small>
-                          V{String(item.number).padStart(2, "0")}
-                          {" \u00b7 "}
-                          {new Date(item.createdAt).toLocaleString("zh-CN", {
-                            hour12: false,
-                          })}
-                          {item.state !== "ready"
-                            ? " \u00b7 \u521d\u59cb\u5316\u5f85\u91cd\u8bd5"
-                            : ""}
-                        </small>
-                      </span>
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={async () => {
-                        if (item.state === "ready") {
-                          onOpen(item.id);
-                          return;
-                        }
-                        if (onRetry) {
-                          setRetrying(item.id);
-                          setRetryError("");
-                          try {
-                            await onRetry(item.id);
-                          } catch (error) {
-                            setRetryError(
-                              error instanceof Error
-                                ? error.message
-                                : "\u91cd\u8bd5\u672a\u5b8c\u6210",
-                            );
-                          } finally {
-                            setRetrying("");
-                          }
-                        }
-                      }}
-                      disabled={
-                        !!retrying || (item.state !== "ready" && !onRetry)
-                      }
-                    >
-                      {item.state === "ready"
-                        ? "\u8fdb\u5165\u7f16\u5236"
-                        : retrying === item.id
-                          ? "\u6b63\u5728\u91cd\u8bd5"
-                          : "\u91cd\u8bd5\u521d\u59cb\u5316"}
-                      <Icon name="arrow-right" size="sm" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </section>
-            <section className="jadera-setup-section">
-              <header>
-                <h2>
-                  {"\u7248\u672c\u914d\u7f6e "}
-                  <small>{settings.label}</small>
-                </h2>
-                <Button
-                  variant="ghost"
-                  disabled={project.archived}
-                  onClick={onEditVersion}
-                >
-                  {"\u7f16\u8f91"}
-                </Button>
-              </header>
-              <dl className="jadera-proposal-readonly">
-                {[
-                  [
-                    "\u7248\u672c\u8d1f\u8d23\u4eba",
-                    version.owner?.name || "\u672a\u8bb0\u5f55",
-                  ],
-                  [
-                    "\u6295\u6807\u4e3b\u4f53",
-                    settings.bidder || "\u672a\u586b\u5199",
-                  ],
-                  [
-                    "\u6388\u6743\u4ee3\u8868",
-                    settings.authorizedRepresentative || "\u672a\u586b\u5199",
-                  ],
-                  [
-                    "\u54cd\u5e94\u6807\u5305\uff0f\u8303\u56f4",
-                    settings.lot || "\u5168\u90e8\u6807\u5305",
-                  ],
-                  [
-                    "\u6807\u4e66\u7c7b\u578b",
-                    {
-                      combined: "\u7efc\u5408\u6807",
-                      technical: "\u6280\u672f\u6807",
-                      commercial: "\u5546\u52a1\u6807",
-                    }[settings.requirements.volume],
-                  ],
-                  [
-                    "\u76ee\u6807\u9875\u6570",
-                    settings.requirements.pages + " \u9875",
-                  ],
-                  [
-                    "\u8d28\u91cf\u76ee\u6807",
-                    {
-                      low: "\u8f83\u4f4e",
-                      normal: "\u6807\u51c6",
-                      high: "\u8f83\u9ad8",
-                      "very-high": "\u66f4\u9ad8",
-                    }[settings.requirements.quality],
-                  ],
-                  [
-                    "\u56fe\u8868\u5bc6\u5ea6",
-                    {
-                      none: "\u6587\u5b57\u4e3a\u4e3b",
-                      selective: "\u9002\u91cf\u56fe\u8868",
-                      rich: "\u4e30\u5bcc\u56fe\u8868",
-                    }[settings.requirements.figures],
-                  ],
-                  [
-                    "\u4f9b\u5e94\u5546\u5448\u73b0",
-                    SUPPLIER_MODE_LABELS[
-                      supplierMode(settings.requirements.mode)
-                    ],
-                  ],
-                  [
-                    "\u4f9b\u5e94\u65b9\u4e0e\u5206\u5de5",
-                    settings.requirements.providers,
-                  ],
-                  ["\u7f16\u5199\u8981\u6c42", settings.requirements.brief],
-                  [
-                    "\u6210\u679c\u540d\u79f0",
-                    settings.title || version.projectSnapshot.name,
-                  ],
-                  [
-                    "\u9875\u7709\u6587\u4ef6\u540d\u79f0",
-                    settings.documentName || "\u6295\u6807\u6587\u4ef6",
-                  ],
-                ].map(([label, text]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{text || "\u672a\u586b\u5199"}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          </div>
-          <aside className="jadera-proposal-summary">
-            <h2>{"\u672c\u7248\u8d44\u6599"}</h2>
-            <ul className="jadera-setup-inputs">
-              {version.files.map((f) => (
-                <li key={f.id}>
-                  <Icon name="file-text" size="sm" />
-                  <span>
-                    {f.name}
-                    <small>
-                      {roleLabels[f.role as keyof typeof roleLabels] ||
-                        "\u672c\u7248\u539f\u4ef6"}
-                    </small>
-                  </span>
-                </li>
-              ))}
-              {version.selections.map((r) => (
-                <li key={r.id}>
-                  <Icon name="file-text" size="sm" />
-                  <span>
-                    {r.name}
-                    <small>
-                      {"\u56fa\u5b9a\u7248\u672c v"}
-                      {r.version}
-                    </small>
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {!version.files.length && !version.selections.length && (
-              <p>{"\u5c1a\u672a\u9009\u7528\u8d44\u6599"}</p>
-            )}
-            <Button variant="outline" onClick={() => onOpen(selectedId)}>
-              {"\u8fdb\u5165\u5f53\u524d\u7248\u672c"}
-            </Button>
-            <p>
-              {
-                "\u6bcf\u4e2a\u7248\u672c\u72ec\u7acb\u4fdd\u5b58\u7f16\u5199\u914d\u7f6e\u3001\u8d44\u6599\u4f9d\u636e\u3001\u6b63\u6587\u548c\u6210\u679c\u3002"
-              }
-            </p>
-          </aside>
-        </div>
-      </ContentWidthContainer>
-    </main>
-  );
-}
+export { ProposalDetailsPage } from "./proposal-overview";

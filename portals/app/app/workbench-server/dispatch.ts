@@ -17,6 +17,7 @@ import { managedResource, updateResource, importResource, resourceReferences } f
 import { resourceTypes, changeResourceTypes, rememberResourceMember, resourceMembers } from "./resource-configuration";
 import { allowChatTurn } from "../chat/rate-limit";
 import {createProposal,proposalDraft,projectConfiguration,saveProjectConfiguration,versionConfiguration,saveVersionConfiguration,reserveProposalNumber} from "./proposal-configuration";
+import { proposalOverview } from "./proposal-overview";
 import { WorkbenchError, type WorkbenchAccess } from "./identity";
 
 // --- Explicit request and response boundary -------------------------------
@@ -321,7 +322,7 @@ export async function dispatch(
 
   const projectPath = rest.join("/");
   const allowed = [
-    /^(?:project|grants|bindings|tool-policy|context|audit|archive|restore|export|state-request|state|files|library|library-selection|readings|jobs|tasks|renders|compilations|compilation-brief|project-configuration|version-configuration)$/,
+    /^(?:project|grants|bindings|tool-policy|context|audit|archive|restore|export|state-request|state|files|library|library-selection|readings|jobs|tasks|renders|compilations|compilation-brief|project-configuration|version-configuration|proposal-overview)$/,
     /^documents\/[A-Za-z0-9_-]{1,80}$/,
     /^files\/[A-Za-z0-9_-]{1,100}$/,
     /^project\/transition$/,
@@ -382,6 +383,7 @@ const projectHandlers: Record<
   string,
   (context: ProjectRequest) => Promise<Response>
 > = {
+  "proposal-overview": async ({ service, pid, method }) => method === "GET" ? json(await proposalOverview(service, pid)) : missing(),
   "project-configuration": async({service,pid,method,request,access})=>{if(method==="GET")return json(await projectConfiguration(service,pid));if(method==="PUT"){const body=await jsonBody(request);return json(await service.configurationMutation(()=>saveProjectConfiguration(service,pid,body.value,int(body,"revision"),access.principal)));}return missing();},
   "version-configuration": async({service,pid,method,request,access})=>{if(method==="GET")return json(await versionConfiguration(service,pid));if(method==="PUT"){const body=await jsonBody(request,30*1024*1024);return json(await service.configurationMutation(()=>saveVersionConfiguration(service,pid,body,access.principal)));}return missing();},
   project: projectRequest,
