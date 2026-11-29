@@ -8,6 +8,10 @@ navigation guards. All product suites/types, desktop artifact and governance pas
 Windows standalone symlink permissions require Linux CI build acceptance. Real
 configured-furniture Writer/DOCX/PDF regression is included in the Docker build.
 Template selector now spans two columns. Retain production data; no SQL/env changes.
+Latest owner review: explicit project-create entry ignores restored version tabs;
+version identity has a leading two-line icon, and row hover/focus includes the
+more-action button. Updated the running preview and offline kit; DOM/CSS flow,
+shared/Web types, eight DS checks and kit verification pass.
 
 Local 2026-11-29 current review: template is again a DS Card titled Template layout;
 field label Template selection, selector aligned/sized to the first furniture

@@ -26,6 +26,9 @@ operations. No database migration is planned.
 
 Owner review during the audit: template selection spans two content columns,
 aligned with the project-name input and page-format control. Include it in release.
+The catalog create action explicitly opens project creation, including when a
+saved version draft or preview tab is present. Version identity has a leading
+document icon spanning its two lines; row hover/focus also highlights more actions.
 
 - Audit: complete for the registered creation/overview scope.
 - Fixes and local verification: complete; formal Linux artifact/layout gates follow.

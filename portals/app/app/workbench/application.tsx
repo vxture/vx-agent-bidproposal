@@ -752,7 +752,7 @@ function Workspace({ access }: { access: AccessState }) {
                 catalog={catalog}
                 currentId={lastProject}
                 onOpen={(id) => navigate("#projects/"+id)}
-                onCreate={()=>navigate("#projects/new")}
+                onCreate={()=>navigate("#projects/new/project")}
                 onCatalog={() => navigate("#projects")}
                 onReload={() => void reload()}
                 onContinue={

@@ -85,6 +85,15 @@
   justify-content: flex-start;
   line-height: 20px;
 }
+.jadera-overview-version-summary {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.jadera-overview-version-icon {
+  color: var(--muted-foreground);
+}
 .jadera-overview-version-identity {
   display: flex;
   flex-direction: column;
@@ -163,6 +172,11 @@
   background: var(--primary);
   color: var(--primary-foreground);
   border-color: var(--primary);
+}
+.jadera-overview-version-row:is(:hover, :focus-within)
+  .jadera-overview-more-action:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-foreground);
 }
 .jadera-overview-cell-label {
   display: none;

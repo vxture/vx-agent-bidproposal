@@ -57,6 +57,7 @@ function OverviewActionMenu({
         <Button
           variant="ghost"
           size="icon-xl"
+          className="jadera-overview-more-action"
           aria-label={label}
           disabled={disabled}
         >
@@ -291,8 +292,24 @@ export function ProposalDetailsPage({
           "\u6587\u4ef6\u540d\u79f0",
           settings.documentName || "\u6295\u6807\u6587\u4ef6",
         ],
-        ["\u9875\u7709\u9875\u811a", settings.pageFurniture?.source === "custom" ? "\u672c\u7248\u914d\u7f6e\uff08\u5de6\uff0f\u4e2d\uff0f\u53f3\uff09" : "\u6cbf\u7528\u6a21\u677f\u6216\u6807\u51c6\u6837\u5f0f"],
-        ...(settings.pageFurniture?.source === "custom" ? [["\u9875\u7801\u6837\u5f0f", {page:"\u7b2c X \u9875","page-total":"\u7b2c X \u9875 / \u5171 XX \u9875",fraction:"X / XX"}[settings.pageFurniture.pageNumberFormat]]] : []),
+        [
+          "\u9875\u7709\u9875\u811a",
+          settings.pageFurniture?.source === "custom"
+            ? "\u672c\u7248\u914d\u7f6e\uff08\u5de6\uff0f\u4e2d\uff0f\u53f3\uff09"
+            : "\u6cbf\u7528\u6a21\u677f\u6216\u6807\u51c6\u6837\u5f0f",
+        ],
+        ...(settings.pageFurniture?.source === "custom"
+          ? [
+              [
+                "\u9875\u7801\u6837\u5f0f",
+                {
+                  page: "\u7b2c X \u9875",
+                  "page-total": "\u7b2c X \u9875 / \u5171 XX \u9875",
+                  fraction: "X / XX",
+                }[settings.pageFurniture.pageNumberFormat],
+              ],
+            ]
+          : []),
       ] as const)
     : [];
   return (
@@ -468,22 +485,31 @@ export function ProposalDetailsPage({
                           {String(item.number).padStart(2, "0")}
                         </TableCell>
                         <TableCell>
-                          <div className="jadera-overview-version-identity">
-                            <Button
-                              id={"proposal-version-" + item.number}
-                              variant="ghost"
-                              size="xl"
-                              className="jadera-overview-version-title"
-                              disabled={!ready}
-                              aria-label={
-                                "\u67e5\u770b\u7248\u672c\uff1a" + name
-                              }
-                              onClick={() => onSelect(item.id, "configuration")}
-                            >
-                              <span>{name}</span>
-                            </Button>
+                          <div className="jadera-overview-version-summary">
+                            <Icon
+                              name="file-text"
+                              size="2xl"
+                              className="jadera-overview-version-icon"
+                            />
+                            <div className="jadera-overview-version-identity">
+                              <Button
+                                id={"proposal-version-" + item.number}
+                                variant="ghost"
+                                size="xl"
+                                className="jadera-overview-version-title"
+                                disabled={!ready}
+                                aria-label={
+                                  "\u67e5\u770b\u7248\u672c\uff1a" + name
+                                }
+                                onClick={() =>
+                                  onSelect(item.id, "configuration")
+                                }
+                              >
+                                <span>{name}</span>
+                              </Button>
 
-                            <ResourcePersonLabel person={entry?.owner} />
+                              <ResourcePersonLabel person={entry?.owner} />
+                            </div>
                           </div>
                         </TableCell>
                         <TableCell>
