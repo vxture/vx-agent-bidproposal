@@ -1,5 +1,9 @@
 # Agent entry point
 
+Owner correction2026-11-30: left DS navigation is independent. Remove the
+extra horizontal divider below its top controls; do not reintroduce it for
+alignment with content headers.
+
 W2 surface correction2026-11-30: owner rejected global brand tint on content
 headers. Keep48px geometry; center uses DS background surface, tasks/materials
 and Xiaoyu use card surface, navigation band inherits its sidebar. Shared

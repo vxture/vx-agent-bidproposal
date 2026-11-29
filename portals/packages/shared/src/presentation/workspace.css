@@ -198,7 +198,6 @@
   margin-inline: calc(-1 * var(--shell-sidebar-inset));
   padding-inline: calc(var(--shell-sidebar-inset) + var(--shell-sidebar-inner-inset));
   padding-block: 0;
-  border-bottom: var(--border-width-thin) solid var(--border);
 }
 .jadera-workflow-navigation [data-slot="shell-sidebar-nav"] > div:first-child > div {
   width: 100%;

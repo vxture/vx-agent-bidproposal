@@ -117,4 +117,5 @@ chrome color. The workflow header uses DS background surface; task/material and
 Xiaoyu headers use card surface to match their panels. The sidebar top band
 inherits its sidebar surface. Shared header geometry must not apply the global
 header's brand tint or sticky shadow. Global chrome and content cards retain
-their existing colors.
+their existing colors. The left navigation is an independent DS surface; do
+not extend a content-header divider across its top control band.
