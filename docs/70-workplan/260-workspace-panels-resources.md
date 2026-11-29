@@ -29,6 +29,11 @@ Owner identity follow-up: version secondary information explicitly shows the
 Owner label before the avatar and display name. Keep it on one line; the leading
 version icon remains centered across both lines with internal/outer breathing room.
 This presentation-only refinement is reviewed in the existing local preview.
+Further owner review: place volume/type and the real current workflow stage beside
+the version title as DS badges. Widen the version column and icon/title gap; keep
+requirements scoped to response range, quality and pages. On narrower layouts the
+version identity spans the available business columns rather than sharing a tight
+row with requirements. Retain owner labeling and the separate six-part progress.
 
 The list uses shared DS Table/Checkbox/TableTitleCell pieces. The index and
 checkbox occupy the same64px cell; hover/focus reveals selection, checked rows
