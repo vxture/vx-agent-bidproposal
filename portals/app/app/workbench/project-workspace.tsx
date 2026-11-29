@@ -104,6 +104,7 @@ export function ProjectWorkspace({
       <div className="jadera-business-column">
         <ShellHeader
           height="md"
+          surface="background"
           className="jadera-project-context jadera-dock-header"
           leading={
             workflowContext || (
@@ -248,6 +249,7 @@ export function ProjectWorkspace({
         <ShellDock mode="narrow" className="jadera-context-dock">
           <ShellHeader
             height="md"
+            surface="card"
             className="jadera-dock-header"
             leading={
               <Tabs value={rightTab} onValueChange={setRightTab}>

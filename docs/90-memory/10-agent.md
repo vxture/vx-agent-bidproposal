@@ -1,5 +1,11 @@
 # Agent entry point
 
+W2 surface correction2026-11-30: owner rejected global brand tint on content
+headers. Keep48px geometry; center uses DS background surface, tasks/materials
+and Xiaoyu use card surface, navigation band inherits its sidebar. Shared
+header class has no brand fill/sticky shadow. Global header and body/card
+palette are unchanged. Six-route/panel DOM checks pass; no publication.
+
 W2 header refinement2026-11-30: owner chose48px, single row and no redundant
 titles. Center now uses DS ShellHeader md across the full business column;
 body width preference stays separate. Retain DS ShellSidebarNav and align only

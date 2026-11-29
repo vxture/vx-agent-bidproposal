@@ -24,7 +24,7 @@
   flex-wrap: nowrap;
   padding-inline: 16px;
   gap: 8px;
-  background: color-mix(in srgb, var(--primary) 4%, var(--background));
+  box-shadow: none;
   border-bottom: var(--border-width-thin) solid var(--border);
 }
 .jadera-dock-header > div:first-child {
@@ -198,7 +198,6 @@
   margin-inline: calc(-1 * var(--shell-sidebar-inset));
   padding-inline: calc(var(--shell-sidebar-inset) + var(--shell-sidebar-inner-inset));
   padding-block: 0;
-  background: color-mix(in srgb, var(--primary) 4%, var(--background));
   border-bottom: var(--border-width-thin) solid var(--border);
 }
 .jadera-workflow-navigation [data-slot="shell-sidebar-nav"] > div:first-child > div {

@@ -214,6 +214,7 @@ export function AssistantDock({
         >
           <ShellHeader
             height="md"
+            surface="card"
             className="jadera-dock-header"
             leading={
               <div className="jadera-ai-title">

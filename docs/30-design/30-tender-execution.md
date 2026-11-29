@@ -111,3 +111,10 @@ keep source, history and different document sections distinguishable. The
 existing DS navigation remains responsible for links, collapse and keyboard
 behavior; its top control geometry aligns with the same header baseline at all
 densities without cloning the navigation.
+
+Owner surface correction2026-11-30: matching geometry does not imply matching
+chrome color. The workflow header uses DS background surface; task/material and
+Xiaoyu headers use card surface to match their panels. The sidebar top band
+inherits its sidebar surface. Shared header geometry must not apply the global
+header's brand tint or sticky shadow. Global chrome and content cards retain
+their existing colors.
