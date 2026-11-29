@@ -212,12 +212,14 @@ function Workspace({
   const parts = effectiveHash.split("/"),
     projectId = parts[0] === "#ws" ? parts[1] : undefined;
   const compilation = useCompilations(projectId);
-  const versionLabel = compilation.data?.items.find((item) => item.id === projectId)?.label;
+  const currentVersion = compilation.data?.items.find((item) => item.id === projectId);
+  const versionLabel = currentVersion?.label;
   const logicalProjectId = compilation.data?.rootId ?? projectId;
   const projectArchived = !!projects.find((project) => project.id === logicalProjectId)?.archivedAt;
   const projectName =
     compilation.data?.projectName ||
     projects.find((project) => project.id === logicalProjectId)?.name;
+  const projectShortName = projects.find((project) => project.id === logicalProjectId)?.shortName;
   const tab: TabId =
     parts[2] === "context" ||
     parts[2] === "tasks" ||
@@ -649,7 +651,9 @@ function Workspace({
                     <WritingContext
                       section={section}
                       name={projectName || "\u6807\u4e66\u9879\u76ee"}
+                      shortName={projectShortName}
                       versionLabel={versionLabel}
+                      versionNumber={currentVersion?.number}
                       onProjects={() => navigate("#projects")}
                     />
                   ) : undefined

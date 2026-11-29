@@ -1,5 +1,15 @@
 # Agent entry point
 
+W2 header refinement2026-11-30: owner chose48px, single row and no redundant
+titles. Center now uses DS ShellHeader md across the full business column;
+body width preference stays separate. Retain DS ShellSidebarNav and align only
+its top control band. Show real shortName/numbered version, one truthful state,
+one optional metric and Xiaoyu requests. Hide optional copy instead of wrapping.
+Table/summary headings reduced; distinct source/history/warning sections remain.
+373 app tests and app/shared types pass; six-route DOM navigation, menu keyboard
+and sidebar/assistant controls pass. Visual acceptance and W2 publication remain
+pending. No production change; continue W2 only.
+
 W2 layout checkpoint2026-11-30: fixed context now combines stage/project/version
 and live facts; remove duplicate heading/ordinary notice/mission card. One
 flex-column body scroller and outside footer; task/material entry belongs to

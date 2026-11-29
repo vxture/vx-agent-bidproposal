@@ -102,29 +102,30 @@ export function ProjectWorkspace({
   return (
     <div className="jadera-project-workspace" ref={region.ref} data-context-drawer={drawer}>
       <div className="jadera-business-column">
-        <ContentWidthContainer className="jadera-center-content">
-          <header className="jadera-project-context" data-workflow={!!workflowContext || undefined}>
-            {workflowContext || (
-              <>
+        <ShellHeader
+          height="md"
+          className="jadera-project-context jadera-dock-header"
+          leading={
+            workflowContext || (
+              <div className="jadera-project-identity">
                 <Button size="xl" variant="ghost" onClick={() => onNavigate("#projects")}>
                   {"\u6807\u4e66\u9879\u76ee"}
                 </Button>
                 <Icon name="chevron-right" size="xs" />
                 <strong>{name}</strong>
                 {versionLabel && <span className="jadera-context-version">{versionLabel}</span>}
-              </>
-            )}
+              </div>
+            )
+          }
+          trailing={
             <div className="jadera-project-context-actions">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
+                  <ShellIconButton
+                    icon="dots-three"
                     disabled={operationBusy}
-                    aria-label={"\u9879\u76ee\u64cd\u4f5c"}
-                  >
-                    <span>{"\u9879\u76ee\u64cd\u4f5c"}</span>
-                    <Icon name="chevron-down" size="xs" />
-                  </Button>
+                    label={"\u9879\u76ee\u64cd\u4f5c"}
+                  />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {onEditProject && (
@@ -188,7 +189,9 @@ export function ProjectWorkspace({
                 />
               )}
             </div>
-          </header>
+          }
+        />
+        <ContentWidthContainer className="jadera-center-content">
           {renaming && onRename && (
             <NameDialog
               title={"\u91cd\u547d\u540d\u9879\u76ee"}

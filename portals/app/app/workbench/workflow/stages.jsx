@@ -62,9 +62,12 @@ export function Field({ label, children }) {
 }
 export function Block({ title, action, children }) {
   return (
-    <Card className="jadera-writing-block">
-      <SectionHeader title={title} divider={false} action={action} />
+    <Card
+      className={"jadera-writing-block" + (!title && action ? " jadera-writing-block-summary" : "")}
+    >
+      {title ? <SectionHeader title={title} divider={false} action={action} /> : null}
       <div>{children}</div>
+      {!title && action ? action : null}
     </Card>
   );
 }
@@ -639,7 +642,6 @@ function Planning({ session, model }) {
   return (
     <>
       <Block
-        title={"\u672c\u7248\u914d\u7f6e"}
         action={
           <Button size="xl" variant="secondary" onClick={() => session.runtime.configure()}>
             {"\u7f16\u8f91\u7248\u672c\u914d\u7f6e"}
@@ -1118,7 +1120,7 @@ function Review({ session, model }) {
         busy={session.snapshot.busy}
         onControl={(kind) => session.action("control", kind)}
       />
-      <Block title={"\u5ba1\u6838\u7ed3\u679c"}>
+      <Block>
         {review.reports.length ? (
           review.reports.map((report) => (
             <section key={report.chapterId}>
@@ -1255,7 +1257,6 @@ function Delivery({ session, model }) {
   return (
     <>
       <Block
-        title={"\u6210\u679c\u4fe1\u606f"}
         action={
           <Button size="xl" variant="secondary" onClick={() => session.runtime.configure()}>
             {"\u7f16\u8f91\u6210\u679c\u914d\u7f6e"}
@@ -1497,7 +1498,12 @@ export function WritingStagePage({ stage }) {
     section: stage,
     status: snapshot.status,
     controls,
-    saveState: snapshot.error && snapshot.dirty ? "error" : snapshot.busy ? "saving" : "saved",
+    saveState:
+      snapshot.error && snapshot.dirty
+        ? "error"
+        : snapshot.busy && snapshot.dirty
+          ? "saving"
+          : "saved",
     unsaved: snapshot.dirty,
   };
   const action = (id) =>

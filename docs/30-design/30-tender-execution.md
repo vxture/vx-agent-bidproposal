@@ -97,5 +97,17 @@ confirmed requirement counts. Both link human requests to Xiaoyu. Later stages
 use their existing validity/recovery projections. Do not repeat the stage title,
 ordinary notice or a mission card above the working surface. Important stale or
 unavailable warnings remain visible with recovery. The header and bottom action
-row sit outside one flex-sized content scroller. Narrow containers reflow the
-same context into two compact rows; they do not add nested page scrollers.
+row sit outside one flex-sized content scroller.
+
+Owner refinement2026-11-30: the header uses DS ShellHeader md (48px) in one
+unwrapped row. Show stage identity, the real project short name, numbered version,
+one current state, at most one stage metric, human requests when present and
+compact project/material actions. Merge execution/validity into one honest state;
+stale/unavailable states take precedence. Hide the optional metric before
+truncating project copy; retain version identity, state and human requests. Do
+not expand header height in narrow containers. Normal descriptions belong to
+empty content or tooltips. Remove headings that merely repeat the page/table;
+keep source, history and different document sections distinguishable. The
+existing DS navigation remains responsible for links, collapse and keyboard
+behavior; its top control geometry aligns with the same header baseline at all
+densities without cloning the navigation.

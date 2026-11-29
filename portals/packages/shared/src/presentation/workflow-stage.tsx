@@ -14,27 +14,46 @@ export interface WorkflowPresentation {
 }
 const stateLabels = {
   pending: "\u5f85\u5f00\u59cb",
-  active: "\u5f85\u5904\u7406",
+  active: "\u8fdb\u884c\u4e2d",
   blocked: "\u9700\u5904\u7406",
   complete: "\u5df2\u5b8c\u6210",
 };
 const executionLabels = {
   idle: "",
-  running: "\u540e\u53f0\u8fd0\u884c\u4e2d",
-  waiting: "\u4efb\u52a1\u7b49\u5f85\u786e\u8ba4",
-  paused: "\u4efb\u52a1\u5df2\u6682\u505c",
-  error: "\u4efb\u52a1\u9700\u91cd\u8bd5",
+  running: "\u5904\u7406\u4e2d",
+  waiting: "\u5f85\u4f60\u5904\u7406",
+  paused: "\u5df2\u6682\u505c",
+  error: "\u9700\u91cd\u8bd5",
 };
 type CurrentStage = WorkflowStatus["items"][number];
 function StageState({ current, label }: { current?: CurrentStage; label?: string }) {
+  const state = current?.unavailable
+    ? "\u72b6\u6001\u5f85\u6838\u5bf9"
+    : current?.stale
+      ? "\u9700\u66f4\u65b0"
+      : label ||
+        (current?.execution && current.execution !== "idle"
+          ? executionLabels[current.execution]
+          : current
+            ? stateLabels[current.state]
+            : "\u6b63\u5728\u6838\u5bf9");
   return (
     <span className="jadera-workflow-state">
-      <Badge variant="secondary" title={current?.reason}>
-        {label || (current ? stateLabels[current.state] : "\u6b63\u5728\u6838\u5bf9")}
+      <Badge
+        variant="secondary"
+        data-workflow-state
+        title={[
+          current?.reason,
+          current?.historicalCompletedAt
+            ? "\u4e0a\u6b21\u5b8c\u6210\uff1a" +
+              new Date(current.historicalCompletedAt).toLocaleString("zh-CN")
+            : "",
+        ]
+          .filter(Boolean)
+          .join("\n")}
+      >
+        {state}
       </Badge>
-      {!label && current?.execution && current.execution !== "idle" ? (
-        <Badge variant="secondary">{executionLabels[current.execution]}</Badge>
-      ) : null}
     </span>
   );
 }
@@ -43,18 +62,24 @@ function StageState({ current, label }: { current?: CurrentStage; label?: string
 export function WorkflowContext({
   section,
   name,
+  shortName,
   versionLabel,
+  versionNumber,
   status,
   statusLabel,
   summary,
+  requests,
   onProjects,
 }: {
   section: string;
   name: string;
+  shortName?: string;
   versionLabel?: string;
+  versionNumber?: number;
   status?: WorkflowStatus;
   statusLabel?: string;
   summary?: ReactNode;
+  requests?: ReactNode;
   onProjects(): void;
 }) {
   const index = Math.max(
@@ -63,41 +88,33 @@ export function WorkflowContext({
   );
   const stage = WORKFLOW_STAGES[index]!;
   const current = status?.items.find((s) => s.id === section);
+  const version = [versionNumber ? "V" + String(versionNumber).padStart(2, "0") : "", versionLabel]
+    .filter(Boolean)
+    .join(" \u00b7 ");
   return (
-    <>
-      <div className="jadera-workflow-context-identity" data-workflow-context={stage.id}>
-        <span className="jadera-workflow-context-icon">
-          <Icon name={workflowStageIcons[index]} size="lg" />
-        </span>
-        <div>
-          <div className="jadera-workflow-context-title">
-            <h1 title={stage.description}>{stage.label}</h1>
-            <StageState current={current} label={statusLabel} />
-          </div>
-          <div className="jadera-workflow-context-project">
-            <button type="button" onClick={onProjects} title={name}>
-              {name}
-            </button>
-            {versionLabel ? <span title={versionLabel}>{versionLabel}</span> : null}
-          </div>
+    <div className="jadera-workflow-context" data-workflow-context={stage.id}>
+      <div className="jadera-workflow-context-identity">
+        <div className="jadera-workflow-context-title" title={stage.label}>
+          <Icon name={workflowStageIcons[index]} size="sm" />
+          <h1 title={stage.description}>{stage.label}</h1>
         </div>
+        <div className="jadera-workflow-context-project">
+          <button type="button" onClick={onProjects} title={name}>
+            {shortName || name}
+          </button>
+        </div>
+        {version ? (
+          <span className="jadera-workflow-context-version" title={name + "\n" + version}>
+            {version}
+          </span>
+        ) : null}
       </div>
-      <div className="jadera-workflow-context-summary" aria-live="polite">
-        {summary ?? (
-          <>
-            <span className="jadera-workflow-context-reason" title={current?.reason}>
-              {current?.reason || "\u6b63\u5728\u8bfb\u53d6\u672c\u7248\u8fdb\u5c55"}
-            </span>
-            {current && current.count > 0 ? (
-              <span>
-                {"\u5f85\u5904\u7406 "}
-                <strong>{current.count}</strong>
-              </span>
-            ) : null}
-          </>
-        )}
+      <div className="jadera-workflow-context-progress" aria-live="polite">
+        <StageState current={current} label={statusLabel} />
+        {summary ? <span className="jadera-workflow-context-summary">{summary}</span> : null}
       </div>
-    </>
+      {requests ? <div className="jadera-workflow-context-requests">{requests}</div> : null}
+    </div>
   );
 }
 export function WorkflowStage({
@@ -183,7 +200,7 @@ export function WorkflowStage({
                 ? "\u6b63\u5728\u4fdd\u5b58\u2026"
                 : current?.stale
                   ? "\u5df2\u6709\u6b63\u6587\u4e0e\u5386\u53f2\u6210\u679c\u4fdd\u7559"
-                  : "\u5f53\u524d\u7f16\u5236\u7248\u672c"}
+                  : ""}
         </span>
         {presentation?.saveState === "error" ? (
           <Button size="xl" variant="secondary" onClick={() => onAction("workflow-save-retry")}>

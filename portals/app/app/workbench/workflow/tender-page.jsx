@@ -21,6 +21,7 @@ import {
 } from "@vxture/design-system";
 import { useWritingWorkspace } from "./provider";
 import { WorkflowContext } from "@bidproposal/shared/presentation";
+import { workflowContextFacts } from "./context-facts.mjs";
 
 const words = {
   start: "\u5f00\u59cb\u81ea\u52a8\u5904\u7406",
@@ -210,63 +211,33 @@ export function TenderAssistant() {
     </section>
   );
 }
-export function WritingContext({ section, name, versionLabel, onProjects }) {
+export function WritingContext({
+  section,
+  name,
+  shortName,
+  versionLabel,
+  versionNumber,
+  onProjects,
+}) {
   const context = useWritingWorkspace();
-  const data = context?.session.tender;
-  const tenderStage = ["analysis", "requirements"].includes(section);
-  const run = data?.run;
-  const files = (run?.files || data?.basis.files || []).filter(
-    (f) => !f.excluded && !f.reference && !["template", "reference"].includes(f.role),
-  );
-  const effective =
-    data?.requirements.filter((r) => !r.structure || r.structure.state === "active") || [];
-  const issues = run?.issues.filter((i) => i.state === "open") || [];
+  const facts = workflowContextFacts(section, context?.session);
   return (
     <WorkflowContext
       section={section}
       name={name}
+      shortName={shortName}
       versionLabel={versionLabel}
+      versionNumber={versionNumber}
       onProjects={onProjects}
       status={context?.snapshot.status}
-      statusLabel={tenderStage && run ? label(run.state) : undefined}
-      summary={
-        tenderStage && data ? (
-          <>
-            {run?.state === "running" ? (
-              <span className="jadera-tender-phase" data-running>
-                <Icon name="sparkle" size="xs" />
-                {label(run.phase)}
-              </span>
-            ) : null}
-            {section === "analysis" ? (
-              <span>
-                {"\u5df2\u6838\u9a8c "}
-                <strong>
-                  {files.filter((f) => f.state === "verified").length}/{files.length}
-                </strong>
-              </span>
-            ) : (
-              <span>
-                {"\u6709\u6548\u9700\u6c42 "}
-                <strong>{effective.length}</strong>
-              </span>
-            )}
-            <span>
-              {section === "analysis" ? "\u9700\u6c42 " : "\u5df2\u786e\u8ba4 "}
-              <strong>
-                {section === "analysis"
-                  ? effective.length
-                  : effective.filter((r) => r.confirmed).length}
-              </strong>
-            </span>
-            {issues.length ? (
-              <Button size="xl" variant="secondary" onClick={openAssistant}>
-                {"\u5f85\u4f60\u5904\u7406 "}
-                {issues.length}
-                <Icon name="arrow-up-right" size="xs" />
-              </Button>
-            ) : null}
-          </>
+      statusLabel={facts.state ? label(facts.state) : undefined}
+      summary={facts.metric}
+      requests={
+        facts.requests ? (
+          <Button variant="secondary" onClick={openAssistant}>
+            {"\u5f85\u529e "}
+            {facts.requests}
+          </Button>
         ) : undefined
       }
     />
@@ -332,20 +303,15 @@ export function TenderPage({ stage }) {
     <div className="jadera-tender-workspace" data-tender-stage={stage}>
       {stage === "analysis" ? (
         <Card className="jadera-tender-surface">
-          <SectionHeader
-            title={"\u672c\u7248\u62db\u6807\u4f9d\u636e"}
-            description={
-              "\u56fa\u5b9a\u6587\u4ef6\u7248\u672c\uff0c\u4fdd\u7559\u539f\u6587\u4e0e\u5904\u7406\u8bb0\u5f55"
-            }
-            divider={false}
-            action={
-              <Button size="xl" variant="secondary" onClick={() => session.runtime.configure()}>
-                {"\u672c\u7248\u8d44\u6599"}
-              </Button>
-            }
-          />
           {files.length ? (
-            <Table className="jadera-tender-table">
+            <div className="jadera-tender-toolbar">
+              <Button size="xl" variant="secondary" onClick={() => session.runtime.configure()}>
+                {"\u7ba1\u7406\u8d44\u6599"}
+              </Button>
+            </div>
+          ) : null}
+          {files.length ? (
+            <Table className="jadera-tender-table" aria-label={"\u62db\u6807\u4f9d\u636e"}>
               <TableHeader>
                 <TableRow>
                   <TableHead className="jadera-tender-number">{"\u5e8f\u53f7"}</TableHead>
@@ -414,13 +380,6 @@ export function TenderPage({ stage }) {
         </Card>
       ) : (
         <Card className="jadera-tender-surface">
-          <SectionHeader
-            title={"\u672c\u7248\u54cd\u5e94\u8981\u6c42"}
-            description={
-              "\u67e5\u770b\u8981\u6c42\u3001\u539f\u6587\u4f9d\u636e\u4e0e\u6838\u9a8c\u7ed3\u8bba"
-            }
-            divider={false}
-          />
           <div className="jadera-tender-filters">
             <Input
               value={search}
@@ -447,7 +406,7 @@ export function TenderPage({ stage }) {
             </NativeSelect>
           </div>
           {rows.length ? (
-            <Table className="jadera-tender-table">
+            <Table className="jadera-tender-table" aria-label={"\u54cd\u5e94\u8981\u6c42"}>
               <TableHeader>
                 <TableRow>
                   <TableHead className="jadera-tender-number">{"\u5e8f\u53f7"}</TableHead>

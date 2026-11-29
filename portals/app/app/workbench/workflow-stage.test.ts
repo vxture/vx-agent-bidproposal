@@ -71,17 +71,52 @@ test("persistent context follows all six stages and keeps project identity separ
         section: stage.id,
         name: "Original project",
         versionLabel: "V02",
+        versionNumber: 2,
+        shortName: "Short project",
         status,
+        summary: stage.id === "review" ? "Pending 2" : undefined,
         onProjects() {},
       }),
     );
     assert.ok(html.includes('data-workflow-context="' + stage.id + '"'));
     assert.ok(html.includes(stage.label));
-    assert.match(html, /Original project/);
+    assert.match(html, /title="Original project"/);
+    assert.match(html, />Short project</);
+    assert.doesNotMatch(html, />Original project</);
     assert.match(html, /V02/);
     assert.match(html, /Saved current state/);
     assert.equal((html.match(/<h1 /g) || []).length, 1);
-    if (stage.id === "review") assert.match(html, /<strong>2<\/strong>/);
+    if (stage.id === "review") assert.match(html, /Pending 2/);
+  }
+});
+
+test("the context has one state badge and never presents stale completion as current success", () => {
+  for (const [patch, expected] of [
+    [{ execution: "running" }, "\u5904\u7406\u4e2d"],
+    [{ execution: "waiting" }, "\u5f85\u4f60\u5904\u7406"],
+    [{ stale: true, execution: "running" }, "\u9700\u66f4\u65b0"],
+    [{ unavailable: true }, "\u72b6\u6001\u5f85\u6838\u5bf9"],
+  ] as const) {
+    const actual: WorkflowStatus = {
+      ...status,
+      items: status.items.map((item) => ({ ...item, ...patch })),
+    };
+    const html = renderToStaticMarkup(
+      createElement(WorkflowContext, {
+        section: "analysis",
+        name: "Original project",
+        versionLabel: "Revision",
+        versionNumber: 3,
+        status: actual,
+        onProjects() {},
+        requests: createElement("button", null, "Pending 2"),
+      }),
+    );
+    assert.ok(html.includes(expected));
+    assert.equal((html.match(/data-workflow-state/g) || []).length, 1);
+    assert.match(html, /V03/);
+    assert.match(html, /Pending 2/);
+    assert.doesNotMatch(html, /jadera-workflow-context-summary/);
   }
 });
 
