@@ -1,5 +1,26 @@
 # Agent entry point
 
+Active2026-11-29: owner authorized publication of the accepted local version
+overview and five-surface creation refinements. Batch270 supersedes the local-only
+notes below. Retain current branch changes and business data; no SQL/env/credential
+migration. Run full suites and exact PR/main gates, then protected publication.
+
+Local2026-11-29 creation-card consistency: all five surfaces use independent DS
+section headings. Output wrapper Card is removed; its three inner cards and A4
+preview remain full-width without a hanging inset. Tender intake uses the same
+external heading with a card body only when there is content. Plain forms retain
+heading-text alignment. Five-surface first/new/edit, upload/back/draft, stable
+footer and complete furniture controls pass served DOM/CSS checks; types/DS pass.
+Preview updated; changes remain unpublished pending the current local UI review.
+
+Local2026-11-29 version-table follow-up: type/stage DS badges, labeled owner row
+and20px icon gap retained. Fixed short-information columns leave names flexible;
+titles no longer use generated ellipsis. Requirements center within152px and long
+scope uses a short label plus accessible tooltip. Materials show knowledge/template
+counts from immutable library pins and uploaded/selected template files; tender
+originals stay outside knowledge. Service and served DOM/CSS scenarios pass,
+including legacy template fallback and nonzero counts. Preview updated; unpublished.
+
 Released2026-11-29: batch260 is live as v0.3.18 /4b2939e8 (PR67).
 PR/exact-main required checks and Sonar passed. Protected run46242506959 and seven
 actual layout regressions passed; normal production reviewer approval was used.

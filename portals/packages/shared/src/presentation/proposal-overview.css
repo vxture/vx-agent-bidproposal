@@ -51,19 +51,19 @@
   width: 64px;
 }
 .jadera-overview-table th:nth-child(2) {
-  width: calc((100% - 192px) * 0.3);
+  width: auto;
 }
 .jadera-overview-table th:nth-child(3) {
-  width: calc((100% - 192px) * 0.2);
+  width: 152px;
 }
 .jadera-overview-table th:nth-child(4) {
-  width: calc((100% - 192px) * 0.2);
+  width: 168px;
 }
 .jadera-overview-table th:nth-child(5) {
-  width: calc((100% - 192px) * 0.12);
+  width: 104px;
 }
 .jadera-overview-table th:nth-child(6) {
-  width: calc((100% - 192px) * 0.18);
+  width: 144px;
 }
 .jadera-overview-table th:last-child {
   width: 128px;
@@ -73,8 +73,7 @@
   padding-left: 0;
   padding-right: 16px;
 }
-.jadera-overview-table td:nth-child(2),
-.jadera-overview-table td:nth-child(3) {
+.jadera-overview-table td:nth-child(2) {
   text-align: start;
 }
 .jadera-overview-sequence {
@@ -89,9 +88,11 @@
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
+  gap: 20px;
+  padding: 4px;
 }
 .jadera-overview-version-icon {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -108,8 +109,41 @@
   align-items: flex-start;
   gap: 4px;
   min-width: 0;
+  width: 100%;
+}
+.jadera-overview-version-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.jadera-overview-version-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.jadera-overview-version-identity > .jadera-resource-person {
+  flex-wrap: nowrap;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 12px;
+}
+.jadera-overview-version-identity .jadera-resource-person-label {
+  flex: none;
+  color: var(--muted-foreground);
+}
+.jadera-overview-version-identity .jadera-resource-person-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .jadera-overview-table .jadera-overview-version-title {
+  flex: 0 0 auto;
+  min-width: 0;
   max-width: 100%;
   justify-content: flex-start;
   white-space: normal;
@@ -117,16 +151,29 @@
   height: auto;
   min-height: 32px;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   padding-inline: 8px;
   margin-inline-start: -8px;
 }
+.jadera-overview-version-title > span {
+  overflow-wrap: anywhere;
+}
+.jadera-overview-requirements {
+  text-align: center;
+  outline-offset: 4px;
+}
 .jadera-overview-requirements p {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 8px;
   margin: 0;
   line-height: 24px;
+  white-space: nowrap;
+}
+.jadera-overview-scope-tooltip {
+  max-width: 320px;
+  overflow-wrap: anywhere;
 }
 .jadera-overview-requirements p + p {
   color: var(--muted-foreground);
@@ -134,6 +181,19 @@
 .jadera-overview-material-count {
   font-variant-numeric: tabular-nums;
   min-width: 32px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 4px;
+  display: grid;
+  grid-template-columns: auto minmax(16px, auto);
+  gap: 4px;
+  font-size: 12px;
+}
+.jadera-overview-material-counts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
 }
 .jadera-overview-segments {
   width: 132px;
@@ -264,7 +324,7 @@
   line-height: 18px;
   margin-top: 4px;
 }
-@container proposal-form (max-width:1050px) {
+@container proposal-form (max-width:1160px) {
   .jadera-overview-table thead {
     display: none;
   }
@@ -289,16 +349,25 @@
     text-align: center;
   }
   .jadera-overview-table td:nth-child(2) {
-    grid-column: 2;
+    grid-column: 2/-1;
     grid-row: 1;
   }
   .jadera-overview-table td:nth-child(3) {
-    grid-column: 3;
-    grid-row: 1;
-  }
-  .jadera-overview-table td:nth-child(4),
-  .jadera-overview-table td:nth-child(6) {
     grid-column: 2;
+    grid-row: 2;
+    text-align: center;
+  }
+  .jadera-overview-table td:nth-child(4) {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  .jadera-overview-table td:nth-child(5) {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .jadera-overview-table td:nth-child(6) {
+    grid-column: 3;
+    grid-row: 3;
   }
   .jadera-overview-table td:last-child {
     grid-column: 2/-1;
@@ -311,12 +380,24 @@
     font-size: 12px;
   }
   .jadera-overview-material-count {
-    margin-inline-start: -8px;
-    padding-inline: 8px;
+    margin-inline-start: 0;
   }
   .jadera-overview-progress-cell .jadera-overview-segments,
   .jadera-overview-progress-caption {
     margin-inline: 0;
+  }
+}
+@container proposal-form (max-width:560px) {
+  .jadera-overview-version-head {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .jadera-overview-version-head > .jadera-overview-version-title {
+    flex-basis: 100%;
+  }
+  .jadera-overview-version-tags {
+    flex-wrap: wrap;
+    max-width: 100%;
   }
 }
 @container proposal-form (max-width:480px) {

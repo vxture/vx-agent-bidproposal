@@ -25,6 +25,42 @@ work uses supplied screenshots and source/DOM checks; do not claim pixel accepta
 
 Complete: v0.3.18 /4b2939e8 is live and public post-release checks pass.
 
+Owner identity follow-up: version secondary information explicitly shows the
+Owner label before the avatar and display name. Keep it on one line; the leading
+version icon remains centered across both lines with internal/outer breathing room.
+This presentation-only refinement is reviewed in the existing local preview.
+Further owner review: place volume/type and the real current workflow stage beside
+the version title as DS badges. Widen the version column and icon/title gap; keep
+requirements scoped to response range, quality and pages. On narrower layouts the
+version identity spans the available business columns rather than sharing a tight
+row with requirements. Retain owner labeling and the separate six-part progress.
+Latest owner screenshots expose title truncation and excessive requirement width.
+Use a flexible version column with fixed short-information columns; retain the
+actual title without generated ellipsis and let tags wrap when needed. Center the
+compact requirement facts and expose full scope in an accessible tooltip. Material
+summary has separate knowledge/template counts from pinned categories and uploaded
+template roles; tender originals are excluded from knowledge. Preserve total counts.
+Verification: actual served default/scoped scenarios retain full version names,
+fixed152px centered requirements, keyboard-accessible full-scope tooltip and two
+material rows. Counts1/2 from a selected knowledge resource, selected template and
+uploaded template pass; tender is excluded. Existing overview menus/drawers pass.
+Service integration additionally verifies typed pins, uploaded DOCX template,
+selected-template legacy fallback, collection guards and removal. Local review only.
+
+Creation-layout follow-up: audit all five surfaces (project, version, materials,
+output, review). Top-level DS section headings stay outside cards. Remove the
+output wrapper card while preserving its three inner configuration cards and A4
+preview. Card sections align with the full content frame without a hanging inset;
+plain form fields retain their existing heading-text alignment. Apply the same
+outside-card heading rule to project tender intake. Keep internal card padding,
+shared headings, action footer geometry and saved setup/draft behavior.
+Five-surface served interactions pass: outside-card common headings, no output
+wrapper card/inset, three retained inner cards/A4, independent tender card body,
+unchanged action-footer nodes, uploaded-file/back navigation and draft/output
+retention. First/additional/edit version routes share the structure. Existing
+furniture rows/mode/start-number/live-preview/final-validation checks pass; shared/
+Web types and eight DS checks pass. DOM/CSS evidence only; local preview updated.
+
 The list uses shared DS Table/Checkbox/TableTitleCell pieces. The index and
 checkbox occupy the same64px cell; hover/focus reveals selection, checked rows
 retain it, touch devices keep checkboxes visible. Filtered select-all changes only

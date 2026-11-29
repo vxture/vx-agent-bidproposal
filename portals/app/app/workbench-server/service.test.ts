@@ -1686,6 +1686,42 @@ test("project overview aggregates real per-version records without writes or inv
  }finally{service.close();rmSync(root,{recursive:true,force:true});}
 });
 
+test("overview separates knowledge and template pins without counting originals as knowledge", async () => {
+ const root = mkdtempSync(join(tmpdir(), "bid-overview-materials-")), service = make(root), a = access();
+ try {
+  const { parseDocument, renderDocx } = await import("@vxture/ruyin-document");
+  const templateBytes = await renderDocx(parseDocument("# Counted template"), { title: "Counted template" });
+  const input = { requestId: "61616161-6161-4161-8161-616161616161", project: { ...EMPTY_PROPOSAL, name: "Counted materials", ownerId: principal.sub }, version: firstVersion(principal.sub), inputs: { files: [{ name: "tender.md", role: "tender", base64: Buffer.from("# Tender original").toString("base64") }], selections: [] } };
+  input.inputs.files.push({ name: "layout.docx", role: "template", base64: Buffer.from(templateBytes).toString("base64") });
+  const pid = (await (await call(service, ["projects"], "POST", input, a)).json()).id;
+  const resources = [];
+  for (const [name, category] of [["knowledge.md", "case"], ["template.md", "template_other"]]) {
+   const resource = await (await call(service, ["library"], "POST", { name, category, base64: Buffer.from("# " + name).toString("base64") }, a)).json();
+   for (let attempt = 0; attempt < 100 && service.library.get(service.scope(), resource.id)?.versions[0]?.reading?.state !== "completed"; attempt++) await new Promise(resolve => setTimeout(resolve, 10));
+   const pins = await service.run(a, async () => service.library.selections(pid, "bidproposal"));
+   await call(service, ["projects", pid, "library-selection"], "POST", { id: resource.id, version: 1, revision: pins.revision }, a);
+   resources.push(resource);
+  }
+  const summarize = async () => (await (await call(service, ["projects", pid, "proposal-overview"], "GET", undefined, a)).json()).summaries[0];
+  const first = await summarize();
+  assert.deepEqual([first.materialCount, first.knowledgeCount, first.templateCount], [4, 1, 2]);
+  const latest = await (await call(service, ["library", resources[0].id], "GET", undefined, a)).json();
+  await assert.rejects(service.run(a, async () => updateResource(service, latest.id, { revision: latest.revision, name: latest.name, category: "template_other" }, principal.sub)), /same collection/);
+  const frozen = await summarize();
+  assert.deepEqual([frozen.knowledgeCount, frozen.templateCount], [1, 2], "rejected collection changes leave pinned classification intact");
+  await service.run(a, async () => {
+   const row = service.documents.get(pid, "bidproposal", "runtime_auth_version_configuration")!;
+   const legacy = JSON.parse(row.markdown); delete legacy.fileRoles;
+   service.documents.put(pid, "bidproposal", row.id, JSON.stringify(legacy), row.revision);
+  });
+  assert.equal((await summarize()).templateCount, 2, "legacy selected template ID counts once when explicit roles are absent");
+  const pins = await service.run(a, async () => service.library.selections(pid, "bidproposal"));
+  await call(service, ["projects", pid, "library-selection", resources[1].id], "DELETE", { revision: pins.revision }, a);
+  const removed = await summarize();
+  assert.deepEqual([removed.knowledgeCount, removed.templateCount], [1, 1]);
+ } finally { service.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
 test("bid identity belongs to each version, preserves frozen legacy values and survives editing/branch/reopen",async()=>{
  const root=mkdtempSync(join(tmpdir(),"bid-version-identity-"));let service=make(root);const a=access({...principal,displayName:"Author"});
  const input={requestId:"56565656-5656-4656-8656-565656565656",project:{...EMPTY_PROPOSAL,name:"Identity bid",ownerId:principal.sub,bidder:"Wrong shared bidder"},version:{...firstVersion(principal.sub),bidder:"Bidder A",authorizedRepresentative:"Person A"},inputs:{files:[{name:"tender.md",role:"tender" as const,base64:Buffer.from("# Tender").toString("base64")}],selections:[]}};
