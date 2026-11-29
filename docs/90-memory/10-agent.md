@@ -1,5 +1,10 @@
 # Agent entry point
 
+Active2026-11-29: owner authorized publication of the accepted local version
+overview and five-surface creation refinements. Batch270 supersedes the local-only
+notes below. Retain current branch changes and business data; no SQL/env/credential
+migration. Run full suites and exact PR/main gates, then protected publication.
+
 Local2026-11-29 creation-card consistency: all five surfaces use independent DS
 section headings. Output wrapper Card is removed; its three inner cards and A4
 preview remain full-width without a hanging inset. Tender intake uses the same
