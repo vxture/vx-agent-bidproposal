@@ -112,7 +112,7 @@ export function ProposalAutofillDock({
     >
       <ShellDock mode="narrow" className="jadera-assistant-dock">
         <ShellHeader
-          height="lg"
+          height="md"
           className="jadera-dock-header"
           leading={
             <div className="jadera-ai-title">

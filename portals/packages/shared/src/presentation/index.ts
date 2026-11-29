@@ -1,4 +1,5 @@
 export { ApplicationHeader } from "./header";
+export { useAssistantVisibility } from "./use-assistant-visibility";
 export { OfficeEditor } from "./office-editor";
 export { ImageViewer } from "./image-viewer";
 export { ProjectCollection } from "./projects";

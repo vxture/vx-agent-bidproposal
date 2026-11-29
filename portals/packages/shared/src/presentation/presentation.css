@@ -2,8 +2,12 @@
 @import "./proposal-overview.css";
 @import "./workspace.css";
 @import "./dialog-layout.css";
+@import "./resource-list.css";
 /* B7 product presentation. Shared by browser and native host integrations. */
 .jadera-header {
+  position: relative;
+  z-index: var(--z-index-raised);
+  box-shadow: none;
   padding-inline: 24px;
   height: var(--spacing-header-md, 48px);
   min-height: var(--spacing-header-md);

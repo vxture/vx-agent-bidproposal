@@ -12,12 +12,6 @@ import {
   InputGroupInput,
   NativeSelect,
   ViewModeSwitch,
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -31,6 +25,7 @@ import {
   Label,
 } from "@vxture/design-system";
 import {usePageRefresh} from "./page-refresh";
+import { ResourceList } from "./resource-list";
 import { ResourceActionsMenu } from "./resource-actions";
 import { downloadResourceFile } from "./original-file";
 import { ResourceVisualCard } from "./resource-card";
@@ -126,6 +121,7 @@ export function ResourceCollection({
     [text, setText] = useState<string>(),
     [sourceState, setSourceState] = useState("loading");
   const file = useRef<HTMLInputElement>(null);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [pendingFile, setPendingFile] = useState<File>();
   const [detailTab, setDetailTab] = useState<ResourceDetailAction>("info");
   const [localDocumentVersion, setLocalDocumentVersion] = useState<number>();
@@ -178,6 +174,11 @@ export function ResourceCollection({
   }, [request]);
   usePageRefresh(load);
   useEffect(() => {
+    const retained = new Set(items.map(item => item.id));
+    setSelectedKeys(keys => keys.filter(id => retained.has(id)));
+  }, [items]);
+  useEffect(() => {
+    setSelectedKeys([]);
     setCategory("");
     setQuery("");
     setUploadCategory(templates ? "template_business" : "qualification");
@@ -253,7 +254,7 @@ export function ResourceCollection({
     const version = item.versions.at(-1);if(!fileAccess || !version)return;
     try { await downloadResourceFile(fileAccess,item.id,version.version,version.name); } catch { setError("\u6587\u4ef6\u4e0b\u8f7d\u5931\u8d25\uff0c\u8bf7\u91cd\u8bd5"); }
   };
-  const resourceActions = (item: ResourceData) => <ResourceActionsMenu title={resourceTitle(item)} onEdit={() => showDetails(item,"edit")} onUpload={() => showDetails(item,"upload")} onVersions={() => showDetails(item,"versions")} onReferences={() => showDetails(item,"references")} onDownload={fileAccess && item.versions.length ? () => void downloadFile(item) : undefined}/>;
+  const resourceActions = (item: ResourceData, includeOpen = false) => <ResourceActionsMenu title={resourceTitle(item)} onOpenFile={includeOpen && item.versions.length ? () => openFile(item) : undefined} onEdit={() => showDetails(item,"edit")} onUpload={() => showDetails(item,"upload")} onVersions={() => showDetails(item,"versions")} onReferences={() => showDetails(item,"references")} onDownload={fileAccess && item.versions.length ? () => void downloadFile(item) : undefined}/>;
   const addVersion = (item: ResourceData) => showDetails(item,"upload");
   const upload = async (selectedFile: File) => {
     setUploading(true);
@@ -372,6 +373,7 @@ export function ResourceCollection({
               {" \u4efd"}
               {templates ? "\u6a21\u677f" : "\u8d44\u6599"}
             </span>
+            {!!selectedKeys.length && <><small role="status">{"\u5df2\u9009 " + selectedKeys.length + " \u9879"}</small><Button variant="ghost" onClick={() => setSelectedKeys([])}>{"\u53d6\u6d88\u9009\u62e9"}</Button></>}
           </div>
           <div>
             <InputGroup className="jadera-collection-search">
@@ -465,34 +467,7 @@ export function ResourceCollection({
             ))}
           </div>
         ) : (
-          <div className="jadera-project-table">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{"\u540d\u79f0"}</TableHead>
-                  <TableHead>{"\u7c7b\u578b"}</TableHead>
-                  <TableHead>{"\u72b6\u6001"}</TableHead>
-                  <TableHead>{"\u7248\u672c / \u66f4\u65b0"}</TableHead>
-                  <TableHead>{"\u64cd\u4f5c"}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell><button className="jadera-resource-list-title" onClick={()=>showDetails(item)}>{resourceTitle(item)}</button></TableCell>
-                    <TableCell>{categoryName(item.category)}</TableCell>
-                    <TableCell>{resourceState(item)}</TableCell>
-                    <TableCell>
-                      v{item.versions.at(-1)?.version}
-                      {" \u00b7"}{" "}
-                      {new Date(item.updatedAt).toLocaleDateString("zh-CN")}
-                    </TableCell>
-                    <TableCell><div className="jadera-resource-list-actions"><Button className="jadera-resource-open jadera-card-open-action" variant="outline" disabled={!item.versions.length} onClick={()=>openFile(item)}>{"\u6253\u5f00"}</Button>{resourceActions(item)}</div></TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <ResourceList rows={rows} selected={selectedKeys} onSelectionChange={setSelectedKeys} onDetails={showDetails} actions={item => resourceActions(item, true)}/>
         )}
         <ResourceImportDialog open={intake} onOpenChange={setIntake} title={target?"\u4e0a\u4f20\u65b0\u7248\u672c":templates?"\u5bfc\u5165\u6a21\u677f":"\u5bfc\u5165\u77e5\u8bc6\u8d44\u6599"} file={pendingFile} onFile={selected=>{setPendingFile(selected);setError("");}} busy={uploading} error={error} category={uploadCategory} onCategory={target?undefined:setUploadCategory} types={collectionTypes} onSubmit={()=>{if(pendingFile)void upload(pendingFile);}}/>
       </ContentWidthContainer>

@@ -1,0 +1,99 @@
+.jadera-resource-list {
+  min-width: 0;
+  overflow-x: auto;
+}
+.jadera-resource-list table {
+  width: 100%;
+  min-width: 720px;
+  table-layout: fixed;
+}
+.jadera-resource-edge-column {
+  width: 64px;
+}
+.jadera-resource-type-column {
+  width: 144px;
+}
+.jadera-resource-status-column {
+  width: 128px;
+}
+.jadera-resource-updated-column {
+  width: 160px;
+}
+.jadera-resource-list :is(th, td) {
+  box-sizing: border-box;
+  padding: 12px 16px;
+  text-align: center;
+  vertical-align: middle;
+}
+.jadera-resource-list th {
+  height: 40px;
+  font-size: 12px;
+}
+.jadera-resource-list td {
+  font-size: 14px;
+}
+.jadera-resource-list td:nth-child(2) {
+  text-align: start;
+}
+.jadera-work-area .jadera-resource-list td:nth-child(2) button {
+  font-size: 14px;
+}
+.jadera-resource-list :is(th, td):is(:first-child, :last-child) {
+  width: 64px;
+  min-width: 64px;
+  padding-inline: 16px;
+}
+.jadera-resource-list .jadera-resource-more {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+.jadera-resource-list tr:is(:hover, :focus-within) .jadera-resource-more {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.jadera-resource-list-version {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.jadera-resource-list-version time {
+  color: var(--muted-foreground);
+}
+.jadera-index-selection {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  vertical-align: middle;
+}
+.jadera-index-number {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.jadera-index-selection .jadera-index-checkbox {
+  position: absolute;
+  margin: 0;
+  opacity: 0;
+}
+.jadera-resource-list tr:is(:hover, :focus-within) .jadera-index-number,
+.jadera-index-selection[data-checked="true"] .jadera-index-number {
+  opacity: 0;
+}
+.jadera-resource-list tr:is(:hover, :focus-within) .jadera-index-checkbox,
+.jadera-index-selection[data-checked="true"] .jadera-index-checkbox {
+  opacity: 1;
+}
+@media (hover: none) {
+  .jadera-index-selection .jadera-index-checkbox {
+    opacity: 1;
+  }
+  .jadera-index-number {
+    opacity: 0;
+  }
+}
