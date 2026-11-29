@@ -4,6 +4,13 @@ import {
   type CompilationStage,
 } from "./compilations";
 import type { ResourcePerson } from "./resources";
+import type { CompilationList } from "./compilations";
+import type { projectRecord } from "./project-records";
+import {
+  defaultPageFurniture,
+  pageFurnitureIssue,
+  type PageFurniture,
+} from "./page-furniture";
 export interface ProposalInformation {
   number: string;
   name: string;
@@ -27,6 +34,7 @@ export interface VersionSettings {
   title: string;
   documentName: string;
   templateFileId?: string;
+  pageFurniture?: PageFurniture;
   requirements: WritingRequirements;
 }
 export interface ProposalFile {
@@ -81,6 +89,31 @@ export interface VersionSnapshot {
     version: number;
   }[];
 }
+export interface ProposalVersionOverview {
+  id: string;
+  owner?: ResourcePerson;
+  bidder: string;
+  scope: string;
+  pages: number;
+  volume: WritingRequirements["volume"];
+  quality?: WritingRequirements["quality"];
+  materialCount: number;
+  resultCount: number;
+  results: {
+    id: string;
+    title: string;
+    formats: string[];
+    updatedAt: string;
+  }[];
+  updatedAt?: string;
+  activity: "idle" | "running" | "waiting" | "paused";
+  record?: ReturnType<typeof projectRecord>;
+}
+export interface ProposalOverview {
+  project: ProposalSnapshot;
+  versions: CompilationList;
+  summaries: ProposalVersionOverview[];
+}
 export const EMPTY_PROPOSAL: ProposalInformation = {
   number: "",
   name: "",
@@ -100,6 +133,7 @@ export const firstVersion = (ownerId = ""): VersionSettings => ({
   lot: "",
   title: "",
   documentName: "",
+  pageFurniture: defaultPageFurniture(),
   requirements: { ...DEFAULT_REQUIREMENTS },
 });
 
@@ -282,6 +316,10 @@ export function proposalCreationIssues(
     true,
   );
   text(4, "version.title", "\u6210\u679c\u540d\u79f0", v.title, 120);
+  if (v.pageFurniture) {
+    const issue = pageFurnitureIssue(v.pageFurniture);
+    if (issue) add(4, "version.pageFurniture", issue);
+  }
   text(
     4,
     "version.documentName",

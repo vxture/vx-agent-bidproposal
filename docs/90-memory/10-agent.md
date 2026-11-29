@@ -1,5 +1,103 @@
 # Agent entry point
 
+Active2026-11-29: owner now authorizes audit, PR/merge and publication of the
+accepted creation/overview changes. Batch250 is current authority and supersedes
+older local-only notes below. Stay in the existing product checkout. Fixed durable
+submit vs collection-refresh failure, atomic source-stage selection and in-flight
+navigation guards. All product suites/types, desktop artifact and governance pass;
+Windows standalone symlink permissions require Linux CI build acceptance. Real
+configured-furniture Writer/DOCX/PDF regression is included in the Docker build.
+Template selector now spans two columns. Retain production data; no SQL/env changes.
+
+Local 2026-11-29 current review: template is again a DS Card titled Template layout;
+field label Template selection, selector aligned/sized to the first furniture
+column. Restore visible left/middle/right headings. The output-title input label
+is now Project name, still version-owned. In A4 schematic, that project heading
+is first and file name second; header slots still use frozen project metadata.
+Actual served/kit DOM checks confirm changes, draft retention and master-project
+isolation. Types and kit checks pass. Existing live review assets updated; no publish.
+
+Local 2026-11-29 latest output correction: one full-width outer DS Card with24px
+padding, no hanging section inset. Template inheritance is a single dropdown above
+the furniture card; remove file management from this page. Four aligned labeled
+rows: header contents, footer contents, page format/start, page options. Each row
+uses80px labels and common three-column content tracks. Start-number DS InputGroup
+accepts integers1..32768; server/shared final validator uses the same range.
+Existing compilation template files/pins are preserved. Source/served DOM checks,
+mode/tab/draft retention, range boundaries, types, eight DS and kit checks pass.
+The same live review address was updated through update-live-review.cjs. No publish.
+
+Local 2026-11-29 card correction: use DS Cards for output information and furniture;
+optional template reference stays in its own collapsed card unless selected. One
+shared left/center/right heading serves both bands. Preview belongs to all cards,
+stays right at desktop width and stacks on narrow containers. Form labels/values
+14px, titles16px, notes12px; page fields never wrap inside the scaled schematic.
+Types, eight DS, shared-flow/furniture, kit and actual-served-page checks pass.
+home-live-review.cjs serves file-backed assets; update-live-review.cjs rebuilds
+them without restarting. Latest review URL is in live-review-preview.log; append
+?review-tab=output#projects/new/version to enter the changed tab. No publication.
+
+Local 2026-11-29 visual correction: output metadata and furniture are grouped left,
+with a right-side A4-ratio schematic; narrow layouts stack it. Material actions
+share a bottom-aligned flex group. Reset uses DS secondary/xl. Types, eight DS,
+current-source DOM interactions and kit checks pass. Browser screenshots remain
+unavailable. The separate home-review.cjs temporary preview binds an OS-assigned
+localhost port; its address is in this session's review-preview.log artifact.
+The original preview process was not terminated. No publication.
+
+Local 2026-11-29: batch240 adds ordered volume/scope/pages then quality/figures/
+supplier controls, with scope detail beside the selector. Output configuration now
+has six header/footer slots, page/total fields, start/cover/separator settings,
+template preservation and positional preview. Furniture is version-owned, private
+draft-safe and carried through initial/additional/edit saves and Web render input
+pinning/cache/manifest staleness. Published runtime contracts are unchanged. Tests:
+32 service, five delivery, eight DS, shared/Web types and four OOXML checks pass.
+UI/kit interaction checks pass; browser pixels and actual Writer/PDF rendering
+remain unverified. Local preview/kit only; no publication authorized in this batch.
+Final preview process restart was blocked by automatic approval review (no
+specific reason supplied); no retry was made. Latest-source isolated bundling and
+DOM checks passed instead. The running preview may retain its previous bundle.
+
+Local 2026-11-28: owner authorized separating project creation from the shared
+version page. Read batch240. projects/new/project holds shared fields/tender
+extraction; Next checkpoints and opens projects/new/version. First/new/edit
+versions share four tabs, content geometry, fixed footer and final validation.
+Step1/steps2..5 preserve existing encrypted draft compatibility. Checkpoint failure
+stays put; Back/restore keeps inputs, files and request identity. Project and first
+version are created only after final confirmation. Additional/edited versions use
+their original scoped endpoints. Source inheritance, version identity and revisions
+are retained. Preview/kit updated; 31 service/eight DS tests, types and flow/adapter
+checks pass. This batch is local-only; publication still requires owner instruction.
+
+Local 2026-11-28: project overview/version navigation is implemented on
+codex/project-overview for owner review only. Read batch 230. Compact project
+summary, scoped version rows, readonly details and explicit edit/Enter operations
+replace the permanently expanded configuration/sidebar. The read-only overview
+aggregate, 31 service/eight DS tests, shared/Web types and three DOM regressions
+pass. Preview and offline kit are updated; browser pixel acceptance is unverified.
+No commit/push/PR/tag/deployment is authorized for this batch. Production remains
+v0.3.16; preserve all local changes and await a separate publication instruction.
+
+Owner visual correction in the same local batch: section headings are one line;
+the table has 64px sequence/128px action columns, 16px right inset, centered
+headings, separate scope/bidder fields and compact six-segment progress. Readonly
+details use one DS Drawer. All editing, including renaming, uses the existing
+shared project/version edit pages; no standalone rename modal remains.
+
+Latest owner review supersedes the overview's hanging icons/eight columns:
+overview section headings have no icons or content indentation. Use seven columns:
+sequence; version/owner; requirements (volume/scope, quality/pages); progress;
+material count; last activity; actions. Progress follows requirements and visibly
+names its stage above the six-segment bar; the DS tooltip adds details. Requirements
+use persisted per-version quality. Global scroll guidance stays fixed at the
+browser viewport bottom, even for short pages. Keep the readonly drawer/shared
+edit pages and local-only release boundary.
+
+Latest column correction: version name and person use an explicit vertical flex
+wrapper (4px gap), not adjacent inline-flex elements. Keep sequence64/action128;
+distribute remaining width30/20/20/12/18 across version/requirements/progress/
+materials/activity. The version column must not absorb all surplus width.
+
 Release candidate 2026-11-28: owner accepted the five-step project/first-version
 creation flow and authorized implementation plus publication. Current working
 branch codex/project-version-creation retains all reviewed changes after v0.3.15.

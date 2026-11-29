@@ -1,3 +1,7 @@
+import {
+  normalizePageFurniture,
+  pageFurnitureIssue,
+} from "@bidproposal/shared/page-furniture";
 import { createHash } from "node:crypto";
 import type { BidRuntime } from "./service";
 import {
@@ -58,6 +62,10 @@ const store = (service: BidRuntime) =>
     .store;
 const fail = (message: string, status = 400): never => {
   throw new WorkbenchError(status, "PROPOSAL_CONFIGURATION", message);
+};
+const readPageFurniture = (raw:unknown) => {
+  try { return normalizePageFurniture(raw); }
+  catch { return fail("\u9875\u7709\u9875\u811a\u914d\u7f6e\u65e0\u6548\u3002"); }
 };
 const record = (input: unknown): Record<string, unknown> => {
   if (!input || typeof input !== "object" || Array.isArray(input))
@@ -131,7 +139,13 @@ export function validateVersion(raw: unknown): VersionSettings {
     fail("Invalid response scope option");
   if (scopeMode !== "all" && !lot)
     fail("\u8bf7\u586b\u5199\u54cd\u5e94\u6807\u5305\u6216\u8303\u56f4");
+  const pageFurniture =
+    v.pageFurniture === undefined
+      ? undefined
+      : readPageFurniture(v.pageFurniture);
+  if(pageFurniture){const issue=pageFurnitureIssue(pageFurniture);if(issue)fail(issue);}
   return {
+    ...(pageFurniture?{pageFurniture}:{}),
     label: string(v, "label", 60, true),
     ownerId: string(v, "ownerId", 200, true),
     bidder: string(v, "bidder", 160),
@@ -354,6 +368,7 @@ export async function versionConfiguration(service: BidRuntime, id: string) {
           info.value.bidder,
       },
     ),
+    pageFurniture: settings.pageFurniture ?? saved.value?.pageFurniture,
     label: group.items.find((item) => item.id === id)!.label,
     requirements: writingRequirements({
       ...readPlan(plan?.markdown),
@@ -516,6 +531,7 @@ export async function saveVersionConfiguration(
     settings = delivery ? JSON.parse(delivery.markdown) : {};
   put(service, id, "bid_delivery_settings", {
     ...settings,
+    ...(value.pageFurniture ? { pageFurniture: value.pageFurniture } : {}),
     title: value.title || current.projectSnapshot.name,
     template:
       initialized?.template ||
@@ -689,6 +705,9 @@ export async function initializeVersionSettings(
     }),
   );
   put(service, id, "bid_delivery_settings", {
+    ...(setup.value.pageFurniture
+      ? { pageFurniture: setup.value.pageFurniture }
+      : {}),
     title: setup.value.title || setup.projectSnapshot.name,
     template: initialized.template || plan.template || null,
     fields: {
@@ -831,6 +850,9 @@ export async function createProposal(
     });
   if (!service.documents.get(id, "bidproposal", "bid_delivery_settings"))
     put(service, id, "bid_delivery_settings", {
+      ...(entry.version.pageFurniture
+        ? { pageFurniture: entry.version.pageFurniture }
+        : {}),
       title: entry.version.title || entry.information.name,
       template: initialized.template,
       fields: {
@@ -1023,6 +1045,9 @@ export function normalizeProposalDraft(raw: unknown): ProposalDraftValue {
       title: draftText(version, "title", 120),
       documentName: draftText(version, "documentName", 80),
       templateFileId: draftText(version, "templateFileId", 100),
+      ...(version.pageFurniture === undefined
+        ? { pageFurniture: undefined }
+        : { pageFurniture: readPageFurniture(version.pageFurniture) }),
       requirements: {
         pages: writing.pages as number,
         figures: writing.figures,

@@ -178,6 +178,7 @@ test('lost render response reopens exact pinned request and source changes mark 
   const first = new DeliverySession(bridge);
   await first.load();
   first.settings.fields.documentNumber = 'SYNTH-001';
+  first.settings.pageFurniture={source:'custom',pageNumberFormat:'page-total'};
   await assert.rejects(first.create(), /lost/);
   const canonical = docs.get('/documents/bid_draft').markdown;
   const reopened = new DeliverySession(bridge);
@@ -191,7 +192,10 @@ test('lost render response reopens exact pinned request and source changes mark 
   assert.equal(docs.get('/documents/bid_draft').markdown, canonical);
   assert.deepEqual(reopened.manifest.fields, reopened.job.fields);
   assert.equal(reopened.settings.fields.documentNumber, 'SYNTH-001');
+  assert.deepEqual(reopened.job.pageFurniture,reopened.settings.pageFurniture);
+  assert.deepEqual(reopened.manifest.pageFurniture,reopened.settings.pageFurniture);
   assert.equal(reopened.settingsChanged, false);
+  reopened.settings.pageFurniture.pageNumberFormat='page';assert.equal(reopened.settingsChanged,true);reopened.settings.pageFurniture.pageNumberFormat='page-total';
   reopened.settings.fields.documentNumber = 'SYNTH-002';
   assert.equal(reopened.settingsChanged, true);
   assert.equal(reopened.job.fields.documentNumber, 'SYNTH-001');

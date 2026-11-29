@@ -1,3 +1,4 @@
+import {defaultPageFurniture,normalizePageFurniture} from "@bidproposal/shared/page-furniture";
 /**
  * @package @bidproposal/app
  * @layer Application
@@ -1648,6 +1649,43 @@ test("draft schema normalizes legacy and partial values without allowing malform
  assert.throws(()=>normalizeProposalDraft({...draft,inputs:{files:[],selections:[{id:"resource",version:0}]}}));
 });
 
+test("project overview aggregates real per-version records without writes or invented update times",async()=>{
+ const root=mkdtempSync(join(tmpdir(),"bid-overview-")),service=make(root),a=access({...principal,displayName:"Overview owner"});
+ try{
+  const input={requestId:"42424242-4242-4242-8242-424242424242",project:{...EMPTY_PROPOSAL,name:"Overview project",ownerId:principal.sub},version:{...firstVersion(principal.sub),bidder:"Bidder one",lot:"Lot A"},inputs:{files:[{name:"tender.md",role:"tender",base64:Buffer.from("# Tender").toString("base64")}],selections:[]}};
+  const pid=(await(await call(service,["projects"],"POST",input,a)).json()).id;
+  const group=(await(await call(service,["projects",pid,"compilations"],"GET",undefined,a)).json());
+  const child=(await(await call(service,["projects",pid,"compilations"],"POST",{revision:group.revision,requestId:"43434343-4343-4343-8343-434343434343",sourceId:pid,startStage:"overview",version:{...firstVersion(principal.sub),label:"Alternative",bidder:"Bidder two",requirements:{...DEFAULT_REQUIREMENTS,pages:200,quality:"low"}},inputs:{files:[],selections:[]}},a)).json()).selectedId;
+  service.documents.put(pid,"bidproposal","bid_workflow","# Bid workflow\n\n"+JSON.stringify({analysis:{startedAt:"2040-01-01T01:00:00Z",completedAt:"2040-01-01T02:00:00Z"},requirements:{startedAt:"2040-01-01T03:00:00Z"}}),0);
+  for(const [index,state]of ["completed","failed"] .entries()) service.documents.put(pid,"bidproposal","runtime_render_result-"+index,JSON.stringify({id:"result-"+index,title:"Rendered response",state,createdAt:"2040-01-01T03:30:00Z",updatedAt:"2040-01-01T04:00:00Z",formats:["md","pdf"]}),0);
+  const capture=()=>({first:service.documents.list(pid,"bidproposal",""),second:service.documents.list(child,"bidproposal",""),library:service.storage.openLibraryStore(service.scope().workspaceId,"bidproposal").store.listProductDocuments("bidproposal","")});
+  const before=await service.run(a,async()=>capture());
+  const overview=(await(await call(service,["projects",pid,"proposal-overview"],"GET",undefined,a)).json());
+  assert.equal(overview.project.value.name,"Overview project");assert.equal(overview.versions.items.length,2);assert.equal(overview.summaries.length,2);
+  const first=overview.summaries.find((item:any)=>item.id===pid),second=overview.summaries.find((item:any)=>item.id===child);
+  assert.equal(first.record.stageIndex,1);assert.equal(first.record.completed,1);assert.equal(first.resultCount,1);assert.equal(first.results.length,1);assert.equal(first.materialCount,1);assert.equal(first.updatedAt,"2040-01-01T04:00:00.000Z");assert.equal(first.quality,DEFAULT_REQUIREMENTS.quality);assert.equal(first.bidder,"Bidder one");assert.equal(first.scope,"Lot A");assert.equal(first.owner.name,"Overview owner");
+  assert.equal(second.record,undefined);assert.equal(second.updatedAt,undefined,"creation time is not presented as last activity");assert.equal(second.bidder,"Bidder two");assert.equal(second.pages,200);assert.equal(second.quality,"low");assert.equal(second.resultCount,0);assert.equal(second.materialCount,0);assert.equal(second.activity,"idle");
+  assert.deepEqual(await service.run(a,async()=>capture()),before,"overview must not initialize or mutate configuration/history");assert.deepEqual(await service.runtime.listTaskInstances(pid),[]);
+  const renamed=await(await call(service,["projects",child,"compilations"],"PATCH",{revision:overview.versions.revision,label:"Alternative renamed"},a)).json();
+  const renameTime=await service.run(a,async()=>service.compilations.group(pid)!.namingHistory!.at(-1)!.at);
+  const renamedOverview=await(await call(service,["projects",pid,"proposal-overview"],"GET",undefined,a)).json();
+  assert.equal(renamedOverview.summaries.find((item:any)=>item.id===child).updatedAt,renameTime,"renaming is actual version activity");assert.equal(renamedOverview.summaries.find((item:any)=>item.id===pid).updatedAt,first.updatedAt,"one version's rename must not update another");
+  for(const [index,state]of ["running","waiting","paused"].entries()){
+   service.documents.put(child,"bidproposal","runtime_job_overview-activity",JSON.stringify({id:"overview-activity",state,steps:[],sources:[],updatedAt:"2041-01-01T00:00:00Z"}),index);
+   const active=await(await call(service,["projects",pid,"proposal-overview"],"GET",undefined,a)).json();
+   assert.equal(active.summaries.find((item:any)=>item.id===child).activity,state);assert.equal(active.summaries.find((item:any)=>item.id===child).updatedAt,"2041-01-01T00:00:00.000Z");
+  }
+  await assert.rejects(service.run(a,()=>service.compilations.create(pid,{revision:renamed.revision,label:"Interrupted",requestId:"45454545-4545-4545-8545-454545454545",requirements:DEFAULT_REQUIREMENTS,selections:[{id:"unavailable-resource",version:1}]})));
+  const pending=await service.run(a,async()=>(await service.compilations.list(pid)).items.find(item=>item.state==="creating")!);
+  assert.ok(pending);const pendingBefore=await service.run(a,async()=>service.documents.list(pending.id,"bidproposal",""));
+  const withPending=await(await call(service,["projects",pid,"proposal-overview"],"GET",undefined,a)).json();
+  const neutral=withPending.summaries.find((item:any)=>item.id===pending.id);assert.equal(withPending.versions.items.length,3);assert.equal(neutral.record,undefined);assert.equal(neutral.updatedAt,undefined);assert.equal(neutral.resultCount,0);
+  assert.deepEqual(await service.run(a,async()=>service.documents.list(pending.id,"bidproposal","")),pendingBefore,"overview must not retry an interrupted initialization");assert.equal((await service.run(a,()=>service.compilations.list(pid))).items.find(item=>item.id===pending.id)!.state,"creating");
+  await assert.rejects(call(service,["projects",pid,"proposal-overview"],"PUT",{},a));
+  const other=make(root,{...principal,workspaceId:"foreign-workspace"});try{await assert.rejects(call(other,["projects",pid,"proposal-overview"],"GET",undefined,access({...principal,workspaceId:"foreign-workspace"})));}finally{other.close();}
+ }finally{service.close();rmSync(root,{recursive:true,force:true});}
+});
+
 test("bid identity belongs to each version, preserves frozen legacy values and survives editing/branch/reopen",async()=>{
  const root=mkdtempSync(join(tmpdir(),"bid-version-identity-"));let service=make(root);const a=access({...principal,displayName:"Author"});
  const input={requestId:"56565656-5656-4656-8656-565656565656",project:{...EMPTY_PROPOSAL,name:"Identity bid",ownerId:principal.sub,bidder:"Wrong shared bidder"},version:{...firstVersion(principal.sub),bidder:"Bidder A",authorizedRepresentative:"Person A"},inputs:{files:[{name:"tender.md",role:"tender" as const,base64:Buffer.from("# Tender").toString("base64")}],selections:[]}};
@@ -1756,4 +1794,268 @@ test("version response scope choices preserve legacy scope and reject incomplete
   assert.equal(validateVersion({ ...base, scopeMode: "custom", lot: "Delivery only" }).lot, "Delivery only");
   assert.throws(() => validateVersion({ ...base, scopeMode: "lots", lot: "" }));
   assert.throws(() => validateVersion({ ...base, scopeMode: "other", lot: "" }));
+});
+
+test("page furniture persists per version and draft, pins render inputs and invalidates layout reuse", async () => {
+  const boundary = defaultPageFurniture();
+  assert.equal(
+    validateVersion({
+      ...firstVersion("owner"),
+      pageFurniture: { ...boundary, startAt: 32768 },
+    }).pageFurniture!.startAt,
+    32768,
+  );
+  for (const startAt of [0, 32769, 1.5])
+    assert.throws(() =>
+      validateVersion({
+        ...firstVersion("owner"),
+        pageFurniture: { ...boundary, startAt },
+      }),
+    );
+  const root = mkdtempSync(join(tmpdir(), "bid-furniture-"));
+  let layouts = 0;
+  const received: any[] = [];
+  const service = make(
+    root,
+    principal,
+    "ab".repeat(32),
+    async (_doc, _template, fields) => {
+      received.push(structuredClone(fields));
+      layouts++;
+      return {
+        docx: Buffer.from("docx-" + layouts),
+        pdf: Buffer.from("pdf-" + layouts),
+        pages: 4,
+        engine: "test-layout",
+      };
+    },
+  );
+  const a = access({ ...principal, displayName: "Author" }),
+    furniture = defaultPageFurniture();
+  furniture.header.left = { type: "text", text: "Private <&> header" };
+  furniture.footer.right = { type: "pageNumber", text: "" };
+  furniture.startAt = 5;
+  furniture.headerLine = true;
+  try {
+    const input = {
+      requestId: "71717171-7171-4171-8171-717171717171",
+      project: {
+        ...EMPTY_PROPOSAL,
+        name: "Page furniture",
+        ownerId: principal.sub,
+      },
+      version: { ...firstVersion(principal.sub), pageFurniture: furniture },
+      inputs: {
+        files: [
+          {
+            name: "tender.md",
+            role: "tender",
+            base64: Buffer.from("# Tender").toString("base64"),
+          },
+        ],
+        selections: [],
+      },
+    };
+    const draft = normalizeProposalDraft({
+      ...input,
+      step: 4,
+      sourceId: "",
+      startStage: "overview",
+      reuseLibrary: false,
+    });
+    assert.deepEqual(draft.version.pageFurniture, furniture);
+    assert.equal(
+      normalizeProposalDraft({
+        ...draft,
+        version: {
+          ...draft.version,
+          pageFurniture: { ...furniture, startAt: 0 },
+        },
+      }).version.pageFurniture!.startAt,
+      0,
+    );
+    assert.throws(() =>
+      validateVersion({
+        ...input.version,
+        pageFurniture: { ...furniture, startAt: 0 },
+      }),
+    );
+    assert.throws(() =>
+      normalizePageFurniture({
+        ...furniture,
+        header: { ...furniture.header, left: { type: "unknown", text: "" } },
+      }),
+    );
+    const pid = (
+      await (await call(service, ["projects"], "POST", input, a)).json()
+    ).id;
+    let current = await (
+      await call(
+        service,
+        ["projects", pid, "version-configuration"],
+        "GET",
+        undefined,
+        a,
+      )
+    ).json();
+    assert.deepEqual(current.value.pageFurniture, furniture);
+    assert.deepEqual(
+      JSON.parse(
+        service.documents.get(pid, "bidproposal", "bid_delivery_settings")!
+          .markdown,
+      ).pageFurniture,
+      furniture,
+    );
+    const group = await (
+      await call(
+        service,
+        ["projects", pid, "compilations"],
+        "GET",
+        undefined,
+        a,
+      )
+    ).json();
+    const child = (
+      await (
+        await call(
+          service,
+          ["projects", pid, "compilations"],
+          "POST",
+          {
+            revision: group.revision,
+            requestId: "72727272-7272-4272-8272-727272727272",
+            sourceId: pid,
+            startStage: "overview",
+            version: {
+              ...input.version,
+              label: "Other",
+              pageFurniture: { ...furniture, showOnCover: true },
+            },
+            inputs: { files: [], selections: [] },
+          },
+          a,
+        )
+      ).json()
+    ).selectedId;
+    assert.equal(
+      (
+        await (
+          await call(
+            service,
+            ["projects", child, "version-configuration"],
+            "GET",
+            undefined,
+            a,
+          )
+        ).json()
+      ).value.pageFurniture.showOnCover,
+      true,
+    );
+    assert.equal(
+      (
+        await (
+          await call(
+            service,
+            ["projects", pid, "version-configuration"],
+            "GET",
+            undefined,
+            a,
+          )
+        ).json()
+      ).value.pageFurniture.showOnCover,
+      false,
+    );
+    const source = await service.document(pid, "bid_furniture_source", {
+      revision: 0,
+      markdown: "# Same source",
+    });
+    const render = async (id: string, config: any) => {
+      await service.run(a, () =>
+        service.createRender(
+          pid,
+          {
+            id,
+            title: "Same",
+            source: { id: "bid_furniture_source", revision: source.revision },
+            fields: {
+              projectName: "Project",
+              documentName: "Response",
+              documentNumber: "001",
+            },
+            pageFurniture: config,
+          } as any,
+          principal,
+        ),
+      );
+      for (
+        let n = 0;
+        n < 100 &&
+        service.renders.get(pid, "bidproposal", id)?.state !== "completed";
+        n++
+      )
+        await new Promise((done) => setTimeout(done, 10));
+      assert.equal(
+        service.renders.get(pid, "bidproposal", id)!.state,
+        "completed",
+      );
+    };
+    await render("73737373-7373-4373-8373-737373737373", furniture);
+    assert.deepEqual(received[0].pageFurniture, furniture);
+    await render("74747474-7474-4474-8474-747474747474", furniture);
+    assert.equal(layouts, 1, "identical page furniture can reuse bytes");
+    const changed = { ...furniture, pageNumberFormat: "page" };
+    await render("75757575-7575-4575-8575-757575757575", changed);
+    assert.equal(layouts, 2, "furniture change must change cache identity");
+    assert.equal(received[1].pageFurniture.pageNumberFormat, "page");
+    await assert.rejects(
+      render("73737373-7373-4373-8373-737373737373", changed),
+      /changed/,
+    );
+    current = await (
+      await call(
+        service,
+        ["projects", pid, "version-configuration"],
+        "GET",
+        undefined,
+        a,
+      )
+    ).json();
+    await call(
+      service,
+      ["projects", pid, "version-configuration"],
+      "PUT",
+      {
+        revision: current.revision,
+        planRevision: current.planRevision,
+        deliveryRevision: current.deliveryRevision,
+        selectionRevision: current.selectionRevision,
+        value: { ...current.value, pageFurniture: changed },
+      },
+      a,
+    );
+    assert.equal(
+      JSON.parse(
+        service.documents.get(pid, "bidproposal", "bid_delivery_settings")!
+          .markdown,
+      ).pageFurniture.pageNumberFormat,
+      "page",
+    );
+    assert.equal(
+      (
+        await (
+          await call(
+            service,
+            ["projects", child, "version-configuration"],
+            "GET",
+            undefined,
+            a,
+          )
+        ).json()
+      ).value.pageFurniture.pageNumberFormat,
+      "page-total",
+    );
+  } finally {
+    service.close();
+    rmSync(root, { recursive: true, force: true });
+  }
 });

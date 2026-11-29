@@ -8,6 +8,7 @@
     "./assistant": "./src/assistant.ts",
     "./compilations": "./src/compilations.ts",
     "./proposal-configuration": "./src/proposal-configuration.ts",
+    "./page-furniture": "./src/page-furniture.ts",
     "./proposal-autofill": "./src/proposal-autofill.ts",
     "./presentation": "./src/presentation/index.ts",
     "./presentation.css": "./src/presentation/presentation.css",
