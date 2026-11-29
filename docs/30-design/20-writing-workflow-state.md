@@ -1,5 +1,27 @@
 # Writing workflow current-state projection
 
+## Owner correction,2026-11-29
+
+The owner rejects the Web iframe integration and authorizes its correction in W1.
+This section supersedes the Common Web frame section below, retained as an
+implementation record. Web workflow uses Next15 App Router nested routes and
+React/DS components in the same document. A version-scoped persistent layout
+owns navigation, status, assistant visibility and dirty guards. Stage content
+changes without replacing the application shell. Old hash workflow links redirect
+to the new routes. Existing business sessions, checkpoints and data formats stay
+authoritative. No document copying, iframe, postMessage control mirror, shadow
+root, font injection or imperative legacy UI mount is an acceptable Web renderer.
+Native packaging can retain its existing adapter until its separate acceptance.
+
+Routes: /projects/{projectId}/versions/{versionId}/{stage}, stage is one of the
+six existing IDs. The layout verifies root/version association through the
+authorized compilation API before reading version content. React content uses
+the existing authenticated runtime endpoints; server authorization stays intact.
+The renderer owns component state and cleanup, passes explicit callbacks to
+business sessions and uses DS drawers for supporting details. Background work
+survives navigation in saved jobs, rather than keeping hidden page renderers alive.
+W1 acceptance and release remain pending after this architectural correction.
+
 W1 is owner-approved on2026-11-29 under batch280. Acceptance and publication
 remain separate gates. This extends the accepted version configuration boundary.
 

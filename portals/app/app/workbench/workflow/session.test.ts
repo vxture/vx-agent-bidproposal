@@ -1,0 +1,226 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Requirements, PlanSession, DraftSession } from "@bidproposal/workbench/models";
+import { WritingWorkspaceSession } from "./session.mjs";
+
+function fixture() {
+  const docs = new Map<string, { markdown: string; revision: number }>(),
+    calls: string[] = [];
+  const runtime = {
+    review() {},
+    configure() {},
+    async request(method: string, path: string, body?: { markdown: string; revision: number }) {
+      calls.push(method + " " + path);
+      if (path.startsWith("/documents/")) {
+        const id = path.slice(11),
+          old = docs.get(id);
+        if (method === "GET")
+          return old ? { ok: true, body: { ...old } } : { ok: false, status: 404 };
+        if (!body || body.revision !== (old?.revision || 0))
+          return { ok: false, status: 409, error: { message: "Conflict" } };
+        const next = { markdown: body.markdown, revision: body.revision + 1 };
+        docs.set(id, next);
+        return { ok: true, body: next };
+      }
+      if (path === "/project")
+        return {
+          ok: true,
+          body: { projectId: "00000000-0000-4000-a000-000000000777", name: "Retained project" },
+        };
+      if (path === "/library-selection") return { ok: true, body: { items: [], revision: 0 } };
+      if (["/files", "/readings", "/jobs", "/tasks", "/renders"].includes(path))
+        return { ok: true, body: { items: [] } };
+      return { ok: false, status: 404 };
+    },
+  };
+  const matrix = new Requirements(runtime);
+  matrix.rows = [
+    {
+      id: "r1",
+      category: "technical",
+      text: "Response",
+      quote: "Source",
+      location: "Page 1",
+      origin: "ai",
+      confirmed: true,
+    },
+  ];
+  docs.set("bid_requirements", { revision: 1, markdown: matrix.encode() });
+  const chapterId = "00000000-0000-4000-a000-000000000001",
+    plan = new PlanSession(runtime);
+  Object.assign(plan.value, {
+    outline: [{ id: chapterId, title: "Response", requirementIds: ["r1"] }],
+  });
+  plan.value.requirementsRevision = 1;
+  plan.value.approved = true;
+  docs.set("bid_plan", { revision: 1, markdown: plan.encode() });
+  const draft = new DraftSession(runtime);
+  draft.chapters = [{ id: chapterId, title: "Response", body: "Original accepted text" }];
+  docs.set("bid_draft", { revision: 1, markdown: draft.encode() });
+  docs.set("bid_writing", {
+    revision: 1,
+    markdown:
+      "# Bid writing progress\n\n" +
+      JSON.stringify({
+        version: 1,
+        planRevision: 1,
+        requirementsRevision: 1,
+        paused: true,
+        items: [{ id: chapterId, title: "Response", state: "done", history: [] }],
+      }),
+  });
+  return { docs, calls, runtime, chapterId, session: new WritingWorkspaceSession(runtime) };
+}
+test("six direct stage sessions open existing artifacts without mounting UI or starting jobs", async () => {
+  const f = fixture(),
+    before = structuredClone([...f.docs]);
+  await f.session.initialize();
+  for (const stage of ["analysis", "requirements", "planning", "chapters", "review", "export"]) {
+    await f.session.activate(stage);
+    assert.equal(f.session.snapshot.error, "", stage);
+    assert.equal(f.session.loadedStage, stage);
+  }
+  assert.deepEqual([...f.docs], before);
+  assert.ok(f.calls.every((call) => call.startsWith("GET ")));
+});
+test("unsaved content survives attempted stage switches; save and history use the existing concurrency guard", async () => {
+  const f = fixture();
+  await f.session.activate("chapters");
+  f.session.edit = {
+    chapterId: f.chapterId,
+    base: "Original accepted text",
+    text: "Edited accepted text",
+  };
+  f.session.changed();
+  await f.session.activate("requirements");
+  assert.equal(f.session.active, "chapters");
+  assert.equal(f.session.snapshot.dirty, true);
+  await f.session.action("save-text", f.chapterId, f.session.edit.base, f.session.edit.text);
+  assert.equal(f.session.snapshot.dirty, false);
+  assert.match(f.docs.get("bid_draft")!.markdown, /Edited accepted text/);
+  assert.ok([...f.docs.keys()].some((id) => id.startsWith("bid_revision_")));
+  f.session.edit = {
+    chapterId: f.chapterId,
+    base: "Edited accepted text",
+    text: "Unsent local text",
+  };
+  f.session.changed();
+  const saved = f.docs.get("bid_draft")!;
+  f.docs.set("bid_draft", {
+    markdown: saved.markdown.replace("Edited accepted text", "Concurrent text"),
+    revision: saved.revision + 1,
+  });
+  await f.session.action("save-text", f.chapterId, "Edited accepted text", "Unsent local text");
+  assert.equal(f.session.snapshot.dirty, true);
+  assert.match(f.session.snapshot.error, /another window/);
+  assert.match(f.docs.get("bid_draft")!.markdown, /Concurrent text/);
+});
+test("requirement edits save through the existing matrix and refresh the current validity", async () => {
+  const f = fixture();
+  await f.session.activate("requirements");
+  const matrix = f.session.models.requirements!.matrix;
+  matrix.edit("r1", { text: "Changed response" });
+  f.session.changed();
+  await f.session.action("save");
+  assert.equal(f.session.snapshot.dirty, false);
+  assert.match(f.docs.get("bid_requirements")!.markdown, /Changed response/);
+  assert.equal(
+    f.session.snapshot.status?.items.find((item) => item.id === "planning")?.stale,
+    true,
+  );
+  await f.session.action("confirm");
+  assert.equal(
+    f.session.snapshot.status?.items.find((item) => item.id === "requirements")?.valid,
+    true,
+  );
+});
+
+test("in-flight stage reads do not change the active action target", async () => {
+  const f = fixture();
+  await f.session.activate("requirements");
+  let finish!: () => void;
+  const pending = f.session.perform(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  await f.session.activate("chapters");
+  assert.equal(f.session.active, "requirements");
+  finish();
+  await pending;
+  await f.session.activate("chapters");
+  assert.equal(f.session.loadedStage, "chapters");
+});
+
+test("unreadable milestone history does not hide saved chapters or overwrite the history", async () => {
+  const f = fixture();
+  f.docs.set("bid_workflow", { revision: 7, markdown: "Damaged history" });
+  await f.session.initialize();
+  await f.session.activate("chapters");
+  assert.ok(f.session.historyError);
+  assert.equal(f.session.snapshot.error, "");
+  assert.equal(f.session.models.chapters?.writer.draft?.chapters[0]?.body, "Original accepted text");
+  assert.deepEqual(f.docs.get("bid_workflow"), { revision: 7, markdown: "Damaged history" });
+});
+
+test("failed initial reads can be explicitly retried without starting work", async () => {
+  const f = fixture(),
+    request = f.runtime.request;
+  let fail = true;
+  f.runtime.request = async (...args) =>
+    args[1] === "/files" && fail
+      ? { ok: false, status: 503, error: { message: "Unavailable" } }
+      : request(...args);
+  await f.session.activate("analysis");
+  assert.match(f.session.snapshot.error, /Unavailable/);
+  fail = false;
+  await f.session.action("refresh");
+  assert.equal(f.session.snapshot.error, "");
+  assert.equal(f.session.loadedStage, "analysis");
+  assert.ok(f.calls.every((call) => call.startsWith("GET ")));
+});
+
+test("chapter instructions persist independently and retain local text on revision conflict", async () => {
+  const f = fixture();
+  await f.session.activate("chapters");
+  f.session.noteEdit = { chapterId: f.chapterId, text: "Keep this instruction" };
+  f.session.changed();
+  await f.session.action("save-instruction", f.chapterId, f.session.noteEdit.text);
+  assert.equal(f.session.snapshot.dirty, false);
+  assert.equal(
+    JSON.parse(f.docs.get("bid_writing_notes")!.markdown)[f.chapterId],
+    "Keep this instruction",
+  );
+  f.session.noteEdit = { chapterId: f.chapterId, text: "Unsent instruction" };
+  f.session.changed();
+  f.docs.set("bid_writing_notes", {
+    revision: 2,
+    markdown: JSON.stringify({ [f.chapterId]: "Concurrent instruction" }),
+  });
+  await f.session.action("save-instruction", f.chapterId, f.session.noteEdit.text);
+  assert.equal(f.session.snapshot.dirty, true);
+  assert.equal(f.session.noteEdit?.text, "Unsent instruction");
+  assert.match(f.session.snapshot.error, /Conflict/);
+  await f.session.action("discard");
+  assert.equal(f.session.noteEdit, null);
+  assert.equal(f.session.snapshot.dirty, false);
+});
+
+test("refresh and unrelated mutations cannot erase an unsaved manuscript", async () => {
+  const f = fixture();
+  await f.session.activate("chapters");
+  f.session.edit = {
+    chapterId: f.chapterId,
+    base: "Original accepted text",
+    text: "Local retained edit",
+  };
+  f.session.changed();
+  const before = f.calls.length;
+  await f.session.action("refresh");
+  await f.session.action("reset");
+  await f.session.tick();
+  assert.equal(f.calls.length, before);
+  assert.equal(f.session.edit.text, "Local retained edit");
+  assert.equal(f.session.snapshot.dirty, true);
+});

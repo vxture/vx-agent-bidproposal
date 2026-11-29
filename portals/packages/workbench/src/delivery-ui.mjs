@@ -247,7 +247,6 @@ const configurationSummary = el('section', '', 'delivery-setting');
   outline.append(outlineTitle, outlineList);
   side.append(source, outline);
   const refresh = el('button', '\u5237\u65b0\u7ed3\u679c');
-  refresh.id = 'workflow-delivery-refresh';
   side.append(refresh);
   let busy = false,
     visible = false,

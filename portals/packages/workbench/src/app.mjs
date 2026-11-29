@@ -15,7 +15,7 @@ import { mountReading } from './reading-ui.mjs';
 import { mountBatchAnalysis } from './batch-analysis-ui.mjs';
 import { mountEvidence } from './evidence-ui.mjs';
 import { DraftSession, DocumentError } from './draft.mjs';
-import { attachWorkflowPresentation } from './workflow-presentation.mjs';
+import { inspectWorkflow } from './workflow-status.mjs';
 
 /** Mount the same business panels with an explicit environment adapter. */
 export async function mountWorkbench(runtime) {
@@ -54,7 +54,6 @@ export async function mountWorkbench(runtime) {
     undefined,
     report,
   );
-  const presentation = attachWorkflowPresentation(runtime, workflow);
   const mount = async (id, fn) => {
     try { return await fn(); }
     catch (error) {
@@ -105,6 +104,7 @@ export async function mountWorkbench(runtime) {
   await mount('export', () => mountDelivery(runtime, workflow));
   runtime.replayNavigation();
   workflow.emit();
-  await presentation.refresh();
+  workflow.current = await inspectWorkflow(runtime);
+  workflow.emit();
   return { session, workflow };
 }

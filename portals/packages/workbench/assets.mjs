@@ -24,7 +24,7 @@ const vendor = [
   ['pdfjs-LICENSE.txt', 'pdfjs-dist', 'LICENSE'],
 ];
 
-/** Both deliverables consume these exact normalized application bytes. */
+/** Native packages consume the retained renderer; Web imports shared models directly. */
 export function applicationAssets() {
   return readdirSync(source)
     .filter((name) => !name.endsWith('.test.mjs'))

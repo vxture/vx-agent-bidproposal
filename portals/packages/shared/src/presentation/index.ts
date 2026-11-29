@@ -13,7 +13,9 @@ export type { FileAccess } from "./original-file";
 export { AssistantDock } from "./assistant-dock";
 export type { AssistantClient } from "./assistant-dock";
 export { WorkflowNavigation } from "./workflow-nav";
-export { WorkflowStage, readWorkflowPresentation } from "./workflow-stage";
+export { MarkdownViewer } from "./markdown-viewer";
+export { PdfViewer } from "./pdf-viewer";
+export { WorkflowStage } from "./workflow-stage";
 export type { WorkflowPresentation } from "./workflow-stage";
 export { CompilationSelector, CompilationRequirements } from "./compilation-controls";
 export { NameDialog } from "./name-dialog";
@@ -21,10 +23,14 @@ export { useMediaQuery } from "./use-media-query";
 export { useContainerWidth } from "./use-container-width";
 export { usePanelFocus } from "./use-panel-focus";
 export { ResourceCollection, ResourcePreview } from "./resource-collection";
-export type { ResourceCollectionProps, ResourceRequest, ResourceRequestOptions } from "./resource-collection";
+export type {
+  ResourceCollectionProps,
+  ResourceRequest,
+  ResourceRequestOptions,
+} from "./resource-collection";
 
-export {ResourceTypeSettings,ResourceMemberDirectory} from "./resource-settings";
+export { ResourceTypeSettings, ResourceMemberDirectory } from "./resource-settings";
 
-export {usePageRefresh,useRefreshGuard,refreshCurrentPage} from "./page-refresh";
-export {ProposalSetupPage,ProposalDetailsPage} from "./proposal-setup";
-export type {SetupSubmission,SetupDraft} from "./proposal-setup";
+export { usePageRefresh, useRefreshGuard, refreshCurrentPage } from "./page-refresh";
+export { ProposalSetupPage, ProposalDetailsPage } from "./proposal-setup";
+export type { SetupSubmission, SetupDraft } from "./proposal-setup";

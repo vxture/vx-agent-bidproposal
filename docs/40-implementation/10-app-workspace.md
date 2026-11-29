@@ -8,10 +8,11 @@ source-directory slots:
 ```
 portals/
   app/                  @bidproposal/app     - the Next.js 15 application (App Router)
-    workbench/                              - draft browser transport, no page renderer
+    app/workbench/workflow/                 - React stages and authenticated Web session
+    workbench/                              - document-engine worker asset build
   desktop/              @bidproposal/desktop - RUYIN transport and package build
   packages/shared/      @bidproposal/shared  - identity, presentation and shared data types
-  packages/workbench/   @bidproposal/workbench - shared business pages and task definitions
+  packages/workbench/   @bidproposal/workbench - shared models, tasks and retained native renderer
 ```
 
 `@bidproposal/shared` owns `BRAND`, the single source of product identity, as well
@@ -29,6 +30,36 @@ value domains. Import from it rather than re-implementing - a local copy of
 `TIERS` is what TD-001 was about.
 
 ## Shared application direction
+
+### W1 owner correction,2026-11-29
+
+This correction supersedes the identical-renderer and draft Web-adapter claims
+below. Web uses Next.js15.5.29 App Router nested routes:
+`/projects/{projectId}/versions/{versionId}/{stage}`. Its version layout keeps
+the React shell mounted while stage pages change. Authorized root/version
+association is checked before loading stage content. Older workflow hash links
+resolve their root/version and redirect to these routes.
+
+`app/workbench/workflow` renders DS components directly, importing the existing
+host-neutral models through `@bidproposal/workbench/models`. It does not mount
+the old DOM pages or use iframe, message mirroring, shadow roots or font copying.
+The local Tiptap editor is an ordinary editor widget with lifecycle cleanup;
+PDF preview uses the existing React viewer and matching worker asset.
+
+Business formats, document revisions, source verification, candidate adoption,
+history, saved jobs and server-side authorization remain shared and unchanged.
+The same-document adapter calls the existing authenticated product endpoints.
+Dirty edits block application navigation, refresh and history traversal; failed
+saves keep local text. Background status refresh does not replay write requests.
+The Web build removes retired generated `public/workbench` output and emits
+only the PDF worker and existing document-engine assets.
+
+Native still packages the retained renderer from `packages/workbench/src`.
+It has separate UI acceptance; sharing models does not require identical page
+bytes. The original native bridge remains confined to its environment adapter.
+W1 correction awaits user acceptance and separate release approval.
+
+### Earlier migration record
 
 The owner confirmed Web-first delivery on 2026-11-25. The existing desktop
 candidate supplied the six-stage business UI and models. Their single source

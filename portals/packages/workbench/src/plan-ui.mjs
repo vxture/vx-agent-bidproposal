@@ -452,7 +452,6 @@ export async function mountPlanning(bridge, workflow) {
     'primary',
   );
   confirmShortcut.onclick = () => run(confirmCurrent);
-  confirmShortcut.id = 'workflow-plan-confirm'; model.id = 'workflow-plan-generate';
   const configurationSummary = text('p', (plan.value.brief || "\u5c1a\u672a\u586b\u5199\u7f16\u5199\u8981\u6c42") + ' \u00b7 ' + plan.value.pages + " \u9875", 'muted');
   if(typeof bridge.configure === 'function')composer.append(configurationSummary, configurationButton(bridge, () => saver.flush()), confirmShortcut, model, note, say);
   else composer.append(briefLabel, constraints, confirmShortcut, model, note, say);

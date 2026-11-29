@@ -9,14 +9,6 @@
 .jadera-home-hero h1 {
   font-family: var(--font-brand);
 }
-.bid-workbench-frame {
-  display: block;
-  width: 100%;
-  height: 100%;
-  min-height: 32rem;
-  border: 0;
-  background: var(--background);
-}
 .bid-workbench-download {
   display: inline-flex;
   padding: var(--spacing-sm);
@@ -43,9 +35,7 @@
   flex-shrink: 0;
   color: var(--primary);
 }
-.bid-workbench .proj:has(.bid-workbench-frame) {
-  min-height: 100%;
-}
+
 /* Tailwind 4 uses individual translate properties. Keep the original side
  * sheet anchored after CSS optimization combines the shared transform reset. */
 :root .project-actions-dialog {
@@ -174,20 +164,17 @@
   overflow: auto;
   scrollbar-width: none;
 }
-.jadera-business-frame-slot {
+.jadera-business-stage-slot {
   flex: 1;
   height: 0;
   min-height: 0;
 }
-.jadera-business-frame-slot[hidden],
+.jadera-business-stage-slot[hidden],
 .jadera-context-slot[hidden],
 .jadera-context-body [hidden] {
   display: none !important;
 }
-.jadera-business-frame-slot iframe {
-  min-height: 0;
-  height: 100%;
-}
+
 .jadera-context-slot {
   display: flex;
   flex: none;
@@ -281,7 +268,7 @@
 .jadera-business-scroll { container: jadera-center / inline-size; }
 .jadera-center-content { display:flex; flex-direction:column; width:100%;  height:100%; min-height:100%; margin-inline:auto; }
 .jadera-center-content > .jadera-compilation-requirements { flex:none; padding-inline:clamp(20px,calc(6cqw - 16px),48px); }
-.jadera-business-frame-slot { width:100%; }
+.jadera-business-stage-slot { width:100%; }
 .jadera-context-slot { width:420px; max-width:100%; }
 .jadera-context-slot .jadera-context-dock { width:100%; }
 .jadera-project-workspace[data-context-drawer="true"] .jadera-context-slot { position:absolute; right:0; top:0; bottom:0; }
@@ -299,4 +286,37 @@
 .jadera-workflow-actions > div { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:var(--space-xs); margin-left:auto; }
 .jadera-workflow-preservation { color:var(--muted-foreground); font-size:var(--body-sm-font-size); }
 .jadera-workflow-stage > [data-proposal-heading], .jadera-workflow-notice, .jadera-workflow-actions { flex:none; }
-.jadera-workflow-stage .bid-workbench-frame { width:100%; flex:1; height:0; min-height:0; }
+.jadera-writing-stage-content { flex:1; min-height:0; overflow:auto; scrollbar-width:none; display:flex; flex-direction:column; gap:var(--space-lg); padding-bottom:var(--space-lg); }
+.jadera-writing-stage-content > * { flex-shrink:0; }
+.jadera-writing-block { padding:var(--space-lg); gap:var(--space-md); min-width:0; }
+.jadera-writing-block > div { min-width:0; }
+.jadera-writing-field { display:flex; flex-direction:column; gap:var(--space-xs); min-width:0; }
+.jadera-writing-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-md); align-items:end; }
+.jadera-writing-inline,.jadera-writing-job { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-xs); }
+.jadera-writing-inline > h2 { margin-right:auto; }
+.jadera-writing-list { display:flex; flex-direction:column; }
+.jadera-writing-list-item { justify-content:space-between; height:auto; text-align:start; padding:var(--space-md); white-space:normal; }
+.jadera-writing-unit { min-height:120px; margin-bottom:var(--space-lg); padding:var(--space-md); border:1px solid var(--border); border-radius:var(--radius-md); }
+.jadera-writing-unit pre { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; }
+.jadera-writing-two-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-lg); }
+.jadera-writing-outline { padding-inline-start:var(--space-lg); }
+.jadera-writing-outline li { padding-block:var(--space-sm); border-bottom:1px dashed var(--border); }
+.jadera-writing-check { display:flex; align-items:start; gap:var(--space-sm); padding-block:var(--space-sm); }
+.jadera-writing-editor-layout { display:grid; grid-template-columns:180px minmax(0,1fr); gap:var(--space-lg); align-items:start; }
+.jadera-writing-chapters { display:flex; flex-direction:column; gap:var(--space-xs); }
+.jadera-writing-chapters button { height:auto; white-space:normal; text-align:start; align-items:start; flex-direction:column; padding:var(--space-sm); }
+.jadera-writing-chapters small { color:var(--muted-foreground); }
+.jadera-writing-manuscript { min-width:0; }
+.jadera-writing-manuscript .jadera-markdown-content { height:auto; overflow:visible; }
+.jadera-writing-manuscript .jadera-markdown-reader { min-height:360px; }
+.jadera-writing-manuscript .chapter-prose { outline:none; padding:var(--space-lg); min-height:420px; background:var(--card); border:1px solid var(--border); border-radius:var(--radius-md); }
+.jadera-writing-manuscript .chapter-prose table { border-collapse:collapse; width:100%; }
+.jadera-writing-manuscript .chapter-prose :is(th,td) { border:1px solid var(--border); min-width:60px; padding:var(--space-xs); position:relative; }
+.jadera-writing-manuscript .column-resize-handle { position:absolute; right:-2px; top:0; bottom:0; width:4px; background:var(--primary); }
+.jadera-writing-pdf { min-height:480px; height:70vh; }
+.jadera-writing-feedback { margin:0; padding:var(--space-sm) var(--space-md); background:var(--muted); border-radius:var(--radius-md); }
+@container jadera-center (max-width:760px) {
+  .jadera-writing-two-columns,.jadera-writing-fields,.jadera-writing-editor-layout { grid-template-columns:minmax(0,1fr); }
+  .jadera-writing-chapters { flex-direction:row; overflow:auto; }
+  .jadera-writing-chapters button { min-width:160px; }
+}

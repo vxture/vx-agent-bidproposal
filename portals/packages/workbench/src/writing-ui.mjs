@@ -45,7 +45,6 @@ export async function mountWriting(bridge, workflow, { onDraftSaved = async () =
     refresh = text('button', '\u5237\u65b0\u8fdb\u5ea6', 'quiet'),
     assistantToggle = text('button', '\u667a\u80fd\u4f53\u9762\u677f', 'writing-assistant-toggle');
   toolbar.append(progress, start, pause, refresh, assistantToggle);
-  start.id = 'workflow-writing-start'; pause.id = 'workflow-writing-pause'; refresh.id = 'workflow-writing-refresh';
   const status = text('p', '', 'writing-status');
   status.setAttribute('role', 'status');
   const layout = text('div', '', 'writing-layout'),

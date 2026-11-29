@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./models": "./models.mjs",
+    "./editor": "./editor-entry.mjs",
     "./workflow-status": {
       "types": "./workflow-status.d.mts",
       "default": "./src/workflow-status.mjs"

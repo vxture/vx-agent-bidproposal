@@ -1,14 +1,17 @@
 # Agent entry point
 
-W1 local2026-11-29: owner approved implementation under batch280. The common DS
-six-stage frame, read-only current validity shared by collections/navigation,
-dependency recovery links, distinct report/pending facts, saved-manuscript recovery
-and save retry are implemented. Batch290 records486 passing tests, all workspace
-types, shared assets and reproducible unsigned package checks plus DOM integration.
-Preview is64088;60887 is untouched. Browser visual acceptance remains unavailable.
-Await owner acceptance; do not publish or start W2-W6. No production data or
-SQL/env/credential migration. Follow plan approval -> implementation -> acceptance
--> separate publication approval. Stay in the existing product checkout.
+W1 correction2026-11-29: owner rejected iframe integration. Six Web stages now
+render directly through Next15.5.29 App Router, React and DS with a persistent
+version layout. No Web frame, message action mirror, font copying or old DOM
+page mount remains. Existing models, formats, business checks and auth survive.
+Batch290 supersedes the old iframe test evidence. Actual Next hydration and
+stage navigation preserve the shell; direct editor and dirty-history guards
+are exercised in DOM integration. Preview is62753, using isolated fixture data;
+64088 is only its fixture backend, not the acceptance entry.60887 is untouched.
+Await owner acceptance; do not publish or start W2-W6. Browser visual acceptance
+remains pending. No SQL/env/credential or production-data migration. Follow plan
+approval -> implementation -> acceptance -> separate publication approval.
+Stay in D:/MyWebSite/vxtureagents/.jadera-brand-review.
 
 Released2026-11-29: batch270 is live as v0.3.19 /1ed72eb4 (PR69).
 Version identity/badges/full names, compact requirements tooltip, separate knowledge/

@@ -44,7 +44,6 @@ export async function mountReview(bridge, workflow) {
     pause = el('button', '\u6682\u505c\u540e\u7eed\u5ba1\u6838'),
     toggle = el('button', '\u667a\u80fd\u4f53\u9762\u677f', 'review-toggle');
   toolbar.append(progress, start, pause, refresh, toggle);
-  start.id = 'workflow-review-start'; pause.id = 'workflow-review-pause'; refresh.id = 'workflow-review-refresh';
   const status = el('p', '', 'review-status');
   status.setAttribute('role', 'status');
   const layout = el('div', '', 'review-layout'),
