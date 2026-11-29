@@ -23,7 +23,7 @@ work uses supplied screenshots and source/DOM checks; do not claim pixel accepta
 
 ## Status
 
-Implementation and targeted verification complete; PR/release checks follow.
+Complete: v0.3.18 /4b2939e8 is live and public post-release checks pass.
 
 The list uses shared DS Table/Checkbox/TableTitleCell pieces. The index and
 checkbox occupy the same64px cell; hover/focus reveals selection, checked rows
@@ -43,3 +43,27 @@ open-original menu, open/closed AI across five routes, reload restoration and ch
 input retention. A real ProjectWorkspace/AssistantDock harness passes simultaneous
 task-review/AI state, close/expand controls and matching header geometry. These
 checks validate DOM/CSS behavior, not rendered browser pixels.
+
+Filtered multi-selection additionally passes real shared collection interactions:
+select-all/deselect-all modifies visible rows only, retains hidden selections and
+correctly reports the aggregate indeterminate state.
+
+## Publication evidence
+
+- PR67: https://github.com/vxture/vx-agent-bidproposal/pull/67
+- PR CI: https://github.com/vxture/vx-agent-bidproposal/actions/runs/46242015543
+- Exact-main CI: https://github.com/vxture/vx-agent-bidproposal/actions/runs/46242229134
+  All five required contexts and Sonar passed for4b2939e88a7ce7c0cb8ad779ee23d2e845a94d70.
+- Protected deployment: https://github.com/vxture/vx-agent-bidproposal/actions/runs/46242506959
+  The production reviewer gate was normally approved by stonesmoker under the
+  owner's ongoing implementation/publication instruction. Image build and all seven
+  actual layout regressions passed; no protection was bypassed.
+- Public health/readiness identify v0.3.18 /4b2939e8, production. Configuration,
+  database and Redis are healthy;18 entry assets return200 and five anonymous
+  business API checks return401. Anonymous entry correctly serves the access gate,
+  so authenticated application bundles and business records were not revalidated.
+- Deploy logs show database/Redis remained Running and only the application was
+  recreated. No database, environment, credential or storage migration.
+- Existing local preview assets include these fixes. Automated browser pixel
+  acceptance and authenticated per-record production inventory remain unavailable.
+- Rollback: v0.3.17 via the existing rollback workflow.
