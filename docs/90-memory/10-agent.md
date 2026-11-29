@@ -1,5 +1,16 @@
 # Agent entry point
 
+Owner constraints2026-11-30: Xiaoyu must drive the complete workflow with full
+automation. Humans supply missing information/materials and make difficult
+decisions; ordinary reliable processing must not require step-by-step clicks.
+Batch300 now includes durable execution goals, real task feedback, grouped
+human requests, resume after decisions and truthful automatic/human provenance.
+The current assistant is conversational, so actual task integration is required.
+UI must be beautiful with a strong technology character using DS gradients,
+surface hierarchy, spacing, grid and purposeful motion. Visual acceptance is
+required, including themes, widths and assistant/detail coordination.
+These requirements revise the plan; implementation approval is still pending.
+
 W2 planning2026-11-30: owner requested a task plan, not implementation.
 Batch300 registers four business checkpoints: version tender basis, complete/
 incremental analysis, structured requirement confirmation, and change/acceptance.
