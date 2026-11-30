@@ -1,5 +1,15 @@
 # Agent entry point
 
+Live checkpoint2026-11-30: Jadera v0.3.20 /84d1a5e4, PR71, protected run
+46338936526. W1-W6 writing workflow is published. Exact PR/main five checks and
+Sonar pass; seven actual Writer layout regressions pass.519 local tests, all
+types, unsigned native compatibility package and direct Next DOM checks pass.
+Public health/readiness,18 entry assets and5 anonymous business gates pass.
+DB/Redis stayed Running, only app Recreated; no migration or config change.
+Qinling phase4 authenticated business verification is still pending: browser
+access unavailable, original project untouched. Do not claim real AI/pixel or
+per-record online acceptance. Batch320 holds release evidence and rollback.
+
 Current authorization2026-11-30: owner approved W4-W6 continuous implementation,
 testing, protected release and online verification using Qinling phase4.
 Batch320 supersedes the historical do-not-start/do-not-publish notes below.
