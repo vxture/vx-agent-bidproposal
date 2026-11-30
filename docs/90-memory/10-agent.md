@@ -1,5 +1,45 @@
 # Agent entry point
 
+Release approval2026-11-30: owner requested publication of PR74 after the W2
+feedback preview. Release v0.3.22 through exact PR/main checks, Sonar, image Writer
+regression and unchanged production reviewer gate. Earlier not-deployed notes
+are historical. Existing authorized W2 may resume on deployment; flagged pages
+remain actual human requests, no source/adoption replacement or invented review.
+No SQL/config/credential migration. Record immutable image/deploy/public evidence
+in release notes; real project/model and visual acceptance stay separate.
+
+W2 live-feedback correction2026-11-30: owner clicked the real V01 goal. Screenshot
+shows89 read units, an image/readability request and English stale-revision error.
+Fix prepared: same global Xiaoyu opens on goal commands; main/detail shared real
+phase/batch progress, readonly backend progress projection; stable no-change ticks;
+Chinese409 refresh with retained decision text; image flags allow readable text
+to proceed but remain explicit page-bound human requests. Empty text still blocks
+AI; material notes alone never resolve review.545 full tests, types, unsigned
+native reproducibility and actual Next DOM pass. Preview59503/review is synthetic.
+Not deployed; live stays v0.3.21. No live source/adoption change. Batch330s16 and
+design30 hold API/behavior changes. Owner wants one-step acceptance.
+
+Current acceptance2026-11-30: owner replaced the sample with a real tender PDF
+in project prj_7cf5e662ce53d3834fb5845d238cf5a3 (displayed Xi'an Qinbao phase4),
+and confirmed visual reading plus download. These are owner-confirmed, not agent
+byte/visual checks. Owner now authorizes the existing V01 W2 AI goal using this
+PDF, one step per acceptance; reliable ordinary rows retain automatic processing,
+actual human decisions remain pending. No source replacement/adoption, planning,
+writing or delivery authorized by this step. Static AI chain checked, real task
+not started because browser control is unavailable. Batch330s15 records evidence
+and boundaries; do not repeat old sample-name or readonly-only assumptions.
+
+Live checkpoint2026-11-30: v0.3.21 /5593b882, PR73, protected run46378174396
+published. Exact PR/main five checks and Sonar,2 real Word preview/security tests
+and7 image Writer tests pass. Health/ready,18 entry assets and5 anonymous source
+gates pass; readiness rechecked16:23 Asia/Shanghai. Primary pull timed out, existing
+ACR fallback used the same fd775f95aa03ee23a491cb1366842b7c002ecfb00c2c1a3afe7ce3b1d3afa296
+digest. DB/Redis remained Running; app only Recreated. No migration/config change.
+Owner chose to continue Qinling phase4 acceptance. Browser tool still reports
+unavailable; project not accessed or modified. Batch330s14 has the ordered readonly
+checklist; no token extraction, DB bypass, live replacement/adoption or invented
+acceptance. Older no-publication notes below are historical.
+
 Release authorization2026-11-30: owner explicitly requested publication after
 the final navigation correction. F1-F4 and acceptance refinements in PR73 may
 merge and release as v0.3.21 through exact-main five checks, Sonar and the existing

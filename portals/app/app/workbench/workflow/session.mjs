@@ -17,13 +17,14 @@ import {
   checked,
 } from "@bidproposal/workbench/models";
 import { inspectWorkflow } from "@bidproposal/workbench/workflow-status";
+import { tenderMessage } from "./tender-progress.mjs";
 
 /** The persistent version layout owns these sessions; React owns every DOM node. */
 export class WritingWorkspaceSession {
   constructor(runtime) {
     this.runtime = runtime;
     this.listeners = new Set();
-    /** @type {{revision:number,busy:boolean,loading:boolean,error:string,notice:string,dirty:boolean,status?:import('@bidproposal/workbench/workflow-status').WorkflowStatus}} */
+    /** @type {{revision:number,busy:boolean,loading:boolean,error:string,notice:string,dirty:boolean,tenderAction?:string,status?:import('@bidproposal/workbench/workflow-status').WorkflowStatus}} */
     this.snapshot = {
       revision: 0,
       busy: false,
@@ -202,18 +203,25 @@ export class WritingWorkspaceSession {
         value.revision,
         value.matrixRevision,
         value.basis,
+        value.progress,
       ]);
+      const recovered = !!this.tenderError;
+      this.tenderError = "";
       if (key !== this.tenderKey) {
         this.tender = value;
         this.tenderKey = key;
         this.emit();
-      }
-      this.tenderError = "";
+      } else if (recovered) this.emit();
     } catch (error) {
-      this.tenderError = error.message;
+      const message = tenderMessage(error.message);
+      if (message !== this.tenderError) {
+        this.tenderError = message;
+        this.emit();
+      }
     }
   }
   async tenderCommand(action, input = {}) {
+    if (this.snapshot.busy) return;
     if (this.snapshot.dirty) {
       this.emit({
         notice:
@@ -221,20 +229,36 @@ export class WritingWorkspaceSession {
       });
       return;
     }
+    if (["start", "resume", "retry", "decision"].includes(action)) this.runtime.openAssistant?.();
     await this.perform(async () => {
-      const path =
-        action === "decision"
-          ? "/tender-execution/decision"
-          : "/tender-execution";
-      this.tender = checked(
-        await this.runtime.request("POST", path, {
+      this.emit({ tenderAction: action });
+      try {
+        const path = action === "decision" ? "/tender-execution/decision" : "/tender-execution";
+        const key = JSON.stringify({ action, input, run: this.tender?.run?.id });
+        if (this.tenderPending?.key !== key) this.tenderPending = { key, body: {
           requestId: crypto.randomUUID(),
           revision: this.tender?.revision || 0,
           ...(action === "decision" ? {} : { action }),
           ...input,
-        }),
-      );
-      await this.loadTender();
+        } };
+        const response = await this.runtime.request("POST", path, this.tenderPending.body);
+        if (response.status === 409) {
+          this.tenderPending = null;
+          await this.loadTender();
+          throw Error("\u8fdb\u5ea6\u5df2\u66f4\u65b0\uff0c\u5df2\u5237\u65b0\u5de5\u4f5c\u72b6\u6001\u3002\u4f60\u586b\u5199\u7684\u5185\u5bb9\u5df2\u4fdd\u7559\uff0c\u8bf7\u6838\u5bf9\u540e\u91cd\u65b0\u63d0\u4ea4");
+        }
+        this.tender = checked(response);
+        this.tenderPending = null;
+        this.emit();
+        if (action === "decision" && input.choice === "materials") this.emit({
+          notice: "\u8865\u5145\u8bf4\u660e\u5df2\u4fdd\u5b58\uff0c\u5f85\u529e\u4ecd\u9700\u5904\u7406\u3002\u8bf7\u8865\u5145\u5bf9\u5e94\u8d44\u6599\uff0c\u6216\u6838\u5bf9\u539f\u6587\u540e\u4f5c\u51fa\u9009\u62e9",
+        });
+        await this.loadTender();
+      } catch (error) {
+        throw Error(tenderMessage(error.message));
+      } finally {
+        this.emit({ tenderAction: "" });
+      }
     });
   }
   async saveTenderRequirement(input) {

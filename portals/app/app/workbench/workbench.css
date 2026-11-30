@@ -319,6 +319,34 @@
 
 /* W2: the document is the work surface; Xiaoyu owns execution and decisions. */
 .jadera-tender-workspace { display:flex; flex-direction:column; gap:var(--space-xl); min-width:0; }
+.jadera-tender-progress { padding:var(--space-xl); gap:var(--space-lg); min-width:0; background:linear-gradient(135deg,var(--surface-selected),var(--card) 65%); }
+.jadera-tender-progress-heading { display:flex; align-items:center; gap:var(--space-md); }
+.jadera-tender-progress-heading > div { flex:1; min-width:0; }
+.jadera-tender-progress-heading p { color:var(--muted-foreground); font-size:var(--label-small-font-size); }
+.jadera-tender-progress-heading h2 { font-size:var(--heading-2-font-size); font-weight:500; margin:var(--space-2xs) 0 0; }
+.jadera-tender-progress-mark { display:flex; align-items:center; justify-content:center; flex:none; padding:var(--space-md); background:var(--surface-selected); color:var(--primary-text); border-radius:var(--radius-lg); }
+.jadera-tender-progress-metric { display:flex; align-items:baseline; flex-wrap:wrap; gap:var(--space-sm); }
+.jadera-tender-progress-metric > strong { font-size:var(--display-xs-font-size); font-family:var(--font-brand); font-variant-numeric:tabular-nums; font-weight:500; color:var(--primary-text); }
+.jadera-tender-progress-metric small { color:var(--muted-foreground); font-size:var(--heading-2-font-size); }
+.jadera-tender-progress-metric > span,.jadera-tender-progress-note { color:var(--muted-foreground); font-size:var(--body-small-font-size); line-height:1.7; }
+.jadera-tender-progress-flow { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-md); list-style:none; margin:0; padding:0; }
+.jadera-tender-progress-flow li { display:flex; align-items:flex-start; gap:var(--space-sm); min-width:0; }
+.jadera-tender-progress-flow li > span { display:flex; justify-content:center; align-items:center; flex:none; width:var(--spacing-icon-lg); height:var(--spacing-icon-lg); border-radius:50%; background:var(--muted); color:var(--muted-foreground); font-size:var(--label-small-font-size); }
+.jadera-tender-progress-flow li[data-state=current] > span { background:var(--primary); color:var(--primary-foreground); }
+.jadera-tender-progress-flow li[data-state=done] > span { background:var(--surface-selected); color:var(--primary-text); }
+.jadera-tender-progress-flow strong { font-size:var(--label-font-size); font-weight:500; }
+.jadera-tender-progress-flow p { font-size:var(--label-small-font-size); color:var(--muted-foreground); margin-top:var(--space-2xs); }
+.jadera-tender-progress.detailed { display:flex; flex-direction:column; background:transparent; padding:0; }
+.jadera-tender-progress.detailed .jadera-tender-progress-flow { grid-template-columns:minmax(0,1fr); }
+.jadera-tender-progress.detailed .jadera-tender-progress-mark { display:none; }
+.jadera-tender-progress.detailed h2 { font-size:var(--body-font-size); }
+.jadera-tender-progress-files { display:flex; flex-direction:column; gap:var(--space-sm); }
+.jadera-tender-progress-files > div { border:1px solid var(--border); border-radius:var(--radius-md); padding:var(--space-md); font-size:var(--body-small-font-size); overflow-wrap:anywhere; }
+.jadera-tender-progress-files strong { font-weight:500; }
+.jadera-tender-progress-files p { color:var(--muted-foreground); line-height:1.7; }
+.jadera-tender-extraction-detail { font-size:var(--body-small-font-size); line-height:1.7; }
+.jadera-tender-extraction-detail ul { max-height:200px; overflow:auto; padding-left:var(--space-lg); margin:var(--space-sm) 0; }
+@container jadera-center (max-width:560px) { .jadera-tender-progress { padding:var(--space-md); } .jadera-tender-progress-flow { grid-template-columns:repeat(2,minmax(0,1fr)); } .jadera-tender-progress-heading { flex-wrap:wrap; } }
 .jadera-tender-controls { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-sm); }
 .jadera-tender-surface { gap:var(--space-lg); padding:var(--space-xl); min-width:0; }
 .jadera-tender-toolbar { display:flex; align-items:center; justify-content:flex-end; gap:var(--space-md); }

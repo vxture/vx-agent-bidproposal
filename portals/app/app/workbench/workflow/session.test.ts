@@ -234,3 +234,53 @@ test("tender-only analysis can refresh its view without an old reading session o
   assert.ok(f.calls.every((call) => call.startsWith("GET ")));
   assert.equal(f.session.snapshot.busy, false);
 });
+
+test("starting W2 opens Xiaoyu and shows submission before the server accepts it; duplicate clicks do not submit", async () => {
+  const f = fixture(), request = f.runtime.request;
+  let finish!: (value: unknown) => void, opened = 0, posts = 0;
+  Object.assign(f.runtime, { openAssistant: () => opened++ });
+  const data = { revision: 1, basis: { files: [] }, matrixRevision: 0, run: { id: "goal", state: "running", issues: [], files: [] } };
+  f.runtime.request = async (method, path, body) => {
+    if (path === "/tender-execution") {
+      if (method === "POST") { posts++; return new Promise(resolve => { finish = resolve; }) as never; }
+      return { ok: true, body: data } as never;
+    }
+    return request(method, path, body);
+  };
+  const pending = f.session.tenderCommand("start");
+  assert.equal(opened, 1); assert.equal(f.session.snapshot.tenderAction, "start");
+  assert.equal(f.session.tender, null);
+  await f.session.tenderCommand("start"); assert.equal(posts, 1);
+  finish({ ok: true, body: data }); await pending;
+  assert.equal(f.session.snapshot.tenderAction, ""); assert.equal(f.session.getSnapshot().busy, false);
+  assert.equal((f.session.tender as { run: { id: string } } | null)?.run.id, "goal");
+});
+
+test("a stale human decision refreshes W2 in Chinese without replaying or discarding its input", async () => {
+  const f = fixture(), request = f.runtime.request; let posts = 0;
+  const data = { revision: 3, basis: { files: [] }, matrixRevision: 0, run: { id: "goal", state: "waiting", issues: [], files: [] } };
+  f.session.tender = { ...data, revision: 1 };
+  f.runtime.request = async (method, path, body) => {
+    if (path === "/tender-execution/decision") { posts++; return { ok: false, status: 409, error: { message: "Tender execution changed; refresh before deciding" } }; }
+    if (path === "/tender-execution") return { ok: true, body: data } as never;
+    return request(method, path, body);
+  };
+  const input = { issueId: "retained", choice: "materials", note: "Retain my explanation" };
+  await f.session.tenderCommand("decision", input);
+  assert.equal(posts, 1); assert.equal(f.session.tender.revision, 3);
+  assert.equal(input.note, "Retain my explanation");
+  assert.match(f.session.snapshot.error, /\u5df2\u4fdd\u7559/);
+  assert.doesNotMatch(f.session.snapshot.error, /Tender execution/);
+});
+
+test("progress-only updates and failed/recovered polling notify the UI without changing the goal", async () => {
+  const f = fixture(); let done = 1, failed = false;
+  f.runtime.request = async () => failed ? { ok: false, status: 503, error: { message: "Upstream unavailable" } } : { ok: true, body: { revision: 2, matrixRevision: 0, basis: {}, run: { id: "retained" }, progress: { completed: done } } } as never;
+  await f.session.loadTender(); const first = f.session.snapshot.revision;
+  done = 2; await f.session.loadTender();
+  assert.ok(f.session.snapshot.revision > first); assert.equal(f.session.tender.progress.completed, 2);
+  failed = true; await f.session.loadTender(); assert.ok(f.session.tenderError);
+  const errored = f.session.snapshot.revision;
+  failed = false; await f.session.loadTender(); assert.equal(f.session.tenderError, "");
+  assert.ok(f.session.snapshot.revision > errored); assert.equal(f.session.tender.run.id, "retained");
+});

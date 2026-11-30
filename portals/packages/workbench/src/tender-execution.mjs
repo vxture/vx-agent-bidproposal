@@ -27,14 +27,17 @@ export class TenderExecution {
   async load() {
     const saved = await this.ports.load();
     this.value = saved ? plain(saved) : null;
+    this.savedValue = this.value ? JSON.stringify(this.value) : null;
     this.revision = saved?.revision || 0;
     if (this.value && this.value.schemaVersion !== 1) throw Error("Unsupported tender execution");
     return this;
   }
   async save() {
+    if (JSON.stringify(this.value) === this.savedValue) return;
     this.value.updatedAt = now();
     const next = await this.ports.save(JSON.stringify(this.value), this.revision);
     this.revision = next.revision;
+    this.savedValue = JSON.stringify(this.value);
   }
   async view() {
     await this.load();
@@ -332,6 +335,7 @@ export class TenderExecution {
     try {
       const changed = await this.updateBasis();
       if (this.value.state === "completed" && !changed) return;
+      await this.refreshExtractionIssues();
       if (
         this.value.issues.some(
           (issue) => issue.type === "failure" && !issue.fileId && issue.state === "open",
@@ -346,7 +350,7 @@ export class TenderExecution {
             (i) =>
               i.state === "open" &&
               i.fileId === file.id &&
-              ["role", "extraction", "failure"].includes(i.type),
+              (["role", "failure"].includes(i.type) || (i.type === "extraction" && i.blocking !== false)),
           )
         )
           continue;
@@ -393,6 +397,37 @@ export class TenderExecution {
       await this.save();
     }
   }
+  extractionIssue(file, units) {
+    const readable = units.some((u) => u.text?.trim() || u.tables?.some((t) => t.rows?.some((r) => r.some((c) => c?.trim()))));
+    const affected = units.filter((u) => (u.flags || []).some((flag) =>
+      ["images-not-transcribed", "sparse-text-needs-review", "unmapped-characters"].includes(flag)));
+    if (!affected.length && readable) return;
+    const issue = this.issue(
+      "extract-" + file.id, "extraction",
+      readable ? "\u90e8\u5206\u539f\u6587\u9700\u8981\u6838\u5bf9" : "\u539f\u6587\u6682\u65e0\u53ef\u8bfb\u5185\u5bb9",
+      file.name, [], { fileId: file.id },
+    );
+    // Existing immutable reading snapshots can enrich old requests without replacing sources.
+    Object.assign(issue, {
+      title: readable ? "\u90e8\u5206\u539f\u6587\u9700\u8981\u6838\u5bf9" : "\u539f\u6587\u6682\u65e0\u53ef\u8bfb\u5185\u5bb9",
+      blocking: !readable,
+      choices: readable ? ["acknowledge", "materials", "exclude"] : ["retry-reading", "materials", "exclude"],
+      flags: [...new Set(affected.flatMap((u) => u.flags || []))],
+      affectedUnits: affected.map((u) => ({ index: u.index, location: u.location, flags: u.flags })),
+    });
+  }
+  async refreshExtractionIssues() {
+    for (const issue of this.value.issues.filter((i) => i.state === "open" && i.type === "extraction" && i.flags && i.blocking === undefined)) {
+      const file = this.value.files.find((f) => f.id === issue.fileId);
+      if (!file?.readingId || file.excluded) continue;
+      const response = await this.bridge.request("GET", "/readings/" + file.readingId);
+      if (!response.ok || response.body.state !== "completed") continue;
+      const units = [];
+      for (let i = 0; i < response.body.units; i++)
+        units.push(checked(await this.bridge.request("GET", "/readings/" + file.readingId + "/units/" + i)));
+      this.extractionIssue(file, units);
+    }
+  }
   async advanceFile(file) {
     if (file.state === "pending" || file.state === "reading") {
       this.value.phase = "reading";
@@ -436,20 +471,11 @@ export class TenderExecution {
         );
       const flags = [...new Set(units.flatMap((u) => u.flags || []))];
       file.flags = flags;
-      if (
-        !units.some((u) => u.text?.trim() || u.tables?.length) ||
-        flags.some((f) =>
-          ["images-not-transcribed", "sparse-text-needs-review", "unmapped-characters"].includes(f),
-        )
-      )
-        this.issue(
-          "extract-" + file.id,
-          "extraction",
-          "\u9700\u8981\u8865\u5145\u53ef\u8bfb\u539f\u6587",
-          file.name,
-          ["materials", "exclude"],
-          { fileId: file.id, flags },
-        );
+      this.extractionIssue(file, units);
+      if (this.value.issues.some((issue) => issue.fileId === file.id && issue.type === "extraction" && issue.state === "open" && issue.blocking)) {
+        await this.save();
+        return;
+      }
       file.state = "analyzing";
       await this.save();
     }

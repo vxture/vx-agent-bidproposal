@@ -5,6 +5,9 @@ export function workflowRuntime(versionId, { fetcher, review, configure, navigat
     review,
     configure,
     navigate,
+    openAssistant() {
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("jadera:open-assistant"));
+    },
     async request(method, path, body) {
       if (
         !["GET", "POST", "PUT", "DELETE"].includes(method) ||
