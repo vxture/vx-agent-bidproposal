@@ -1,5 +1,11 @@
 "use client";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Button, Icon, EmptyState } from "@vxture/design-system";
 import {
   DocumentPage,
@@ -13,6 +19,8 @@ import { SourceLibrary } from "./sources/source-library";
 import { SourceReader } from "./sources/source-reader";
 import { productFetch } from "./product-fetch";
 import { fileAccess as libraryAccess } from "./resource-collection";
+import { SOURCE_OPEN } from "./sources/source-reference";
+import type { TenderSource } from "@bidproposal/shared/tender-sources";
 import {
   versionReferences,
   type VersionReference,
@@ -33,10 +41,24 @@ export function VersionMaterials({
     [openError, setOpenError] = useState(""),
     [attempt, setAttempt] = useState(0),
     [reading, setReading] = useState<VersionReference>(),
-    [source, setSource] = useState<string>(),
+    [source, setSource] = useState<{
+      id: string;
+      page?: number;
+      quote?: string;
+    }>(),
+    [sources, setSources] = useState<TenderSource[]>([]),
     [loadingFile, setLoadingFile] = useState(false);
   const sequence = useRef(0),
     base = "/api/workbench/projects/" + encodeURIComponent(pid);
+  const openSource = useCallback(
+    (id: string, location?: { page?: number; quote?: string }) => {
+      sequence.current++;
+      setReading(undefined);
+      setLoadingFile(false);
+      setSource({ id, ...location });
+    },
+    [],
+  );
   usePageRefresh(() => setAttempt((n) => n + 1));
   useEffect(() => {
     const controller = new AbortController();
@@ -45,6 +67,7 @@ export function VersionMaterials({
     setOpenError("");
     setReading(undefined);
     setSource(undefined);
+    setSources([]);
     setLoadingFile(false);
     const request = async (path: string) => {
       const response = await productFetch(base + path, {
@@ -65,8 +88,10 @@ export function VersionMaterials({
       request("/library-selection"),
     ])
       .then(([sources, config, files, pins]) => {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
+          setSources(sources.items);
           setData(versionReferences(pid, sources, config, files, pins));
+        }
       })
       .catch((error) => {
         if (!controller.signal.aborted) setError(error.message);
@@ -76,6 +101,21 @@ export function VersionMaterials({
       sequence.current++;
     };
   }, [pid, attempt]);
+  useEffect(() => {
+    if (!source && !reading) return;
+    const open = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      if (detail?.pid !== pid) return;
+      const original = sources.find((item) =>
+        detail.hash ? item.hash === detail.hash : item.fileId === detail.fileId,
+      );
+      if (original) {
+        openSource(original.id, { page: detail.page, quote: detail.quote });
+      }
+    };
+    window.addEventListener(SOURCE_OPEN, open);
+    return () => window.removeEventListener(SOURCE_OPEN, open);
+  }, [pid, sources, source, reading, openSource]);
   const access = useMemo<FileAccess>(
     () => ({
       async read(_id, _version, signal) {
@@ -127,7 +167,9 @@ export function VersionMaterials({
     return (
       <SourceReader
         pid={pid}
-        id={source}
+        id={source.id}
+        page={source.page}
+        quote={source.quote}
         onClose={() => setSource(undefined)}
       />
     );
@@ -156,7 +198,7 @@ export function VersionMaterials({
     );
   return (
     <div className="jadera-version-materials">
-      <SourceLibrary pid={pid} compact onRead={setSource} />
+      <SourceLibrary pid={pid} compact onRead={openSource} />
       <section className="jadera-reference-files">
         <ProposalSectionHeading
           title={"\u5185\u90e8\u8d44\u6599"}

@@ -38,7 +38,7 @@ export function SourceLibrary({
   manage?: boolean;
   compact?: boolean;
   configurationHref?: string;
-  onRead?(id: string): void;
+  onRead?(id: string, location?: { page?: number; quote?: string }): void;
 }) {
   const [data, setData] = useState<TenderSourcesView>(),
     [error, setError] = useState(""),
@@ -134,7 +134,8 @@ export function SourceLibrary({
         detail.hash ? s.hash === detail.hash : s.fileId === detail.fileId,
       );
       if (source) {
-        if (onRead) onRead(source.id);
+        if (onRead)
+          onRead(source.id, { page: detail.page, quote: detail.quote });
         else setReader(source.id);
       } else setError("Original identity unavailable");
     };
