@@ -38,3 +38,20 @@ test("collapsed navigation preserves every source time and target while replacin
   assert.doesNotMatch(collapsed, />\u2713</);
   assert.equal((collapsed.match(/jadera-flow-item collapsed/g) || []).length, 2);
 });
+
+test("each workflow item has one link for identity, state and recorded timing", () => {
+  for (const collapsed of [false, true]) {
+    const html = render(collapsed, "requirements");
+    const links = [...html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)]
+      .filter(match => steps.some(step => match[1]!.endsWith("/" + step.id)));
+    assert.equal(links.length, steps.length);
+    for (const link of links) {
+      assert.match(link[2]!, /jadera-flow-entry/);
+      assert.match(link[2]!, /jadera-step-time/);
+      assert.match(link[2]!, /jadera-step-range/);
+      assert.match(link[2]!, /jadera-step-duration/);
+      assert.doesNotMatch(link[2]!, /<(?:a|button|div)\b|tabindex="0"/);
+    }
+    assert.equal(links.filter(link => link[0].includes('aria-current="page"')).length, 1);
+  }
+});

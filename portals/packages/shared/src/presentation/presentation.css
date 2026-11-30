@@ -1258,7 +1258,7 @@ body:has(.jadera-document-page[data-focused=true]) .jadera-header,body:has(.jade
 .jadera-resource-references li:first-child{padding-top:0}
 .jadera-resource-references li:last-child{border-bottom:0;padding-bottom:0}
 .jadera-resource-references .jadera-reference-project{height:auto;display:block;max-width:100%;padding:0;border:0;background:transparent;text-align:left;color:var(--foreground);font-size:14px;font-weight:500;line-height:1.7;overflow-wrap:anywhere}
-button.jadera-reference-project:hover{color:var(--primary);text-decoration:underline}
+button.jadera-reference-project:is(:hover,:focus-visible){color:var(--primary);background:var(--accent);text-decoration:none;border-radius:var(--radius-sm)}
 .jadera-reference-meta{display:flex;flex-wrap:wrap;gap:8px 12px;color:var(--muted-foreground);font-size:12px;margin-top:8px}
 .jadera-reference-owner{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:12px}
 .jadera-reference-owner>span:first-child{color:var(--muted-foreground)}

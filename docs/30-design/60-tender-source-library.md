@@ -149,3 +149,15 @@ lock rules. Metadata remains in the existing shared project form. Remove the old
 private creation file card/dialog and inline source upload card rather than
 keeping parallel render paths. Preserve tenant/source/confirmation and draft
 boundaries; no new page, API, credentials or publication.
+
+## Owner interaction rule: full-item links (2026-11-30)
+
+Important navigation, table/card titles and action links never use text underline.
+Only links embedded in prose may be underlined (Markdown document content or an
+explicit inline-link marker). Workflow stage identity, state and recorded timing
+form one full-width anchor with row hover, current-page and keyboard-focus
+feedback. Keep href/modifier-click semantics, time tooltips, collapsed targets
+and dirty-navigation guards. Remove the bare global anchor hover underline and
+standalone reference-title underline; document prose retains its affordance.
+This owner UI rule applies to Web and shared native presentation; no DS fork,
+backend or publication change.

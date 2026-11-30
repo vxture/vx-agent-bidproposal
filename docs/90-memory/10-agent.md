@@ -1,5 +1,15 @@
 # Agent entry point
 
+Owner link rule2026-11-30: important navigation/item/card/table/action links
+never underline; only prose/explicit inline links may. Workflow identity, state
+and timing share one anchor with whole-item hover/current/focus, using DS selected
+surface. Keep native modified clicks, time tooltip, collapsed targets and existing
+dirty-navigation boundary.537 full local tests, types, unsigned reproducible
+native package and actual Next DOM interactions pass. An initial F3 revision
+conflict passed isolated and full rechecks; backend protection unchanged. Browser
+pixel acceptance remains open. No publication; original preview/data retained.
+Batch330s12 and CLAUDE owner UI rules record the requirement.
+
 Structural reuse correction2026-11-30: the owner rejected moving branches as a
 solution. Create/edit now share TenderSection, FileTable and FileUploadDialog;
 removed private creation card/dialog and inline source upload card/styles.

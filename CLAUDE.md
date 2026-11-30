@@ -270,6 +270,15 @@ The distinction is mechanism versus content. bidproposal fills every exemplar sl
 something real and working, so a copy has a worked example to edit rather than an
 empty file to guess at - but it edits the content and leaves the mechanism alone.
 
+## Owner UI rules
+
+- Important links (navigation, item/card/table titles and actions) never use text
+  underlines, including hover/focus states. Use the complete item surface for
+  click, hover, keyboard focus and current selection.
+- Underlines are reserved for links embedded in prose: Markdown document links
+  or explicitly marked inline text links. Keep real hrefs and modifier-click
+  behavior; do not replace navigation with click-only text.
+
 ## Repository hygiene
 
 - Keep the working tree clean; do not commit local runtime artifacts (`.env`,
