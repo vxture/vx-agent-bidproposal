@@ -13,6 +13,7 @@ const nextConfig = {
   outputFileTracingIncludes: {
     "/api/workbench/[[...path]]": [
       "./document-engine/layout.py",
+      "./document-engine/source_preview.py",
       "./contract/ruyin.product.yaml",
       "./document-engine/reader.py",
       "./document-engine/requirements.lock",

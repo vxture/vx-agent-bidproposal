@@ -1,6 +1,20 @@
 .jadera-overview-section {
   min-width: 0;
 }
+.jadera-project-overview-layout {
+  gap: var(--space-xl);
+}
+.jadera-project-overview-layout > .jadera-overview-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.jadera-project-overview-layout
+  > .jadera-overview-section
+  > [data-proposal-heading] {
+  margin-bottom: 0;
+  padding-bottom: var(--space-sm);
+}
 .jadera-proposal-heading-compact {
   min-height: 32px;
   flex-wrap: nowrap;
@@ -270,35 +284,6 @@
   justify-content: flex-end;
   gap: 8px;
 }
-.jadera-overview-materials {
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-.jadera-overview-materials li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  padding-block: var(--space-md);
-  border-bottom: 1px dashed var(--border);
-}
-.jadera-overview-materials li > span {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.jadera-overview-materials strong {
-  display: block;
-  font-size: 14px;
-  font-weight: 500;
-}
-.jadera-overview-materials small {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--muted-foreground);
-}
-
 .jadera-overview-progress-cell .jadera-overview-segments {
   margin-inline: auto;
 }

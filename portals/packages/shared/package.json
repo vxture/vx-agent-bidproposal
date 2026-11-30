@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./brand": "./src/brand.ts",
+    "./tender-sources": "./src/tender-sources.ts",
     "./assistant": "./src/assistant.ts",
     "./compilations": "./src/compilations.ts",
     "./proposal-configuration": "./src/proposal-configuration.ts",

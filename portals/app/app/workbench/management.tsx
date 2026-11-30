@@ -5,10 +5,13 @@ import {
   Icon,
   ShellSidebarNav,
   ContentWidthContainer,
+  DetailList,
+  DetailRow,
 } from "@vxture/design-system";
 import {
   ResourceTypeSettings,
   ResourceMemberDirectory,
+  ProposalSectionHeading,
 } from "@bidproposal/shared/presentation";
 import { libraryRequest } from "./resource-collection";
 import type { ResourceRequest } from "@bidproposal/shared/presentation";
@@ -55,37 +58,34 @@ export function Management({
       ) : page === "members" ? (
         <ResourceMemberDirectory request={request} />
       ) : page === "account" ? (
-        <section>
-          <h2>{"\u5f53\u524d\u8d26\u53f7"}</h2>
-          <dl>
-            <div>
-              <dt>{"\u7528\u6237\u540d\u79f0"}</dt>
-              <dd>{displayNameFor(user, "\u5f53\u524d\u8d26\u53f7")}</dd>
-            </div>
-            <div>
-              <dt>{"\u7ec4\u7ec7"}</dt>
-              <dd>
-                {user?.activeOrgName ||
-                  "\u672a\u63d0\u4f9b\u7ec4\u7ec7\u540d\u79f0"}
-              </dd>
-            </div>
-            <div>
-              <dt>{"\u5de5\u4f5c\u533a"}</dt>
-              <dd>
-                {user?.activeWorkspaceName ||
-                  "\u672a\u63d0\u4f9b\u5de5\u4f5c\u533a\u540d\u79f0"}
-              </dd>
-            </div>
-          </dl>
-          <Button asChild variant="outline">
-            <a
-              href="https://accounts.vxture.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {"\u524d\u5f80\u8d26\u53f7\u4e2d\u5fc3"}
-            </a>
-          </Button>
+        <section className="jadera-account-details">
+          <ProposalSectionHeading
+            title={"\u5f53\u524d\u8d26\u53f7"}
+            action={
+              <Button asChild variant="outline" size="xl">
+                <a
+                  href="https://accounts.vxture.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {"\u524d\u5f80\u8d26\u53f7\u4e2d\u5fc3"}
+                </a>
+              </Button>
+            }
+          />
+          <DetailList columns={2}>
+            <DetailRow label={"\u7528\u6237\u540d\u79f0"}>
+              {displayNameFor(user, "\u5f53\u524d\u8d26\u53f7")}
+            </DetailRow>
+            <DetailRow label={"\u7ec4\u7ec7"}>
+              {user?.activeOrgName ||
+                "\u672a\u63d0\u4f9b\u7ec4\u7ec7\u540d\u79f0"}
+            </DetailRow>
+            <DetailRow label={"\u5de5\u4f5c\u533a"}>
+              {user?.activeWorkspaceName ||
+                "\u672a\u63d0\u4f9b\u5de5\u4f5c\u533a\u540d\u79f0"}
+            </DetailRow>
+          </DetailList>
         </section>
       ) : (
         <div className="jadera-management-entries">

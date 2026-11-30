@@ -22,6 +22,7 @@ export interface BranchSnapshot {
 }
 const rank = (stage: CompilationStage) => COMPILATION_STAGES.findIndex((item) => item.id === stage);
 export function availableBranchStages(service: BidRuntime, id: string): CompilationStage[] {
+  try{service.sources?.assertReady(id);}catch{return ['overview','analysis'];}
   const get = (key: string) => service.documents.get(id, "bidproposal", key),
     stages: CompilationStage[] = ["overview", "analysis"];
   const selection = get("bid_reading_selection"),

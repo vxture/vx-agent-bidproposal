@@ -109,10 +109,13 @@ const loadCompilations = (id: string) =>
     "compilations",
   );
 
+import {SourceReader} from "./sources/source-reader";
 export function WorkbenchApplication({
   writing,
+  reader,
   children,
 }: {
+  reader?:{pid:string;id:string};
   writing?: { rootId: string; versionId: string };
   children?: ReactNode;
 }) {
@@ -154,7 +157,7 @@ export function WorkbenchApplication({
             </Workspace>
           </WritingWorkspaceProvider>
         ) : (
-          <Workspace access={access} />
+          <Workspace access={access} reader={reader} />
         )}
       </FullscreenProvider>
     </LocaleContext.Provider>
@@ -163,9 +166,11 @@ export function WorkbenchApplication({
 function Workspace({
   access,
   writing,
+  reader,
   children,
 }: {
   access: AccessState;
+  reader?:{pid:string;id:string};
   writing?: { rootId: string; versionId: string };
   children?: ReactNode;
 }) {
@@ -274,7 +279,7 @@ function Workspace({
           });
         return;
       }
-      if (writing || href.startsWith("/")) {
+      if (writing || reader || href.startsWith("/")) {
         options?.replace
           ? router.replace(href.startsWith("#") ? "/" + href : href)
           : router.push(href.startsWith("#") ? "/" + href : href);
@@ -287,7 +292,7 @@ function Workspace({
         window.dispatchEvent(new HashChangeEvent("hashchange"));
       } else location.hash = href;
     },
-    [router, !!writing],
+    [router, !!writing, !!reader],
   );
   useEffect(() => {
     if (projectId && tab === "overview" && logicalProjectId)
@@ -446,7 +451,9 @@ function Workspace({
   };
   const page = projectId
     ? "business"
-    : library
+    : reader
+      ? "projects"
+      : library
       ? "knowledge"
       : catalog || proposalPage
         ? "projects"
@@ -477,21 +484,6 @@ function Workspace({
     form.action = "/auth/logout";
     document.body.append(form);
     form.submit();
-  };
-  const upload = async (file: File) => {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    let encoded = "";
-    for (let i = 0; i < bytes.length; i += 16384)
-      encoded += String.fromCharCode(...bytes.subarray(i, i + 16384));
-    const response = await transport("/projects/" + projectId + "/files", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: file.name, base64: btoa(encoded) }),
-    });
-    if (!response.ok) {
-      const error = await response.json();
-      throw Error(error.message ?? "Upload failed");
-    }
   };
   return (
     <div
@@ -624,7 +616,7 @@ function Workspace({
                 </Button>
               </div>
             )}
-            {proposalPage ? (
+            {reader?<SourceReader pid={reader.pid} id={reader.id} expanded onClose={()=>{if(window.history.length>1)router.back();else router.push("/#projects/"+reader.pid);}}/>:proposalPage ? (
               <ProposalPage
                 key={hash.split("/").slice(0, 2).join("/")}
                 route={hash}
@@ -662,7 +654,6 @@ function Workspace({
                 content={writing ? children : <WorkspaceLoading />}
                 onPending={setPending}
                 onNavigate={navigate}
-                upload={upload}
                 versionLabel={versionLabel}
                 archived={projectArchived}
                 onProjectChanged={reload}

@@ -23,6 +23,7 @@ import {
   WorkflowStage,
   MarkdownViewer,
   PdfViewer,
+  DocumentPage,
 } from "@bidproposal/shared/presentation";
 import { useWritingWorkspace } from "./provider";
 import { writingPath } from "./routes";
@@ -1612,14 +1613,41 @@ function Delivery({ session, model }) {
         ) : null}
       </Block>
       <div className="jadera-writing-pdf">
-        {url ? (
-          <PdfViewer src={url} onFailure={setFailed} />
-        ) : (
-          <EmptyState
-            icon="file-text"
-            title={failed || "\u6392\u7248\u5b8c\u6210\u540e\u663e\u793a PDF"}
-          />
-        )}
+        <DocumentPage
+          allowFocus={false}
+          embedded
+          title={job?.title || delivery.settings.title || "PDF"}
+        >
+          {({ renderHeader, toolbarTarget }) => (
+            <>
+              {renderHeader({
+                mode: <span>{"\u6210\u679c\u9884\u89c8"}</span>,
+              })}
+              <section className="jadera-document-stage">
+                {url && !failed ? (
+                  <PdfViewer
+                    src={url}
+                    toolbarTarget={toolbarTarget}
+                    onFailure={setFailed}
+                  />
+                ) : (
+                  <div
+                    className="jadera-document-status"
+                    role={failed ? "alert" : "status"}
+                  >
+                    <EmptyState
+                      icon="file-text"
+                      title={
+                        failed ||
+                        "\u6392\u7248\u5b8c\u6210\u540e\u663e\u793a PDF"
+                      }
+                    />
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+        </DocumentPage>
       </div>
     </>
   );

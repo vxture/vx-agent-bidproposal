@@ -80,23 +80,6 @@
   font-size: var(--heading-3-font-size);
   font-weight: 500;
 }
-.jadera-management-page dl {
-  margin: calc(var(--space-xs) + var(--space-2xs)) 0 var(--space-lg);
-}
-.jadera-management-page dl > div {
-  display: flex;
-  gap: var(--space-lg);
-  border-bottom: 1px solid var(--border);
-  padding: var(--space-md) 0;
-  font-size: var(--body-font-size);
-}
-.jadera-management-page dt {
-  min-width: 100px;
-  color: var(--muted-foreground);
-}
-.jadera-management-page dd {
-  margin: 0;
-}
 .jadera-management-actions {
   display: flex;
   gap: calc(var(--space-xs) + var(--space-2xs));
@@ -106,10 +89,6 @@
   .jadera-static-page,
   .jadera-management-page {
     padding: var(--space-lg);
-  }
-  .jadera-management-page dl > div {
-    flex-direction: column;
-    gap: var(--space-xs);
   }
 }
 
@@ -383,3 +362,24 @@
   .jadera-workflow-context-title h1 { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); }
 }
 @container jadera-center (max-width:560px) { .jadera-tender-surface { padding:var(--space-md); } .jadera-tender-filters { grid-template-columns:minmax(0,1fr); } .jadera-tender-table :is(th,td):nth-last-child(2) { width:96px; } .jadera-tender-file { gap:var(--space-sm); } }
+
+.jadera-context-body:has(:is([data-source-reader],[data-material-reader])) {
+  overflow: hidden;
+  padding: 0;
+}
+.jadera-context-body:has(:is([data-source-reader],[data-material-reader])) > div:not([hidden]) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.jadera-context-body:has(:is([data-source-reader],[data-material-reader])) .jadera-reference-files {
+  display: none;
+}
+.jadera-context-body :is([data-source-reader],[data-material-reader]) {
+  height: 100%;
+  flex: 1;
+}
+
+.jadera-overview-detail-body:has(:is([data-source-reader],[data-material-reader])){height:calc(100dvh - 240px);min-height:0;overflow:hidden}
+.jadera-overview-detail-body .jadera-source-reader:not(.expanded){height:100%}
+.jadera-account-details>.jadera-proposal-heading{margin-bottom:var(--space-xl)}

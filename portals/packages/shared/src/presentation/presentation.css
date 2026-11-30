@@ -1258,7 +1258,7 @@ body:has(.jadera-document-page[data-focused=true]) .jadera-header,body:has(.jade
 .jadera-resource-references li:first-child{padding-top:0}
 .jadera-resource-references li:last-child{border-bottom:0;padding-bottom:0}
 .jadera-resource-references .jadera-reference-project{height:auto;display:block;max-width:100%;padding:0;border:0;background:transparent;text-align:left;color:var(--foreground);font-size:14px;font-weight:500;line-height:1.7;overflow-wrap:anywhere}
-button.jadera-reference-project:hover{color:var(--primary);text-decoration:underline}
+button.jadera-reference-project:is(:hover,:focus-visible){color:var(--primary);background:var(--accent);text-decoration:none;border-radius:var(--radius-sm)}
 .jadera-reference-meta{display:flex;flex-wrap:wrap;gap:8px 12px;color:var(--muted-foreground);font-size:12px;margin-top:8px}
 .jadera-reference-owner{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:12px}
 .jadera-reference-owner>span:first-child{color:var(--muted-foreground)}
@@ -1468,12 +1468,6 @@ button.jadera-reference-project:hover{color:var(--primary);text-decoration:under
 
 .jadera-type-settings>header{display:flex;align-items:center;justify-content:space-between;gap:24px;margin:24px 0;font-size:14px}
 .jadera-type-settings>header p{max-width:720px;color:var(--muted-foreground)}
-.jadera-settings-table{overflow-x:auto;font-size:14px}
-.jadera-settings-table table{width:100%;border-collapse:collapse;text-align:left}
-.jadera-settings-table th{font-size:12px;color:var(--muted-foreground);font-weight:500}
-.jadera-settings-table th,.jadera-settings-table td{padding:12px 16px;border-bottom:1px solid var(--border)}
-.jadera-settings-row-actions{display:flex;gap:12px}
-.jadera-settings-row-actions button{height:32px;font-size:12px}
 .jadera-management-entries{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:24px}
 .jadera-management-entries>button{display:flex;align-items:center;gap:16px;text-align:left;border:1px solid var(--border);border-radius:var(--radius-md);padding:24px;background:var(--card)}
 .jadera-management-entries>button:hover{background:var(--muted)}
@@ -1510,3 +1504,83 @@ button.jadera-reference-project:hover{color:var(--primary);text-decoration:under
 .jadera-refresh-feedback{position:fixed;inset-block-start:64px;inset-inline-end:24px;z-index:var(--z-index-toast,100);margin:0;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--popover);color:var(--foreground);box-shadow:var(--shadow-md);font-family:var(--font-sans);font-size:12px;max-width:calc(100vw - 48px)}
 .jadera-page-refresh.refreshing svg{animation:jadera-execution-spin 1s linear infinite}
 @media(prefers-reduced-motion:reduce){.jadera-page-refresh.refreshing svg{animation:none}}
+
+/* Project sources use the existing table and document page contracts. */
+.jadera-source-library{min-width:0;display:flex;flex-direction:column;gap:var(--space-lg);container-type:inline-size}
+.jadera-project-source-heading{flex-wrap:wrap;row-gap:var(--space-sm)}
+.jadera-source-purpose-column{width:128px}
+.jadera-source-adoption-column{width:128px}
+.jadera-source-origin-column{width:192px}
+.jadera-source-origin{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12px}
+.jadera-source-origin>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jadera-source-origin time{color:var(--muted-foreground)}
+.jadera-file-table tr[data-history]{color:var(--muted-foreground)}
+.jadera-file-table[data-compact=true] table{min-width:0}
+.jadera-file-table[data-compact=true] :is(th,td):first-child{width:auto;min-width:0;text-align:start;padding-inline:0 8px}
+.jadera-file-table[data-compact=true] :is(th,td):last-child{width:64px;min-width:64px;padding-inline:16px;text-align:center}
+.jadera-work-area .jadera-file-table[data-compact=true] td:first-child button{font-size:14px}
+.jadera-source-management{padding:var(--space-xl);display:flex;flex-direction:column;gap:var(--space-lg)}
+.jadera-source-management-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:var(--space-lg);margin-bottom:var(--space-lg)}
+.jadera-source-reader:not(.expanded){height:72dvh}
+.jadera-source-reader.expanded{height:100%;flex:1}
+.jadera-source-information{width:min(440px,calc(100vw - 32px));max-height:min(560px,75dvh);overflow:auto}
+.jadera-source-information h2{margin-bottom:var(--space-lg)}
+.jadera-source-records{padding-inline-start:var(--space-xl);font-size:12px;display:flex;flex-direction:column;gap:var(--space-md)}
+.jadera-source-quote{padding:var(--space-md) var(--space-lg);border-inline-start:2px solid var(--primary);max-height:120px;overflow:auto;margin:0;flex:none}
+.jadera-source-quote small{display:block;color:var(--muted-foreground)}
+.jadera-pdf-page {
+  position: relative;
+  background: white;
+  scroll-margin-top: 24px;
+  flex: none;
+  box-shadow: 0 2px 12px #0001;
+}
+.jadera-pdf-page canvas {
+  position: absolute;
+  inset: 0;
+  box-shadow: none;
+}
+.jadera-pdf-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  text-align: initial;
+  line-height: 1;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  user-select: text;
+}
+.jadera-pdf-text-layer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+}
+.jadera-pdf-text-layer > :not(.markedContent),
+.jadera-pdf-text-layer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  font-size: calc(
+    var(--total-scale-factor, 1) * var(--min-font-size, 1) *
+      var(--font-height, 0)
+  );
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1))
+    scale(calc(1 / var(--min-font-size, 1)));
+}
+.jadera-pdf-text-layer .markedContent {
+  display: contents;
+}
+.jadera-pdf-text-layer ::selection {
+  background: #468cff66;
+}
+.jadera-pdf-page-input {
+  width: 64px;
+}
+.jadera-pdf-find {
+  width: 160px;
+}
+@container(max-width:480px){.jadera-source-management{padding:var(--space-md)}}
+
+.jadera-version-materials{display:flex;flex-direction:column;gap:var(--space-xl)}
+.jadera-reference-files{min-width:0}
+.jadera-reference-files>.jadera-proposal-heading{margin-bottom:var(--space-md)}

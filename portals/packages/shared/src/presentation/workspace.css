@@ -1,4 +1,13 @@
 /* B7 composition retains product artwork; controls and geometry come from DS. */
+.bid-workbench :is(a,button),
+.jadera-native-library :is(a,button) {
+  text-decoration: none;
+}
+.bid-workbench :is(.jadera-markdown-prose a,a[data-inline-link]),
+.jadera-native-library :is(.jadera-markdown-prose a,a[data-inline-link]) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .jadera-work-area {
   display: flex;
   height: 100%;
@@ -396,10 +405,40 @@
 .jadera-flow-item > a {
   position: relative;
   z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  height: auto;
+  min-height: var(--shell-sidebar-menu-height);
+  padding: 0;
+  gap: 0;
+  border-radius: var(--radius-md);
   white-space: nowrap;
+  color: var(--foreground);
+  text-decoration: none;
 }
-.jadera-flow-item > a[aria-current="page"] { background: transparent; }
-.jadera-flow-item > a:hover { background: var(--accent); }
+.jadera-flow-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--shell-sidebar-inset);
+  min-width: 0;
+  min-height: var(--shell-sidebar-menu-height);
+  width: 100%;
+}
+.jadera-flow-item > a[aria-current="page"] {
+  background: var(--surface-selected);
+  color: var(--primary-text);
+}
+.jadera-flow-item > a:is(:hover,:focus-visible) {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  text-decoration: none;
+}
+.jadera-flow-item > a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
 .jadera-flow-status {
   margin-left: auto;
   margin-right: var(--space-xs);

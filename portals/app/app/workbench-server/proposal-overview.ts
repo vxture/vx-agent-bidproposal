@@ -73,6 +73,16 @@ export async function proposalOverview(
                 jobs.some((job) => job.state === "paused")
               ? "paused"
               : "idle";
+      const sourceSnapshot = service.documents.get(
+        item.id,
+        "bidproposal",
+        "bid_source_adoption",
+      );
+      const inherited =
+        sourceSnapshot &&
+        JSON.parse(sourceSnapshot.markdown).reason === "inherited"
+          ? new Set(Object.values(JSON.parse(sourceSnapshot.markdown).hashes))
+          : new Set();
       const times = [
         record?.recordedAt,
         settings.updatedAt,
@@ -93,6 +103,7 @@ export async function proposalOverview(
         ...service.storage
           .openHostStore(item.id)!
           .listFiles()
+          .filter((file) => !inherited.has(file.hash))
           .map((file) => file.addedAt),
       ].filter(
         (time): time is string =>

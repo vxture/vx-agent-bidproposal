@@ -186,6 +186,12 @@ export class ManuscriptWorkflows {
     };
   }
   async command(pid: string, input: Command, principal: Principal) {
+    if (
+      ["start", "rewrite", "review", "render", "confirm-delivery"].includes(
+        String(input.action),
+      )
+    )
+      this.service.sources.assertReady(pid);
     await this.service.checkProject(pid, true);
     const old = this.doc(pid, AUTH);
     if (old && !samePrincipal(JSON.parse(old.markdown), principal))

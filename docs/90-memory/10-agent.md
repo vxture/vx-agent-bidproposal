@@ -1,5 +1,86 @@
 # Agent entry point
 
+Release authorization2026-11-30: owner explicitly requested publication after
+the final navigation correction. F1-F4 and acceptance refinements in PR73 may
+merge and release as v0.3.21 through exact-main five checks, Sonar and the existing
+production reviewer gate. Earlier no-publication notes below are historical.
+No SQL/config/credential change. Older v0.3.20 images lack immutable-source guards;
+recover with this protected source/image or a checked compatible repair, never
+an unsafe downgrade. Preserve originals and Qinling phase4. Browser acceptance
+remains separate; record exact deployment evidence in the release notes.
+
+Owner link rule2026-11-30: important navigation/item/card/table/action links
+never underline; only prose/explicit inline links may. Workflow identity, state
+and timing share one anchor with whole-item hover/current/focus, using DS selected
+surface. Keep native modified clicks, time tooltip, collapsed targets and existing
+dirty-navigation boundary.537 full local tests, types, unsigned reproducible
+native package and actual Next DOM interactions pass. An initial F3 revision
+conflict passed isolated and full rechecks; backend protection unchanged. Browser
+pixel acceptance remains open. No publication; original preview/data retained.
+Batch330s12 and CLAUDE owner UI rules record the requirement.
+
+Structural reuse correction2026-11-30: the owner rejected moving branches as a
+solution. Create/edit now share TenderSection, FileTable and FileUploadDialog;
+removed private creation card/dialog and inline source upload card/styles.
+ProposalSetupPage retains the single project-fields implementation; state
+adapters own staging/extraction versus persisted sources/locks only.536 full
+local tests, types, native package and actual Next DOM create/edit upload, invalid
+format/pending,2-version replacement, historic bytes and lock cases pass. Original
+preview fixture/data retained, no publication or pixel acceptance. Batch330s11.
+
+
+Owner layout correction2026-11-30: project create/edit remain ProposalSetupPage
+modes. The project source slot now precedes the metadata form, matching creation.
+Removed edit-only explanation and project-information scope subtitle; shared DS
+icons/actions remain. Setup heading/content uses space-xs (default8px), section
+separation space-lg(default24px); no compounded heading margin/source gap or
+28px bottom padding+margin. Types,5 targeted tests, native compatibility and actual
+Next DOM create/edit order plus upload/lock regressions pass. Browser access is
+still unavailable; no pixel acceptance/publication. Batch330s10.
+
+
+Project source-entry correction2026-11-30: overview Manage materials now opens
+project settings. The missing source slot is rendered outside the metadata form;
+project scope owns main reupload/supplements/provenance, version scope owns
+adoption only. Locked main stays disabled with new-project guidance; attachments
+remain appendable.536 local regression tests including the new scope check,
+workspace types and unsigned native compatibility pass. Actual Next DOM submits
+main correction across2 versions, preserves old bytes, appends without adoption
+and checks locked-main/allowed-attachment behavior. Overview section gaps are
+unified. No publication; original preview fixture/data unchanged. Batch330s9.
+
+
+Cross-page audit2026-11-30: FileTable now unifies source, version materials/results
+and staged setup inputs. Web VersionMaterials replaces the generic runtime file
+CRUD panel and is shared with overview drawers; fixed library versions and
+readonly readers/downloads are preserved. Type settings use DS tables and account
+details use DetailList. Export PDF shares DocumentPage/toolbar; embedded frames
+use section.535 full local tests, workspace types and reproducible unsigned native
+package pass. Actual Next DOM covers internal/pinned/source readers, drawer,
+settings permissions/create, account, export and six contexts. Visual acceptance
+is still open; original isolated preview/data retained. Draft PR73 only; no
+merge/tag/deploy. Read batch330 section8 and design60 for scope.
+
+
+Owner UI correction2026-11-30: source list and independent reader chrome were
+rejected. Reuse the existing DS table/title/index presentation and extract the
+existing ResourceDocumentPage frame into DocumentPage for both library and source
+originals. OriginalFile owns all format reading, toolbar portal, status and focus
+behavior; sources provide readonly access/preview only.534 full local tests,
+workspace types, native compatibility and actual Next DOM/library edit-discard
+regressions pass. Actual visual acceptance is still open; no publication.
+
+Active checkpoint2026-11-30: owner approved F1-F4 source-library implementation
+and tests only, with publication after a separate review. Draft PR73 on
+codex/tender-sources-readonly implements project-wide immutable main, sticky
+confirmation lock, read-only source reader, appended provenance and version
+adoption with recoverable effects/incremental interpretation.531 local tests,
+workspace types, unsigned compatibility package and actual Next DOM checks pass.
+Linux PR gates/Sonar and two real Word preview/security tests pass on the checked
+head. Final refinements follow the same checks. No merge/tag/deploy authorized.
+Browser control is unavailable; actual visual/Qinling phase4 acceptance is open.
+Original live v0.3.20 and business data are untouched. Read batch330 first.
+
 Live checkpoint2026-11-30: Jadera v0.3.20 /84d1a5e4, PR71, protected run
 46338936526. W1-W6 writing workflow is published. Exact PR/main five checks and
 Sonar pass; seven actual Writer layout regressions pass.519 local tests, all

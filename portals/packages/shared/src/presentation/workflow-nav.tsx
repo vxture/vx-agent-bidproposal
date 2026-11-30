@@ -99,6 +99,7 @@ function WorkflowLink({ href, children, ...props }: AnchorHTMLAttributes<HTMLAnc
       !event.metaKey &&
       !event.ctrlKey &&
       !event.shiftKey &&
+      !event.altKey &&
       event.button === 0
     ) {
       event.preventDefault();
@@ -148,47 +149,63 @@ function WorkflowLink({ href, children, ...props }: AnchorHTMLAttributes<HTMLAnc
   });
   return (
     <div
-      className={"jadera-flow-item " + (collapsed ? "collapsed " : "") + (step.state || "pending")}
+      className={
+        "jadera-flow-item " +
+        (collapsed ? "collapsed " : "") +
+        (step.state || "pending")
+      }
     >
-      <a
-        href={href}
-        {...props}
-        onClick={click}
-        aria-label={step.label + " \u00b7 " + labels[step.state || "pending"]}
-      >
-        {parts}
-        {!collapsed && (
-          <span className="jadera-flow-status">{labels[step.state || "pending"]}</span>
-        )}
-      </a>
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
-            <div
-              className="jadera-step-time"
-              aria-label={step.label + "\u7684\u73af\u8282\u65f6\u95f4"}
-              tabIndex={0}
+            <a
+              href={href}
+              {...props}
+              onClick={click}
+              aria-label={
+                step.label + " \u00b7 " + labels[step.state || "pending"]
+              }
             >
-              <span className="jadera-step-range">
-                <span>
-                  <Icon name="play" size="xs" />
-                  <time dateTime={step.startedAt}>{time(step.startedAt)}</time>
+              <span className="jadera-flow-entry">
+                {parts}
+                {!collapsed && (
+                  <span className="jadera-flow-status">
+                    {labels[step.state || "pending"]}
+                  </span>
+                )}
+              </span>
+              <span
+                className="jadera-step-time"
+                aria-label={step.label + "\u7684\u73af\u8282\u65f6\u95f4"}
+              >
+                <span className="jadera-step-range">
+                  <span>
+                    <Icon name="play" size="xs" />
+                    <time dateTime={step.startedAt}>
+                      {time(step.startedAt)}
+                    </time>
+                  </span>
+                  <span>
+                    <Icon name="stop" size="xs" />
+                    <time dateTime={step.completedAt}>
+                      {time(step.completedAt)}
+                    </time>
+                  </span>
                 </span>
-                <span>
-                  <Icon name="stop" size="xs" />
-                  <time dateTime={step.completedAt}>{time(step.completedAt)}</time>
+                <span className="jadera-step-duration" title={"\u8017\u65f6"}>
+                  <Icon name="timer" size="xs" />
+                  {duration(step.startedAt, step.completedAt)}
                 </span>
               </span>
-              <span className="jadera-step-duration" title={"\u8017\u65f6"}>
-                <Icon name="timer" size="xs" />
-                {duration(step.startedAt, step.completedAt)}
-              </span>
-            </div>
+            </a>
           </TooltipTrigger>
           <TooltipContent side="right" className="jadera-step-time-tooltip">
             <div>{"\u5f00\u59cb\uff1a" + fullTime(step.startedAt)}</div>
             <div>{"\u5b8c\u6210\uff1a" + fullTime(step.completedAt)}</div>
-            <div>{"\u8017\u65f6\uff1a" + fullDuration(step.startedAt, step.completedAt)}</div>
+            <div>
+              {"\u8017\u65f6\uff1a" +
+                fullDuration(step.startedAt, step.completedAt)}
+            </div>
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>

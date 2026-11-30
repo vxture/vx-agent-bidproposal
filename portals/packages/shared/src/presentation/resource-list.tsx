@@ -1,4 +1,5 @@
 "use client";
+import React from "react";
 import type { ReactNode } from "react";
 import {
   Checkbox,
@@ -17,28 +18,31 @@ import {
   type ResourceData,
 } from "../resources";
 
-function IndexSelection({
+export function IndexSelection({
   index,
   checked,
   label,
   onChange,
+  disabled=false,
 }: {
   index?: number;
   checked: boolean | "indeterminate";
   label: string;
-  onChange(): void;
+  onChange?(): void;
+  disabled?:boolean;
 }) {
   return (
     <span className="jadera-index-selection" data-checked={checked !== false}>
       <span className="jadera-index-number" aria-hidden>
         {index === undefined ? "\u5e8f\u53f7" : String(index).padStart(2, "0")}
       </span>
-      <Checkbox
+      {onChange?<Checkbox
         className="jadera-index-checkbox"
         aria-label={label}
         checked={checked}
+        disabled={disabled}
         onCheckedChange={onChange}
-      />
+      />:null}
     </span>
   );
 }

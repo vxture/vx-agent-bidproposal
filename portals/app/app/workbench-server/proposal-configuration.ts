@@ -63,9 +63,12 @@ const store = (service: BidRuntime) =>
 const fail = (message: string, status = 400): never => {
   throw new WorkbenchError(status, "PROPOSAL_CONFIGURATION", message);
 };
-const readPageFurniture = (raw:unknown) => {
-  try { return normalizePageFurniture(raw); }
-  catch { return fail("\u9875\u7709\u9875\u811a\u914d\u7f6e\u65e0\u6548\u3002"); }
+const readPageFurniture = (raw: unknown) => {
+  try {
+    return normalizePageFurniture(raw);
+  } catch {
+    return fail("\u9875\u7709\u9875\u811a\u914d\u7f6e\u65e0\u6548\u3002");
+  }
 };
 const record = (input: unknown): Record<string, unknown> => {
   if (!input || typeof input !== "object" || Array.isArray(input))
@@ -143,9 +146,12 @@ export function validateVersion(raw: unknown): VersionSettings {
     v.pageFurniture === undefined
       ? undefined
       : readPageFurniture(v.pageFurniture);
-  if(pageFurniture){const issue=pageFurnitureIssue(pageFurniture);if(issue)fail(issue);}
+  if (pageFurniture) {
+    const issue = pageFurnitureIssue(pageFurniture);
+    if (issue) fail(issue);
+  }
   return {
-    ...(pageFurniture?{pageFurniture}:{}),
+    ...(pageFurniture ? { pageFurniture } : {}),
     label: string(v, "label", 60, true),
     ownerId: string(v, "ownerId", 200, true),
     bidder: string(v, "bidder", 160),
@@ -348,9 +354,11 @@ export async function versionConfiguration(service: BidRuntime, id: string) {
     settings = delivery ? JSON.parse(delivery.markdown) : {};
   const planState = readPlan(plan?.markdown),
     planIdentity = planState.versionInformation as
-      Pick<VersionSettings, "bidder" | "authorizedRepresentative"> | undefined,
+      | Pick<VersionSettings, "bidder" | "authorizedRepresentative">
+      | undefined,
     legacyPlan = planState.projectInformation as
-      { bidder?: string } | undefined;
+      | { bidder?: string }
+      | undefined;
   const value: VersionSettings = {
     ...firstVersion(info.value.ownerId),
     ...saved.value,
@@ -457,6 +465,7 @@ export async function saveVersionConfiguration(
       inputs.files.map((f) => Buffer.from(f.base64, "base64")),
       principal,
     );
+  service.sources.guardInputFiles(id, inputs?.files || []);
   const initialized = inputs
     ? await initializeInputs(service, id, inputs)
     : undefined;
@@ -875,6 +884,7 @@ export async function createProposal(
     JSON.stringify({ ...entry, state: "ready", inputs: undefined }),
     current.revision,
   );
+  await service.sources.initialize(id);
   return { id, selectedId: id };
 }
 /** Bounded draft shape; final required/range checks intentionally run only at creation. */

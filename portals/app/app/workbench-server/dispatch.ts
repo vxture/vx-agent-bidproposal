@@ -17,6 +17,7 @@ import { managedResource, updateResource, importResource, resourceReferences } f
 import { resourceTypes, changeResourceTypes, rememberResourceMember, resourceMembers } from "./resource-configuration";
 import { allowChatTurn } from "../chat/rate-limit";
 import {createProposal,proposalDraft,projectConfiguration,saveProjectConfiguration,versionConfiguration,saveVersionConfiguration,reserveProposalNumber} from "./proposal-configuration";
+import {sourcePreview} from "./source-preview";
 import { proposalOverview } from "./proposal-overview";
 import { WorkbenchError, type WorkbenchAccess } from "./identity";
 
@@ -318,6 +319,7 @@ export async function dispatch(
   const allowed = [
     /^planning-execution$/,
     /^manuscript-execution$/,
+    /^sources(?:\/(?:impact|src_[a-f0-9]{32})(?:\/(?:file|preview))?)?$/,
     /^delivery-readiness(?:\/[a-f0-9-]{36})?$/,
     /^tender-execution(?:\/(?:decision|requirement))?$/,
     /^(?:project|grants|bindings|tool-policy|context|audit|archive|restore|export|state-request|state|files|library|library-selection|readings|jobs|tasks|renders|compilations|compilation-brief|project-configuration|version-configuration|proposal-overview)$/,
@@ -381,6 +383,64 @@ const projectHandlers: Record<
   string,
   (context: ProjectRequest) => Promise<Response>
 > = {
+  sources: async ({ service, pid, method, rest, request, access }) => {
+    if (method === "GET" && rest.length === 1)
+      return json(await service.sources.view(pid));
+    if (method === "POST" && rest.length === 1)
+      return json(
+        await service.sources.command(
+          pid,
+          await jsonBody(request, 29 * 1024 * 1024),
+          access.principal,
+        ),
+      );
+    if (method === "POST" && rest[1] === "impact") {
+      const body = await jsonBody(request, 32 * 1024);
+      if (
+        !Array.isArray(body.sourceIds) ||
+        body.sourceIds.some((id) => typeof id !== "string")
+      )
+        throw new WorkbenchError(
+          400,
+          "INVALID_INPUT",
+          "Invalid source selection",
+        );
+      return json(
+        await service.sources.impact(pid, body.sourceIds as string[]),
+      );
+    }
+    if (method === "GET" && rest[1]) {
+      if (rest.length === 2) {
+        const item = (await service.sources.view(pid)).items.find(
+          (s) => s.id === rest[1],
+        );
+        if (!item) return missing();
+        return json(item);
+      }
+      const { source, bytes } = await service.sources.original(pid, rest[1]);
+      if (rest[2] === "file" || rest[2] === "preview") {
+        const preview = rest[2] === "preview",
+          word = /\.docx$/i.test(source.name);
+        const value =
+          preview && word ? await sourcePreview(Buffer.from(bytes)) : bytes;
+        return new Response(new Uint8Array(value), {
+          headers: {
+            "content-type":
+              preview && word ? "application/pdf" : source.mediaType,
+            "content-disposition": preview
+              ? "inline"
+              : attachmentDisposition(source.name),
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+            "content-security-policy": "default-src 'none'; sandbox",
+            "x-original-sha256": source.hash,
+            ...(preview && word ? { "x-preview-derived": "true" } : {}),
+          },
+        });
+      }
+    }
+    return missing();
+  },
   "delivery-readiness": async ({service,pid,method,rest}) => {
     if(method==='GET')return json(await service.manuscript.delivery(pid,rest[1]));
     return missing();
@@ -896,6 +956,7 @@ async function tasksRequest(context: ProjectRequest): Promise<Response> {
             "TASK_BUSY",
             "A background job owns this input",
           );
+        if(['plan_outline','write_chapter','review_chapter'].includes(taskId))service.sources.assertReady(pid);
         const task = await harness.startTask(taskId);
         service.tasks.start(pid, task.id);
         return json(task, 202);

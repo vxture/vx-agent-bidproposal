@@ -18,6 +18,8 @@ import type {
   ResourceData,
   ResourcePerson,
 } from "@bidproposal/shared/resources";
+import { VersionMaterials } from "./version-materials";
+import { SourceLibrary } from "./sources/source-library";
 import { compilationRequest } from "./compilation-client";
 import { productFetch } from "./product-fetch";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -352,6 +354,17 @@ export function ProposalPage({
         sourceVersionId={newVersion ? selectedId : undefined}
         resources={data.resources}
         members={data.members}
+        externalSources={
+          !creating ? (
+            <SourceLibrary
+              key={selectedId}
+              pid={selectedId!}
+              manage={!newVersion}
+              scope={editProject ? "project" : "version"}
+              configurationHref={editVersion ? base + "/edit" : undefined}
+            />
+          ) : undefined
+        }
         existingFiles={editVersion ? data.version?.files : undefined}
         existingSelections={editVersion ? data.version?.selections : undefined}
         draft={data.draft}
@@ -388,6 +401,23 @@ export function ProposalPage({
   return (
     <>
       <ProposalDetailsPage
+        materialsView={
+          detailOpen ? (
+            <VersionMaterials
+              key={selectedId}
+              pid={selectedId!}
+              archived={data.project?.archived}
+              onConfigure={() => onNavigate(details(selectedId) + "/edit")}
+            />
+          ) : undefined
+        }
+        sourcesView={
+          <SourceLibrary
+            pid={rootId!}
+            scope="project"
+            configurationHref={base + "/edit"}
+          />
+        }
         project={data.project!}
         versions={data.versions!}
         version={data.versionId === selectedId ? data.version : undefined}
