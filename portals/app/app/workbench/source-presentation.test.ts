@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DocumentPage, OriginalFile } from "@bidproposal/shared/presentation";
 import { SourceFiles } from "./sources/source-files";
+import { SourceLibrary } from "./sources/source-library";
 import type { TenderSource } from "@bidproposal/shared/tender-sources";
 const source: TenderSource = {
   id: "source",
@@ -19,6 +20,33 @@ const source: TenderSource = {
   scope: "All lots",
   adoptedBy: ["v1"],
 };
+
+test("project source management exposes main upload and supplements while version configuration only owns adoption", () => {
+  const project = renderToStaticMarkup(
+    createElement(SourceLibrary, {
+      pid: "project",
+      scope: "project",
+      manage: true,
+    }),
+  );
+  assert.match(project, /\u91cd\u65b0\u4e0a\u4f20\u62db\u6807\u6587\u4ef6/);
+  assert.match(project, /\u8865\u5145\u6750\u6599/);
+  assert.doesNotMatch(project, /\u672c\u7248\u91c7\u7528/);
+  const version = renderToStaticMarkup(
+    createElement(SourceLibrary, {
+      pid: "version",
+      scope: "version",
+      manage: true,
+      configurationHref: "#projects/project/edit",
+    }),
+  );
+  assert.match(version, /\u672c\u7248\u91c7\u7528/);
+  assert.match(version, /href="#projects\/project\/edit"/);
+  assert.doesNotMatch(
+    version,
+    /\u91cd\u65b0\u4e0a\u4f20\u62db\u6807\u6587\u4ef6|\u8865\u5145\u6750\u6599/,
+  );
+});
 
 test("project source rows use separate DS columns and the existing title cell, without version claims at project level", () => {
   const html = renderToStaticMarkup(

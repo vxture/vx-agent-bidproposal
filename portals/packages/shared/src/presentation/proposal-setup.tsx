@@ -756,7 +756,7 @@ export function ProposalSetupPage({
               title={
                 projectForm
                   ? projectOnly
-                    ? "\u7f16\u8f91\u9879\u76ee\u4fe1\u606f"
+                    ? "\u9879\u76ee\u8bbe\u7f6e"
                     : "\u521b\u5efa\u9879\u76ee"
                   : "\u7248\u672c\u914d\u7f6e"
               }
@@ -764,7 +764,7 @@ export function ProposalSetupPage({
               description={
                 projectForm
                   ? projectOnly
-                    ? "\u9879\u76ee\u5171\u7528\u4fe1\u606f"
+                    ? "\u9879\u76ee\u5171\u7528\u4fe1\u606f\u4e0e\u62db\u6807\u8d44\u6599"
                     : "\u4e0a\u4f20\u62db\u6807\u6587\u4ef6\uff0c\u586b\u5199\u9879\u76ee\u5171\u7528\u4fe1\u606f\u3002"
                   : [
                       value.project.number,
@@ -1599,6 +1599,7 @@ export function ProposalSetupPage({
                 </div>
               </fieldset>
             </form>
+            {projectOnly && externalSources}
             <Dialog
               open={confirm}
               onOpenChange={(next) => {

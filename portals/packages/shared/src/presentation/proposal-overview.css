@@ -1,6 +1,20 @@
 .jadera-overview-section {
   min-width: 0;
 }
+.jadera-project-overview-layout {
+  gap: var(--space-xl);
+}
+.jadera-project-overview-layout > .jadera-overview-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.jadera-project-overview-layout
+  > .jadera-overview-section
+  > [data-proposal-heading] {
+  margin-bottom: 0;
+  padding-bottom: var(--space-sm);
+}
 .jadera-proposal-heading-compact {
   min-height: 32px;
   flex-wrap: nowrap;

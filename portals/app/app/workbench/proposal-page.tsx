@@ -360,6 +360,8 @@ export function ProposalPage({
               key={selectedId}
               pid={selectedId!}
               manage={!newVersion}
+              scope={editProject ? "project" : "version"}
+              configurationHref={editVersion ? base + "/edit" : undefined}
             />
           ) : undefined
         }
@@ -412,9 +414,8 @@ export function ProposalPage({
         sourcesView={
           <SourceLibrary
             pid={rootId!}
-            configurationHref={
-              base + "/versions/" + (selectedId || rootId) + "/edit"
-            }
+            scope="project"
+            configurationHref={base + "/edit"}
           />
         }
         project={data.project!}

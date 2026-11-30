@@ -1,5 +1,16 @@
 # Agent entry point
 
+Project source-entry correction2026-11-30: overview Manage materials now opens
+project settings. The missing source slot is rendered outside the metadata form;
+project scope owns main reupload/supplements/provenance, version scope owns
+adoption only. Locked main stays disabled with new-project guidance; attachments
+remain appendable.536 local regression tests including the new scope check,
+workspace types and unsigned native compatibility pass. Actual Next DOM submits
+main correction across2 versions, preserves old bytes, appends without adoption
+and checks locked-main/allowed-attachment behavior. Overview section gaps are
+unified. No publication; original preview fixture/data unchanged. Batch330s9.
+
+
 Cross-page audit2026-11-30: FileTable now unifies source, version materials/results
 and staged setup inputs. Web VersionMaterials replaces the generic runtime file
 CRUD panel and is shared with overview drawers; fixed library versions and

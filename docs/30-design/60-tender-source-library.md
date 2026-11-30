@@ -111,3 +111,15 @@ No publication, schema or production-data changes are included.
 The same FileTable also replaces the setup's remaining staged-file list, retaining
 local removal of unsaved inputs and pinned-selection removal in configuration.
 It does not add delete/edit commands to the readonly source or context views.
+
+## Owner correction: project source management entry (2026-11-30)
+
+The overview source-management action opens project settings, never version
+configuration. Project settings render the shared source library with project
+scope: append attachments/clarifications, qualify provenance and replace the
+main before its first effective confirmation. No per-version adoption control
+appears there. Version configuration owns adoption only and links back to project
+settings for external uploads; originals remain immutable and locked mains direct
+the user to a new bid project. Reuse the existing source commands and reader.
+The three overview sections use one compact heading-to-content gap and section
+spacing; remove compounded gaps from source layout without changing page width.
