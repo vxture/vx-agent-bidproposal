@@ -37,6 +37,8 @@ selection snapshot and run matching with zero facts; this is not a fake extracti
 job. The model may return not_required for a proposed method, but missing proofs,
 uncertain facts and qualification decisions remain human work. An empty selection
 never means every requirement has supporting enterprise evidence.
+Layout templates are excluded from enterprise extraction/matching inputs. Their
+sample bodies cannot become enterprise facts, qualifications or claim evidence.
 
 Owner now requests one authorized automatic goal through downloadable DOCX/PDF,
 superseding mandatory routine human acceptance of every generated outline/section.
@@ -57,6 +59,10 @@ parseChapter, pinned enterprise evidence and all nonhuman verification outcomes;
 no material gaps, unsupported facts or failed/uncertain checks. Keep all other
 checkpoints and source decisions human. Existing contracts stay unchanged so
 paused historical jobs retain their contract hash and recoverability.
+Automatic acceptance also rejects a section below 65 percent of its pinned
+character budget. A single section whose approved title equals its chapter title
+does not repeat that same heading under the exported chapter; preserve any
+distinct section headings and every evidence quote.
 
 After writing, independently review all current chapters. Bounded quality-only
 revision may run and must re-review changed text; source/enterprise/quantitative

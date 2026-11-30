@@ -49,6 +49,8 @@ export async function productionScenario(root: string, layout: ConstructorParame
     assert.ok(complete.run!.approvals.length >= 2);
     const plan = service.documents.get(pid, "bidproposal", "bid_plan")!;
     assert.match(plan.markdown, /automatic/); assert.match(plan.markdown, /xiaoyu:production-v1/);
+    const draft = service.documents.get(pid, "bidproposal", "bid_draft")!.markdown;
+    assert.ok(!/^## Response 1\s*$/m.test(draft), "A sole section must not repeat the chapter heading");
     assert.equal(service.documents.get(pid, "bidproposal", "bid_delivery_confirmation_" + complete.run!.renderId), undefined, "Automation must never fabricate a human delivery confirmation");
     const files: Record<string, Buffer> = {};
     for (const format of ["docx", "pdf"]) {

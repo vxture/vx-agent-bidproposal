@@ -1031,10 +1031,17 @@ export class WritingSession {
       item.waitingOn = ["verification_review"];
     }
     if (results.length === job.steps.length) {
+      if (results.length === 1 && results[0].title.trim() === item.title.trim()) {
+        const heading = /^## ([^\n]+)\r?\n+/.exec(results[0].markdown);
+        if (heading && heading[1].trim() === item.title.trim()) {
+          const body = results[0].markdown.slice(heading[0].length);
+          if ((results[0].usedEvidence || []).every((entry) => body.includes(entry.quote))) results[0].markdown = body;
+        }
+      }
       item.candidate = {
         markdown: results
           .map((r) =>
-            /^## /.test(r.markdown)
+            /^## /.test(r.markdown) || (results.length === 1 && r.title.trim() === item.title.trim())
               ? r.markdown
               : "## " + r.title + "\n\n" + r.markdown,
           )

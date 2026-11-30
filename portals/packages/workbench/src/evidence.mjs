@@ -369,7 +369,8 @@ export class EvidenceSession {
     return checked(r);
   }
   async load({readOnly=false}={}) {
-    this.selection = checked(await this.bridge.request('GET', '/library-selection'));
+    const selection = checked(await this.bridge.request('GET', '/library-selection'));
+    this.selection = { ...selection, items: selection.items.filter((item) => !String(item.category || '').startsWith('template_')) };
     await this.matrix.load();
     const decisions = await this.doc('bid_evidence_decisions');
     this.decisionRevision = decisions?.revision || 0;

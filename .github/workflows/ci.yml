@@ -209,7 +209,7 @@ jobs:
         run: pnpm --filter @bidproposal/app test
 
       - name: Install isolated original-preview regression dependencies
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libreoffice-writer python3-uno python3-lxml poppler-utils fonts-noto-cjk
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libreoffice-writer python3-uno python3-lxml poppler-utils fonts-noto-cjk fonts-crosextra-carlito
 
       - name: Verify real read-only original conversion
         run: /usr/bin/python3 -B portals/app/document-engine/source_preview_test.py

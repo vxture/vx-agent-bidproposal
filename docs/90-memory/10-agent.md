@@ -1,5 +1,20 @@
 # Agent entry point
 
+Current2026-11-30: batch340 extends draftPR75 to owner-authorized automatic
+production through real DOCX/PDF and shared fixed-version DOCX previews. No live
+goal resume or publication. Read340 before continuing. Existing controllers,
+public Harness checkpoints and task queue are reused; automatic actor/policy
+never masquerades as a human decision. Source/enterprise gaps and failed checks
+stay human. Template sample bodies are excluded from enterprise facts. Paused
+W2/W3/manuscript goals are stopped before startup task recovery. Local569 tests,
+workspace types, unsigned reproducible package and actual Next goal DOM passed;
+936be6b CI/Sonar passed and yielded real6-page default/5-page template outputs,
+original-byte-preserving DOCX preview and inspected pages. Final single-section
+heading/template-exclusion changes require latest-head gates. CI artifact is
+software acceptance with synthetic model/identity, not live AI or business quality.
+Real target remains manually paused on productionv0.3.22; initial batch5 error
+and newly uploaded user template's live preview remain unverified. No merge/tag.
+
 Code investigation2026-11-30: owner prioritizes restoring execution over UI and
 says the earlier chain worked. Confirmed W2 resume merely unpauses jobs and never
 drives suspended tasks. Also corrected this branch's timeout retry: published
