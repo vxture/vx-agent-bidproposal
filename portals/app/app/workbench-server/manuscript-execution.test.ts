@@ -488,6 +488,19 @@ test("W6 draft render remains downloadable, confirmation binds actual output, la
       }),
       /checks are incomplete/,
     );
+    const failedCommand = await (
+      await call(service, ["projects", pid, "manuscript-execution"])
+    ).json();
+    await service.manuscript.advance(pid);
+    assert.equal(
+      (
+        await (
+          await call(service, ["projects", pid, "manuscript-execution"])
+        ).json()
+      ).revision,
+      failedCommand.revision,
+      "A failed command waits for explicit recovery; scheduled ticks cannot race the recovery revision",
+    );
     await command(service, pid, "discard-command");
     await command(service, pid, "start-review");
     await advanceUntil(service, pid, (v) => v.run.state === "completed");

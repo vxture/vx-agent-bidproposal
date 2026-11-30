@@ -204,6 +204,22 @@ export class ManuscriptWorkflows {
       return result;
     } catch (error) {
       const e = error as WorkbenchError;
+      const saved = this.doc(pid, MANUSCRIPT_EXECUTION);
+      if (saved) {
+        const run = JSON.parse(saved.markdown);
+        if (run.pendingCommand)
+          this.put(
+            pid,
+            MANUSCRIPT_EXECUTION,
+            JSON.stringify({
+              ...run,
+              state: "error",
+              error: e.message,
+              updatedAt: new Date().toISOString(),
+            }),
+            saved.revision,
+          );
+      }
       throw new WorkbenchError(
         e.status || 400,
         e.code || "MANUSCRIPT_COMMAND",
@@ -257,6 +273,7 @@ export class ManuscriptWorkflows {
         if (!row || !auth) return;
         const run = JSON.parse(row.markdown),
           principal = JSON.parse(auth.markdown) as Principal;
+        if (run.state === "error") return;
         if (!run.pendingCommand && !["running", "waiting"].includes(run.state))
           return;
         await this.service.executionScope(principal, () =>
