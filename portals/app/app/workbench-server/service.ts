@@ -3,10 +3,26 @@ import {
   pageFurnitureIssue,
   type PageFurniture,
 } from "@bidproposal/shared/page-furniture";
-import {availableBranchStages,captureBranch,restoreBranch,BRANCH_REVISIONS} from "./compilation-branch";
-import {hiddenProposals,storedInformation,validateVersion,validateInputs,projectConfiguration,versionConfiguration,initializeVersionSettings} from "./proposal-configuration";
-import {COMPILATION_STAGES,type CompilationStage} from "@bidproposal/shared/compilations";
-import {readProposalSource} from "./proposal-source";
+import {
+  availableBranchStages,
+  captureBranch,
+  restoreBranch,
+  BRANCH_REVISIONS,
+} from "./compilation-branch";
+import {
+  hiddenProposals,
+  storedInformation,
+  validateVersion,
+  validateInputs,
+  projectConfiguration,
+  versionConfiguration,
+  initializeVersionSettings,
+} from "./proposal-configuration";
+import {
+  COMPILATION_STAGES,
+  type CompilationStage,
+} from "@bidproposal/shared/compilations";
+import { readProposalSource } from "./proposal-source";
 /**
  * @package @bidproposal/app
  * @layer Application
@@ -14,6 +30,7 @@ import {readProposalSource} from "./proposal-source";
  * @author AI-Generated
  * @date 2026-11-25
  */
+import { TenderSources } from "./tender-sources";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -54,11 +71,11 @@ import { runtimeFailure } from "./runtime-errors";
 import { StorageAccounting } from "./storage-accounting";
 import { AssistantSessions } from "./assistant";
 import { TenderWorkflows } from "./tender-execution";
-import {ManuscriptWorkflows} from './manuscript-execution';
-import {manuscriptIntent} from '@bidproposal/workbench/manuscript';
-import {PlanningWorkflows} from './planning-execution';
-import {planningIntent} from '@bidproposal/workbench/planning';
-import { tenderIntent } from '@bidproposal/workbench/tender-intent';
+import { ManuscriptWorkflows } from "./manuscript-execution";
+import { manuscriptIntent } from "@bidproposal/workbench/manuscript";
+import { PlanningWorkflows } from "./planning-execution";
+import { planningIntent } from "@bidproposal/workbench/planning";
+import { tenderIntent } from "@bidproposal/workbench/tender-intent";
 import {
   CompilationVersions,
   encodePlan,
@@ -102,6 +119,7 @@ export class BidRuntime {
   readonly manuscript: ManuscriptWorkflows;
   readonly compilations: CompilationVersions;
   readonly documents: JobDocuments;
+  readonly sources: TenderSources;
   private readonly accounting: StorageAccounting;
   private readonly storageAccess: Options["storageAccess"];
   private readonly proposalReader: SourceReader;
@@ -261,6 +279,13 @@ export class BidRuntime {
           : undefined;
       },
       put: (pid, product, id, markdown, revision) => {
+        if (
+          product === "bidproposal" &&
+          id === "bid_plan" &&
+          readPlan(markdown).approved
+        )
+          this.sources?.assertReady(pid);
+        const prior = this.documents.get(pid, product, id);
         const saved = this.storage
           .openHostStore(pid)
           ?.putProductDocument(
@@ -269,6 +294,8 @@ export class BidRuntime {
             markdown,
             revision - revisionOffset(pid, product, id),
           );
+        if (saved && product === "bidproposal")
+          this.sources?.onDocumentSaved(pid, id, markdown, prior?.markdown);
         if (saved && id.startsWith("runtime_output_"))
           void this.serial(() => this.observeStorage()).catch(() =>
             console.warn("Bid storage observation is pending reconciliation"),
@@ -432,21 +459,121 @@ export class BidRuntime {
             content: { name: view.meta.name },
             origin: { kind: "caller" as const },
           });
-          const execution=this.documents.get(projectId,'bidproposal','bid_tender_execution');
-          if(execution){const run=JSON.parse(execution.markdown);context.push({type:'workflow',name:'Current W2 execution',content:{state:run.state,phase:run.phase,summary:run.summary,pending:run.issues.filter((issue:{state:string})=>issue.state==='open').map((issue:{id:string;title:string;detail:string})=>({id:issue.id,title:issue.title,detail:issue.detail}))},origin:{kind:'caller' as const}});}
-          if(this.documents.get(projectId,'bidproposal','bid_manuscript_execution')) {
-            const manuscript=await this.manuscript.view(projectId);
-            context.push({type:'workflow',name:'Current manuscript, review and delivery goal',content:{
-              state:manuscript.run?.state,phase:manuscript.run?.phase,error:manuscript.run?.error,
-              chapters:manuscript.writing.map((chapter:{title:string;state:string;sectionDone?:number;sectionTotal?:number;materialGaps:string[];checkpoints:unknown[]})=>({title:chapter.title,state:chapter.state,sectionsDone:chapter.sectionDone,sections:chapter.sectionTotal,gaps:chapter.materialGaps,pendingDecisions:chapter.checkpoints.length})),
-              review:{ready:manuscript.review.ready,stale:manuscript.review.stale,unresolved:manuscript.review.open,blockers:manuscript.review.blockers,passed:manuscript.review.passed},
-            },origin:{kind:'caller' as const}});
+          const execution = this.documents.get(
+            projectId,
+            "bidproposal",
+            "bid_tender_execution",
+          );
+          if (execution) {
+            const run = JSON.parse(execution.markdown);
+            context.push({
+              type: "workflow",
+              name: "Current W2 execution",
+              content: {
+                state: run.state,
+                phase: run.phase,
+                summary: run.summary,
+                pending: run.issues
+                  .filter((issue: { state: string }) => issue.state === "open")
+                  .map(
+                    (issue: { id: string; title: string; detail: string }) => ({
+                      id: issue.id,
+                      title: issue.title,
+                      detail: issue.detail,
+                    }),
+                  ),
+              },
+              origin: { kind: "caller" as const },
+            });
           }
-          const planning=this.documents.get(projectId,'bidproposal','bid_planning_execution');
-          if(planning){
-            const view=await this.planning.view(projectId),run=view.run;
-            const describe=(outline:{title:string;purpose?:string;pageBudget?:number;sections?:unknown[];requirementIds:string[]}[])=>outline.map(c=>({title:c.title,purpose:c.purpose?.slice(0,160),pages:c.pageBudget,sections:c.sections?.length,requirements:c.requirementIds.length}));
-            context.push({type:'workflow',name:'Current outline planning goal and saved artifacts',content:{state:run?.state,phase:run?.phase,error:run?.error,targetPages:view.plan.pages,current:describe(view.plan.outline),proposal:view.candidate?describe(view.candidate.outline||[]):null,coverage:{total:view.report.total,covered:view.report.covered,missing:view.report.missing.slice(0,10)},impact:view.report.affected},origin:{kind:'caller' as const}});
+          if (
+            this.documents.get(
+              projectId,
+              "bidproposal",
+              "bid_manuscript_execution",
+            )
+          ) {
+            const manuscript = await this.manuscript.view(projectId);
+            context.push({
+              type: "workflow",
+              name: "Current manuscript, review and delivery goal",
+              content: {
+                state: manuscript.run?.state,
+                phase: manuscript.run?.phase,
+                error: manuscript.run?.error,
+                chapters: manuscript.writing.map(
+                  (chapter: {
+                    title: string;
+                    state: string;
+                    sectionDone?: number;
+                    sectionTotal?: number;
+                    materialGaps: string[];
+                    checkpoints: unknown[];
+                  }) => ({
+                    title: chapter.title,
+                    state: chapter.state,
+                    sectionsDone: chapter.sectionDone,
+                    sections: chapter.sectionTotal,
+                    gaps: chapter.materialGaps,
+                    pendingDecisions: chapter.checkpoints.length,
+                  }),
+                ),
+                review: {
+                  ready: manuscript.review.ready,
+                  stale: manuscript.review.stale,
+                  unresolved: manuscript.review.open,
+                  blockers: manuscript.review.blockers,
+                  passed: manuscript.review.passed,
+                },
+              },
+              origin: { kind: "caller" as const },
+            });
+          }
+          const planning = this.documents.get(
+            projectId,
+            "bidproposal",
+            "bid_planning_execution",
+          );
+          if (planning) {
+            const view = await this.planning.view(projectId),
+              run = view.run;
+            const describe = (
+              outline: {
+                title: string;
+                purpose?: string;
+                pageBudget?: number;
+                sections?: unknown[];
+                requirementIds: string[];
+              }[],
+            ) =>
+              outline.map((c) => ({
+                title: c.title,
+                purpose: c.purpose?.slice(0, 160),
+                pages: c.pageBudget,
+                sections: c.sections?.length,
+                requirements: c.requirementIds.length,
+              }));
+            context.push({
+              type: "workflow",
+              name: "Current outline planning goal and saved artifacts",
+              content: {
+                state: run?.state,
+                phase: run?.phase,
+                error: run?.error,
+                targetPages: view.plan.pages,
+                current: describe(view.plan.outline),
+                proposal: view.candidate
+                  ? describe(view.candidate.outline || [])
+                  : null,
+                coverage: {
+                  total: view.report.total,
+                  covered: view.report.covered,
+                  missing: view.report.missing.slice(0, 10),
+                },
+                impact: view.report.affected,
+              },
+              origin: { kind: "caller" as const },
+            });
           }
         }
         const caller = await authorizeExecution(principal);
@@ -478,27 +605,62 @@ export class BidRuntime {
           );
         return result.content;
       },
-      async(message,principal,projectId)=>{
-          const manuscriptAction=manuscriptIntent(message);
-          if(manuscriptAction&&projectId)return this.projectMutation(projectId,async()=>{
-            const view=await this.manuscript.view(projectId);
-            await this.manuscript.command(projectId,{action:manuscriptAction,revision:view.revision,requestId:randomUUID()},principal);
-            return '\u6307\u4ee4\u5df2\u8bb0\u5f55\uff0c\u5b9e\u9645\u4efb\u52a1\u4e0e\u5f85\u786e\u8ba4\u4e8b\u9879\u4f1a\u5728\u5c0f\u745c\u9762\u677f\u66f4\u65b0\u3002';
+      async (message, principal, projectId) => {
+        const manuscriptAction = manuscriptIntent(message);
+        if (manuscriptAction && projectId)
+          return this.projectMutation(projectId, async () => {
+            const view = await this.manuscript.view(projectId);
+            await this.manuscript.command(
+              projectId,
+              {
+                action: manuscriptAction,
+                revision: view.revision,
+                requestId: randomUUID(),
+              },
+              principal,
+            );
+            return "\u6307\u4ee4\u5df2\u8bb0\u5f55\uff0c\u5b9e\u9645\u4efb\u52a1\u4e0e\u5f85\u786e\u8ba4\u4e8b\u9879\u4f1a\u5728\u5c0f\u745c\u9762\u677f\u66f4\u65b0\u3002";
           });
-          const planningAction=planningIntent(message);
-          if(planningAction&&projectId)return this.projectMutation(projectId,async()=>{
-            const current=await this.planning.view(projectId);
-            const result=await this.planning.command(projectId,{action:planningAction,revision:current.revision,requestId:randomUUID()},principal);
-            return '\u672c\u7248\u7f16\u5199\u89c4\u5212\u6307\u4ee4\u5df2\u8bb0\u5f55\u3002'+(result.run?.state==='running'?'\u6211\u4f1a\u7ee7\u7eed\u63a8\u8fdb\uff0c\u5e76\u5728\u9700\u8981\u4fe1\u606f\u6216\u51b3\u7b56\u65f6\u8bf7\u4f60\u53c2\u4e0e\u3002':'\u5b9e\u9645\u72b6\u6001\u4e0e\u4fdd\u7559\u7684\u65b9\u6848\u53ef\u5728\u9875\u9762\u67e5\u770b\u3002');
+        const planningAction = planningIntent(message);
+        if (planningAction && projectId)
+          return this.projectMutation(projectId, async () => {
+            const current = await this.planning.view(projectId);
+            const result = await this.planning.command(
+              projectId,
+              {
+                action: planningAction,
+                revision: current.revision,
+                requestId: randomUUID(),
+              },
+              principal,
+            );
+            return (
+              "\u672c\u7248\u7f16\u5199\u89c4\u5212\u6307\u4ee4\u5df2\u8bb0\u5f55\u3002" +
+              (result.run?.state === "running"
+                ? "\u6211\u4f1a\u7ee7\u7eed\u63a8\u8fdb\uff0c\u5e76\u5728\u9700\u8981\u4fe1\u606f\u6216\u51b3\u7b56\u65f6\u8bf7\u4f60\u53c2\u4e0e\u3002"
+                : "\u5b9e\u9645\u72b6\u6001\u4e0e\u4fdd\u7559\u7684\u65b9\u6848\u53ef\u5728\u9875\u9762\u67e5\u770b\u3002")
+            );
           });
-        const action=tenderIntent(message);if(!action||!projectId)return undefined;
-        return this.projectMutation(projectId,async()=>{
-          const current=await this.tender.view(projectId);
-          const result=await this.tender.command(projectId,{action,revision:current.revision,requestId:randomUUID()},principal);
-          return action==='start'?'\u5df2\u5f00\u59cb\u672c\u7248\u62db\u6807\u89e3\u8bfb\u4e0e\u9700\u6c42\u6574\u7406\u3002\u6211\u4f1a\u81ea\u52a8\u63a8\u8fdb\uff0c\u9700\u8981\u8d44\u6599\u6216\u51b3\u7b56\u65f6\u518d\u8bf7\u4f60\u5904\u7406\u3002':action==='pause'?'\u5df2\u6682\u505c\u672c\u7248\u89e3\u8bfb\uff0c\u5df2\u6709\u6210\u679c\u4fdd\u7559\u3002':action==='cancel'?'\u5df2\u53d6\u6d88\u540e\u7eed\u6267\u884c\uff0c\u5df2\u6709\u539f\u6587\u548c\u6210\u679c\u4fdd\u7559\u3002':'\u5df2\u7ee7\u7eed\u672c\u7248\u89e3\u8bfb\u3002\u5b9e\u9645\u8fdb\u5c55\u4f1a\u5728\u4efb\u52a1\u533a\u66f4\u65b0\u3002';
+        const action = tenderIntent(message);
+        if (!action || !projectId) return undefined;
+        return this.projectMutation(projectId, async () => {
+          const current = await this.tender.view(projectId);
+          const result = await this.tender.command(
+            projectId,
+            { action, revision: current.revision, requestId: randomUUID() },
+            principal,
+          );
+          return action === "start"
+            ? "\u5df2\u5f00\u59cb\u672c\u7248\u62db\u6807\u89e3\u8bfb\u4e0e\u9700\u6c42\u6574\u7406\u3002\u6211\u4f1a\u81ea\u52a8\u63a8\u8fdb\uff0c\u9700\u8981\u8d44\u6599\u6216\u51b3\u7b56\u65f6\u518d\u8bf7\u4f60\u5904\u7406\u3002"
+            : action === "pause"
+              ? "\u5df2\u6682\u505c\u672c\u7248\u89e3\u8bfb\uff0c\u5df2\u6709\u6210\u679c\u4fdd\u7559\u3002"
+              : action === "cancel"
+                ? "\u5df2\u53d6\u6d88\u540e\u7eed\u6267\u884c\uff0c\u5df2\u6709\u539f\u6587\u548c\u6210\u679c\u4fdd\u7559\u3002"
+                : "\u5df2\u7ee7\u7eed\u672c\u7248\u89e3\u8bfb\u3002\u5b9e\u9645\u8fdb\u5c55\u4f1a\u5728\u4efb\u52a1\u533a\u66f4\u65b0\u3002";
         });
       },
     );
+    this.sources = new TenderSources(this);
     this.tender = new TenderWorkflows(this, options.contract);
     this.planning = new PlanningWorkflows(this);
     this.manuscript = new ManuscriptWorkflows(this);
@@ -618,9 +780,14 @@ export class BidRuntime {
   configurationMutation<T>(operation: () => Promise<T>) {
     return this.serial(operation);
   }
-  executionScope<T>(principal:Principal,operation:()=>Promise<T>){
-    if(namespaceFor(principal)!==this.namespace)throw new WorkbenchError(403,'SCOPE_CHANGED','Original workspace unavailable');
-    return this.principal.run(principal,operation);
+  executionScope<T>(principal: Principal, operation: () => Promise<T>) {
+    if (namespaceFor(principal) !== this.namespace)
+      throw new WorkbenchError(
+        403,
+        "SCOPE_CHANGED",
+        "Original workspace unavailable",
+      );
+    return this.principal.run(principal, operation);
   }
   async extractProposalFile(
     raw: unknown,
@@ -865,6 +1032,10 @@ export class BidRuntime {
         ?.items.find((item) => item.requestId === body.requestId);
       if (existing) {
         const result = await this.compilations.retry(id, existing.id);
+        await this.sources.inherit(
+          result.selectedId,
+          existing.sourceVersionId || existing.origin?.sourceId || id,
+        );
         await this.observeStorage();
         return result;
       }
@@ -937,7 +1108,9 @@ export class BidRuntime {
           projectSnapshot: (await projectConfiguration(this, id)).value,
         };
       }
+      this.sources.guardInputFiles(id, setup?.inputs.files || []);
       const result = await this.compilations.create(id, {
+        sourceVersionId: sourceId,
         label: setup?.value.label ?? (body.label as string),
         requestId: body.requestId as string,
         revision: body.revision as number,
@@ -949,6 +1122,7 @@ export class BidRuntime {
           version: item.version,
         })),
       });
+      await this.sources.inherit(result.selectedId, sourceId);
       await this.observeStorage();
       return result;
     });
@@ -957,6 +1131,11 @@ export class BidRuntime {
     return this.serial(async () => {
       await this.checkProject(id, true);
       const result = await this.compilations.retry(id, versionId);
+      await this.sources.inherit(
+        result.selectedId,
+        this.compilations.group(id)?.items.find((i) => i.id === versionId)
+          ?.sourceVersionId || id,
+      );
       await this.observeStorage();
       return result;
     });
@@ -1162,7 +1341,7 @@ export class BidRuntime {
   async storageBytes(): Promise<number> {
     return sumBytes(await this.retainedContent(false));
   }
-  private async observeStorage(): Promise<void> {
+  async observeStorage(): Promise<void> {
     if (!this.closed) this.accounting.observe(await this.storageBytes());
   }
   /** Reconcile actual inventory before reading shared remaining capacity afresh. */
@@ -1231,6 +1410,7 @@ export class BidRuntime {
     principal: Principal,
   ) {
     await this.checkProject(pid, true);
+    this.sources.assertReady(pid);
     if (!/^[a-f0-9-]{36}$/.test(body.id))
       throw new WorkbenchError(400, "INVALID_INPUT", "Invalid render ID");
     const key = internalAuth + "render_" + body.id,
@@ -1308,6 +1488,19 @@ export class BidRuntime {
           addedAt: new Date().toISOString(),
         };
       store.addFile(file);
+      // Generic workspace uploads are internal reference materials. External tender
+      // originals enter only through proposal creation or the source commands.
+      const referenceKey = "runtime_auth_reference_files",
+        referenceDoc = this.documents.get(id, "bidproposal", referenceKey);
+      const references = referenceDoc ? JSON.parse(referenceDoc.markdown) : {};
+      references[file.id] = file.hash;
+      this.documents.put(
+        id,
+        "bidproposal",
+        referenceKey,
+        JSON.stringify(references),
+        referenceDoc?.revision || 0,
+      );
       await this.observeStorage();
       this.events.publish({ kind: "project", projectId: id });
       return file;
@@ -1320,6 +1513,7 @@ export class BidRuntime {
         file = store.getFile(id);
       if (!file)
         throw new WorkbenchError(404, "NOT_FOUND", "Source unavailable");
+      this.sources.guardDelete(pid, id);
       const removed = store.removeFile(id);
       if (!removed.stillReferenced)
         this.storage.openFileStore(pid)!.remove(file.hash);
@@ -1344,7 +1538,9 @@ export class BidRuntime {
     }
     if (
       key.startsWith("runtime_") ||
-      key === 'bid_tender_execution' || key.startsWith('bid_tender_relation') ||
+      key === "bid_tender_execution" ||
+      key.startsWith("bid_tender_relation") ||
+      key === "bid_source_adoption" ||
       this.jobs.owns(id, "bidproposal", undefined, key)
     )
       throw new WorkbenchError(
@@ -1363,9 +1559,10 @@ export class BidRuntime {
         "INVALID_INPUT",
         "Invalid document or revision",
       );
-    if(key==='bid_requirements')await this.tender.guardMatrix(id,body.markdown);
-    this.planning.guardDocument(id,key);
-    this.manuscript.guardDocument(id,key);
+    if (key === "bid_requirements")
+      await this.tender.guardMatrix(id, body.markdown);
+    this.planning.guardDocument(id, key);
+    this.manuscript.guardDocument(id, key);
     const value = this.documents.put(
       id,
       "bidproposal",
@@ -1402,6 +1599,14 @@ export class BidRuntime {
         JSON.stringify(principal),
         0,
       );
+    if (
+      (body as { steps?: { taskId: string }[] }).steps?.some((step) =>
+        ["plan_outline", "write_chapter", "review_chapter"].includes(
+          step.taskId,
+        ),
+      )
+    )
+      this.sources.assertReady(id);
     return this.jobs.create(id, "bidproposal", body);
   }
   /** Reauthorize only an explicit continuation by the original subject and scope. */

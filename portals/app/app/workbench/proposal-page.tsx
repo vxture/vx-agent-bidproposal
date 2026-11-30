@@ -18,6 +18,7 @@ import type {
   ResourceData,
   ResourcePerson,
 } from "@bidproposal/shared/resources";
+import { SourceLibrary } from "./sources/source-library";
 import { compilationRequest } from "./compilation-client";
 import { productFetch } from "./product-fetch";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -352,6 +353,11 @@ export function ProposalPage({
         sourceVersionId={newVersion ? selectedId : undefined}
         resources={data.resources}
         members={data.members}
+        externalSources={
+          !creating ? (
+            <SourceLibrary key={selectedId} pid={selectedId!} manage />
+          ) : undefined
+        }
         existingFiles={editVersion ? data.version?.files : undefined}
         existingSelections={editVersion ? data.version?.selections : undefined}
         draft={data.draft}
@@ -388,6 +394,14 @@ export function ProposalPage({
   return (
     <>
       <ProposalDetailsPage
+        sourcesView={
+          <SourceLibrary
+            pid={rootId!}
+            configurationHref={
+              base + "/versions/" + (selectedId || rootId) + "/edit"
+            }
+          />
+        }
         project={data.project!}
         versions={data.versions!}
         version={data.versionId === selectedId ? data.version : undefined}

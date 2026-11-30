@@ -21,6 +21,10 @@ import {
 } from "@vxture/design-system";
 import { useWritingWorkspace } from "./provider";
 import { WorkflowContext } from "@bidproposal/shared/presentation";
+import {
+  SourceReferenceReader,
+  openOriginal,
+} from "../sources/source-reference";
 import { workflowContextFacts } from "./context-facts.mjs";
 
 const words = {
@@ -71,7 +75,8 @@ const words = {
   "retry-reading": "\u91cd\u65b0\u8bfb\u53d6",
   "retry-analysis": "\u91cd\u65b0\u89e3\u8bfb",
   "retry-job": "\u91cd\u8bd5\u4efb\u52a1",
-  "no-requirements": "\u786e\u8ba4\u672c\u6587\u4ef6\u65e0\u54cd\u5e94\u8981\u6c42",
+  "no-requirements":
+    "\u786e\u8ba4\u672c\u6587\u4ef6\u65e0\u54cd\u5e94\u8981\u6c42",
   acknowledge: "\u5df2\u6838\u5bf9\u539f\u6587",
   approve: "\u540c\u610f\u7ee7\u7eed",
   reject: "\u4e0d\u540c\u610f",
@@ -79,7 +84,8 @@ const words = {
   "exclude-requirement": "\u6392\u9664\u672c\u6761\u8981\u6c42",
 };
 const label = (key) => words[key] || key;
-const openAssistant = () => window.dispatchEvent(new Event("jadera:open-assistant"));
+const openAssistant = () =>
+  window.dispatchEvent(new Event("jadera:open-assistant"));
 
 export function TenderControls({ session, compact = false }) {
   const run = session.tender?.run,
@@ -118,12 +124,17 @@ export function TenderControls({ session, compact = false }) {
   );
 }
 function RequestCard({ issue, session }) {
+  const { versionId } = useWritingWorkspace();
   const id = useId(),
     [choice, setChoice] = useState(issue.choices[0] || ""),
     [note, setNote] = useState("");
   const related = issue.relation
     ? [issue.relation.from, issue.relation.to]
-        .map((id) => session.tender.requirements.find((r) => r.evidence?.candidateId === id))
+        .map((id) =>
+          session.tender.requirements.find(
+            (r) => r.evidence?.candidateId === id,
+          ),
+        )
         .filter(Boolean)
     : [];
   return (
@@ -139,9 +150,22 @@ function RequestCard({ issue, session }) {
           <blockquote>{row.quote}</blockquote>
         </div>
       ))}
+      {issue.fileId ? (
+        <Button
+          size="xl"
+          variant="secondary"
+          onClick={() => openOriginal(versionId, { fileId: issue.fileId })}
+        >
+          {"\u67e5\u770b\u539f\u4ef6"}
+        </Button>
+      ) : null}
       {issue.quote ? <blockquote>{issue.quote}</blockquote> : null}
       <Label htmlFor={id}>{"\u4f60\u7684\u9009\u62e9"}</Label>
-      <NativeSelect id={id} value={choice} onChange={(e) => setChoice(e.target.value)}>
+      <NativeSelect
+        id={id}
+        value={choice}
+        onChange={(e) => setChoice(e.target.value)}
+      >
         {issue.choices.map((kind) => (
           <option key={kind} value={kind}>
             {label(kind)}
@@ -163,12 +187,22 @@ function RequestCard({ issue, session }) {
         <Button
           size="xl"
           disabled={session.snapshot.busy || note.trim().length < 4}
-          onClick={() => session.tenderCommand("decision", { issueId: issue.id, choice, note })}
+          onClick={() =>
+            session.tenderCommand("decision", {
+              issueId: issue.id,
+              choice,
+              note,
+            })
+          }
         >
           {"\u63d0\u4ea4\u5e76\u7ee7\u7eed"}
         </Button>
         {issue.configuration || choice === "materials" ? (
-          <Button size="xl" variant="secondary" onClick={() => session.runtime.configure()}>
+          <Button
+            size="xl"
+            variant="secondary"
+            onClick={() => session.runtime.configure()}
+          >
             {"\u8865\u5145\u672c\u7248\u8d44\u6599"}
           </Button>
         ) : null}
@@ -189,7 +223,9 @@ export function TenderAssistant() {
     >
       <div className="jadera-tender-assistant-heading">
         <Icon name="sparkle" size="sm" />
-        <strong>{"\u672c\u7248\u62db\u6807\u89e3\u8bfb\u4e0e\u9700\u6c42\u6574\u7406"}</strong>
+        <strong>
+          {"\u672c\u7248\u62db\u6807\u89e3\u8bfb\u4e0e\u9700\u6c42\u6574\u7406"}
+        </strong>
       </div>
       <p>
         {run
@@ -261,7 +297,7 @@ export function WritingContext({
   );
 }
 export function TenderPage({ stage }) {
-  const { session } = useWritingWorkspace(),
+  const { session, versionId } = useWritingWorkspace(),
     data = session.tender;
   const [filter, setFilter] = useState("all"),
     [search, setSearch] = useState(""),
@@ -274,12 +310,15 @@ export function TenderPage({ stage }) {
     setPage(0);
   }, [filter, search]);
   useEffect(() => {
-    if (!source) return;
+    if (!source || source.hash) return;
     let active = true;
     setUnit(null);
     setUnitError("");
     session.runtime
-      .request("GET", "/readings/" + source.readingId + "/units/" + (source.unit || 0))
+      .request(
+        "GET",
+        "/readings/" + source.readingId + "/units/" + (source.unit || 0),
+      )
       .then((r) => {
         if (active) {
           if (r.ok) setUnit(r.body);
@@ -302,7 +341,8 @@ export function TenderPage({ stage }) {
       />
     );
   const files =
-      data.run?.files || data.basis.files.filter((f) => f.role !== "template" && !f.reference),
+      data.run?.files ||
+      data.basis.files.filter((f) => f.role !== "template" && !f.reference),
     rows = data.requirements.filter(
       (r) =>
         (filter === "all"
@@ -310,11 +350,14 @@ export function TenderPage({ stage }) {
           : filter === "pending"
             ? !r.confirmed
             : filter === "history"
-              ? r.structure && ["superseded", "excluded"].includes(r.structure.state)
+              ? r.structure &&
+                ["superseded", "excluded"].includes(r.structure.state)
               : r.structure?.attributes.some((a) => a.kind === filter)) &&
         [r.text, r.quote, r.location].join(" ").includes(search),
     );
-  const current = selected ? data.requirements.find((r) => r.id === selected.id) : null;
+  const current = selected
+    ? data.requirements.find((r) => r.id === selected.id)
+    : null;
   const editing = current && session.requirementEdit?.id === current.id;
   return (
     <div className="jadera-tender-workspace" data-tender-stage={stage}>
@@ -322,19 +365,30 @@ export function TenderPage({ stage }) {
         <Card className="jadera-tender-surface">
           {files.length ? (
             <div className="jadera-tender-toolbar">
-              <Button size="xl" variant="secondary" onClick={() => session.runtime.configure()}>
+              <Button
+                size="xl"
+                variant="secondary"
+                onClick={() => session.runtime.configure()}
+              >
                 {"\u7ba1\u7406\u8d44\u6599"}
               </Button>
             </div>
           ) : null}
           {files.length ? (
-            <Table className="jadera-tender-table" aria-label={"\u62db\u6807\u4f9d\u636e"}>
+            <Table
+              className="jadera-tender-table"
+              aria-label={"\u62db\u6807\u4f9d\u636e"}
+            >
               <TableHeader>
                 <TableRow>
-                  <TableHead className="jadera-tender-number">{"\u5e8f\u53f7"}</TableHead>
+                  <TableHead className="jadera-tender-number">
+                    {"\u5e8f\u53f7"}
+                  </TableHead>
                   <TableHead>{"\u6587\u4ef6\u4e0e\u7528\u9014"}</TableHead>
                   <TableHead>{"\u5904\u7406\u72b6\u6001"}</TableHead>
-                  <TableHead className="jadera-tender-number">{"\u64cd\u4f5c"}</TableHead>
+                  <TableHead className="jadera-tender-number">
+                    {"\u64cd\u4f5c"}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -349,24 +403,31 @@ export function TenderPage({ stage }) {
                         <div>
                           <strong>{f.name}</strong>
                           <span>
-                            {f.role ? label(f.role) : "\u7528\u9014\u5f85\u786e\u5b9a"}
+                            {f.role
+                              ? label(f.role)
+                              : "\u7528\u9014\u5f85\u786e\u5b9a"}
                             {f.units
-                              ? " \u00b7 " + f.units + " \u4e2a\u539f\u6587\u5355\u5143"
+                              ? " \u00b7 " +
+                                f.units +
+                                " \u4e2a\u539f\u6587\u5355\u5143"
                               : ""}
                           </span>
                         </div>
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="secondary">{label(f.state || "pending")}</Badge>
+                      <Badge variant="secondary">
+                        {label(f.state || "pending")}
+                      </Badge>
                     </TableCell>
                     <TableCell className="jadera-tender-number">
                       <Button
                         variant="ghost"
                         aria-label={"\u67e5\u770b\u539f\u6587\uff1a" + f.name}
-                        disabled={!f.readingId || !f.units}
+                        disabled={!f.hash}
                         onClick={() =>
                           setSource({
+                            hash: f.hash,
                             readingId: f.readingId,
                             unit: 0,
                             name: f.name,
@@ -409,27 +470,39 @@ export function TenderPage({ stage }) {
               onChange={(e) => setFilter(e.target.value)}
               aria-label={"\u7b5b\u9009\u8981\u6c42"}
             >
-              {["all", "pending", "score", "mandatory", "disqualification", "history"].map(
-                (kind) => (
-                  <option key={kind} value={kind}>
-                    {kind === "all"
-                      ? "\u5168\u90e8\u8981\u6c42"
-                      : kind === "history"
-                        ? "\u5386\u53f2\u8981\u6c42"
-                        : label(kind)}
-                  </option>
-                ),
-              )}
+              {[
+                "all",
+                "pending",
+                "score",
+                "mandatory",
+                "disqualification",
+                "history",
+              ].map((kind) => (
+                <option key={kind} value={kind}>
+                  {kind === "all"
+                    ? "\u5168\u90e8\u8981\u6c42"
+                    : kind === "history"
+                      ? "\u5386\u53f2\u8981\u6c42"
+                      : label(kind)}
+                </option>
+              ))}
             </NativeSelect>
           </div>
           {rows.length ? (
-            <Table className="jadera-tender-table" aria-label={"\u54cd\u5e94\u8981\u6c42"}>
+            <Table
+              className="jadera-tender-table"
+              aria-label={"\u54cd\u5e94\u8981\u6c42"}
+            >
               <TableHeader>
                 <TableRow>
-                  <TableHead className="jadera-tender-number">{"\u5e8f\u53f7"}</TableHead>
+                  <TableHead className="jadera-tender-number">
+                    {"\u5e8f\u53f7"}
+                  </TableHead>
                   <TableHead>{"\u54cd\u5e94\u8981\u6c42"}</TableHead>
                   <TableHead>{"\u6838\u9a8c\u7ed3\u8bba"}</TableHead>
-                  <TableHead className="jadera-tender-number">{"\u4f9d\u636e"}</TableHead>
+                  <TableHead className="jadera-tender-number">
+                    {"\u4f9d\u636e"}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -439,21 +512,28 @@ export function TenderPage({ stage }) {
                       {String(page * 30 + i + 1).padStart(2, "0")}
                     </TableCell>
                     <TableCell>
-                      <button className="jadera-tender-requirement" onClick={() => setSelected(r)}>
+                      <button
+                        className="jadera-tender-requirement"
+                        onClick={() => setSelected(r)}
+                      >
                         {r.text}
                       </button>
                       <div className="jadera-tender-tags">
                         <Badge variant="secondary">
-                          {r.category === "technical" ? "\u6280\u672f" : "\u5546\u52a1"}
+                          {r.category === "technical"
+                            ? "\u6280\u672f"
+                            : "\u5546\u52a1"}
                         </Badge>
                         <span>{label(r.structure?.scope || "uncertain")}</span>
-                        {[...new Set(r.structure?.attributes.map((a) => a.kind) || [])].map(
-                          (kind) => (
-                            <Badge key={kind} variant="secondary">
-                              {label(kind)}
-                            </Badge>
+                        {[
+                          ...new Set(
+                            r.structure?.attributes.map((a) => a.kind) || [],
                           ),
-                        )}
+                        ].map((kind) => (
+                          <Badge key={kind} variant="secondary">
+                            {label(kind)}
+                          </Badge>
+                        ))}
                       </div>
                     </TableCell>
                     <TableCell>
@@ -486,7 +566,11 @@ export function TenderPage({ stage }) {
           )}
           {rows.length > 30 ? (
             <div className="jadera-tender-pagination">
-              <Button variant="secondary" disabled={!page} onClick={() => setPage(page - 1)}>
+              <Button
+                variant="secondary"
+                disabled={!page}
+                onClick={() => setPage(page - 1)}
+              >
                 {"\u4e0a\u4e00\u9875"}
               </Button>
               <span>
@@ -504,10 +588,12 @@ export function TenderPage({ stage }) {
         </Card>
       )}
       <Drawer
-        open={!!current}
+        open={!!current && !source}
         onClose={() => {
           if (session.requirementEdit)
-            session.emit({ notice: "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u4fee\u8ba2" });
+            session.emit({
+              notice: "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u4fee\u8ba2",
+            });
           else setSelected(null);
         }}
         title={"\u8981\u6c42\u4e0e\u4f9d\u636e"}
@@ -556,11 +642,12 @@ export function TenderPage({ stage }) {
                 variant="secondary"
                 onClick={() => {
                   setSource({
+                    hash: current.evidence.sourceHash,
+                    quote: current.quote,
                     readingId: current.evidence.readingId,
                     unit: current.evidence.unit,
                     name: current.location,
                   });
-                  setSelected(null);
                 }}
               >
                 {"\u6253\u5f00\u539f\u6587"}
@@ -635,43 +722,53 @@ export function TenderPage({ stage }) {
         width="lg"
         closeLabel={"\u5173\u95ed"}
       >
-        <div className="jadera-tender-detail">
-          {source?.units > 1 ? (
-            <NativeSelect
-              aria-label={"\u539f\u6587\u4f4d\u7f6e"}
-              value={source.unit}
-              onChange={(e) => setSource({ ...source, unit: Number(e.target.value) })}
-            >
-              {Array.from({ length: source.units }, (_, i) => (
-                <option key={i} value={i}>
-                  {"\u539f\u6587 " + (i + 1)}
-                </option>
-              ))}
-            </NativeSelect>
-          ) : null}
-          {unit ? (
-            <>
-              <pre>{unit.text}</pre>
-              {unit.tables?.map((table, i) => (
-                <Table key={i}>
-                  <TableBody>
-                    {table.rows.map((row, j) => (
-                      <TableRow key={j}>
-                        {row.map((cell, k) => (
-                          <TableCell key={k}>{cell ?? ""}</TableCell>
-                        ))}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              ))}
-            </>
-          ) : (
-            <p role={unitError ? "alert" : "status"}>
-              {unitError || "\u6b63\u5728\u8bfb\u53d6\u539f\u6587"}
-            </p>
-          )}
-        </div>
+        {source?.hash ? (
+          <SourceReferenceReader
+            pid={versionId}
+            hash={source.hash}
+            quote={source.quote}
+          />
+        ) : (
+          <div className="jadera-tender-detail">
+            {source?.units > 1 ? (
+              <NativeSelect
+                aria-label={"\u539f\u6587\u4f4d\u7f6e"}
+                value={source.unit}
+                onChange={(e) =>
+                  setSource({ ...source, unit: Number(e.target.value) })
+                }
+              >
+                {Array.from({ length: source.units }, (_, i) => (
+                  <option key={i} value={i}>
+                    {"\u539f\u6587 " + (i + 1)}
+                  </option>
+                ))}
+              </NativeSelect>
+            ) : null}
+            {unit ? (
+              <>
+                <pre>{unit.text}</pre>
+                {unit.tables?.map((table, i) => (
+                  <Table key={i}>
+                    <TableBody>
+                      {table.rows.map((row, j) => (
+                        <TableRow key={j}>
+                          {row.map((cell, k) => (
+                            <TableCell key={k}>{cell ?? ""}</TableCell>
+                          ))}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                ))}
+              </>
+            ) : (
+              <p role={unitError ? "alert" : "status"}>
+                {unitError || "\u6b63\u5728\u8bfb\u53d6\u539f\u6587"}
+              </p>
+            )}
+          </div>
+        )}
       </Drawer>
     </div>
   );
@@ -736,7 +833,13 @@ function ManualCorrection({ session }) {
               session.changed();
             }}
           >
-            {["score", "mandatory", "disqualification", "threshold", "deadline"].map((k) => (
+            {[
+              "score",
+              "mandatory",
+              "disqualification",
+              "threshold",
+              "deadline",
+            ].map((k) => (
               <option value={k} key={k}>
                 {label(k)}
               </option>
@@ -744,7 +847,9 @@ function ManualCorrection({ session }) {
           </NativeSelect>
           <Input
             aria-label={"\u539f\u6587\u5c5e\u6027\u503c " + (i + 1)}
-            placeholder={"\u4f7f\u7528\u539f\u6587\u4e2d\u7684\u51c6\u786e\u503c"}
+            placeholder={
+              "\u4f7f\u7528\u539f\u6587\u4e2d\u7684\u51c6\u786e\u503c"
+            }
             value={a.value}
             onChange={(e) => {
               a.value = e.target.value;

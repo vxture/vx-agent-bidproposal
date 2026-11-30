@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
-import { TenderExecution, TENDER_EXECUTION } from "@bidproposal/workbench/tender";
+import {
+  TenderExecution,
+  TENDER_EXECUTION,
+} from "@bidproposal/workbench/tender";
 import { protectStructuredMatrix } from "@bidproposal/workbench/tender-structure";
 import { pendingCheckpoint } from "@vxture/ruyin-core";
 import type { BidRuntime } from "./service";
@@ -41,7 +44,13 @@ export class TenderWorkflows {
         "TENDER_STATE_LIMIT",
         "Tender record exceeds the saved document budget",
       );
-    const next = this.service.documents.put(pid, PRODUCT, key, markdown, revision);
+    const next = this.service.documents.put(
+      pid,
+      PRODUCT,
+      key,
+      markdown,
+      revision,
+    );
     if (!next)
       throw new WorkbenchError(
         409,
@@ -60,9 +69,11 @@ export class TenderWorkflows {
         this.put(pid, TENDER_EXECUTION, markdown, revision),
       snapshot: async () => {
         const configuration = await versionConfiguration(service, pid);
-        const files = service.storage.openHostStore(pid)!.listFiles();
+        const files = service.sources.basis(pid);
         const selected = new Set(
-          service.library.selections(pid, PRODUCT).items.map((pin) => pin.fileId),
+          service.library
+            .selections(pid, PRODUCT)
+            .items.map((pin) => pin.fileId),
         );
         const scope =
           (configuration.value.scopeMode || "all") === "all"
@@ -74,13 +85,16 @@ export class TenderWorkflows {
           scope,
           files: files.map((file) => ({
             ...file,
-            role: configuration.files.find((item) => item.id === file.id)?.role,
-            reference: selected.has(file.id),
+            role:
+              file.role ||
+              configuration.files.find((item) => item.id === file.id)?.role,
+            reference: selected.has(file.id!),
           })),
         };
       },
       request: this.transport(pid, principal),
-      transient: (error: { status?: number }) => [429, 502, 503, 504].includes(error.status || 0),
+      transient: (error: { status?: number }) =>
+        [429, 502, 503, 504].includes(error.status || 0),
       checkpoint: async (
         issue: { taskId: string; jobId: string },
         approve: boolean,
@@ -105,15 +119,24 @@ export class TenderWorkflows {
   transport(
     pid: string,
     principal?: Principal,
-    taskIds = ["analyze_tender_batch", "verify_tender_sources", "reconcile_tender_requirements"],
+    taskIds = [
+      "analyze_tender_batch",
+      "verify_tender_sources",
+      "reconcile_tender_requirements",
+    ],
   ) {
     const service = this.service;
-    return async (method: string, path: string, body?: Record<string, unknown>) => {
+    return async (
+      method: string,
+      path: string,
+      body?: Record<string, unknown>,
+    ) => {
       try {
         await service.checkProject(pid, method !== "GET");
         const parts = path.split("/").slice(1);
         let value: unknown;
-        if (path === "/files") value = { items: service.storage.openHostStore(pid)!.listFiles() };
+        if (path === "/files")
+          value = { items: service.storage.openHostStore(pid)!.listFiles() };
         else if (
           parts[0] === "documents" &&
           /^[A-Za-z0-9_-]{1,80}$/.test(parts[1] || "") &&
@@ -122,8 +145,19 @@ export class TenderWorkflows {
           if (method === "GET") value = this.document(pid, parts[1]!);
           else if (method === "PUT" && body) {
             const prior = this.document(pid, parts[1]!);
-            if (body.revision === 0 && prior && prior.markdown === body.markdown) value = prior;
-            else value = this.put(pid, parts[1]!, String(body.markdown), Number(body.revision));
+            if (
+              body.revision === 0 &&
+              prior &&
+              prior.markdown === body.markdown
+            )
+              value = prior;
+            else
+              value = this.put(
+                pid,
+                parts[1]!,
+                String(body.markdown),
+                Number(body.revision),
+              );
           }
         } else if (parts[0] === "readings") {
           if (method === "POST" && parts.length === 1)
@@ -133,7 +167,12 @@ export class TenderWorkflows {
               parts.length === 1
                 ? { items: service.readings.list(pid, PRODUCT) }
                 : parts[2] === "units"
-                  ? service.readings.unit(pid, PRODUCT, parts[1]!, Number(parts[3]))
+                  ? service.readings.unit(
+                      pid,
+                      PRODUCT,
+                      parts[1]!,
+                      Number(parts[3]),
+                    )
                   : service.readings.get(pid, PRODUCT, parts[1]!);
         } else if (parts[0] === "jobs") {
           if (method === "GET")
@@ -153,21 +192,40 @@ export class TenderWorkflows {
                 "TENDER_TASK_REQUIRED",
                 "This goal cannot execute an unrelated task",
               );
-            const job = await service.startJob(pid, body as { id: string }, principal);
+            const job = await service.startJob(
+              pid,
+              body as { id: string },
+              principal,
+            );
             // The explicit goal grants use of this version's pinned evidence for these bounded tasks.
             // Reuse the existing exact-input consent; never decide human business verification here.
             value =
-              !["completed", "error", "cancelled"].includes(job.state) && !job.contextApproval
-                ? await service.jobs.approveContext(pid, PRODUCT, job.id, job.requestHash)
+              !["completed", "error", "cancelled"].includes(job.state) &&
+              !job.contextApproval
+                ? await service.jobs.approveContext(
+                    pid,
+                    PRODUCT,
+                    job.id,
+                    job.requestHash,
+                  )
                 : job;
           } else if (method === "POST" && parts[2] === "control" && principal) {
             if (["retry", "resume"].includes(String(body?.action)))
               service.reauthorizeJob(pid, parts[1]!, principal);
-            value = await service.jobs.control(pid, PRODUCT, parts[1]!, body?.action as never);
+            value = await service.jobs.control(
+              pid,
+              PRODUCT,
+              parts[1]!,
+              body?.action as never,
+            );
           }
         }
         return value === undefined
-          ? { ok: false, status: 404, error: { message: "Tender source unavailable" } }
+          ? {
+              ok: false,
+              status: 404,
+              error: { message: "Tender source unavailable" },
+            }
           : { ok: true, status: 200, body: value };
       } catch (error) {
         const e = error as WorkbenchError;
@@ -183,7 +241,12 @@ export class TenderWorkflows {
     await this.service.checkProject(pid);
     return this.controller(pid).view();
   }
-  async command(pid: string, input: Command, principal: Principal, mode = "command") {
+  async command(
+    pid: string,
+    input: Command,
+    principal: Principal,
+    mode = "command",
+  ) {
     await this.service.checkProject(pid, true);
     const old = this.document(pid, AUTH);
     if (old && !samePrincipal(JSON.parse(old.markdown) as Principal, principal))
@@ -193,6 +256,7 @@ export class TenderWorkflows {
         "Only the original member can continue this goal",
       );
     try {
+      await this.service.sources.ensureLocal(pid);
       const controller = this.controller(pid, principal);
       const result =
         mode === "decision"
@@ -205,7 +269,11 @@ export class TenderWorkflows {
       return result;
     } catch (error) {
       const e = error as WorkbenchError;
-      throw new WorkbenchError(e.status || 400, e.code || "TENDER_COMMAND", e.message);
+      throw new WorkbenchError(
+        e.status || 400,
+        e.code || "TENDER_COMMAND",
+        e.message,
+      );
     }
   }
   async guardMatrix(pid: string, incoming: string) {
@@ -213,7 +281,11 @@ export class TenderWorkflows {
     try {
       protectStructuredMatrix(before?.markdown, incoming);
     } catch (error) {
-      throw new WorkbenchError(409, "STRUCTURE_REQUIRED", (error as Error).message);
+      throw new WorkbenchError(
+        409,
+        "STRUCTURE_REQUIRED",
+        (error as Error).message,
+      );
     }
     const execution = this.document(pid, TENDER_EXECUTION);
     if (execution && JSON.parse(execution.markdown).state === "running")
@@ -243,23 +315,36 @@ export class TenderWorkflows {
         if (
           !raw ||
           !run ||
-          ["cancelled", "paused", "failed"].includes(JSON.parse(run.markdown).state)
+          ["cancelled", "paused", "failed"].includes(
+            JSON.parse(run.markdown).state,
+          )
         )
           return;
         const principal = JSON.parse(raw.markdown) as Principal;
-        await this.service.executionScope(principal, () => this.controller(pid, principal).tick());
+        await this.service.executionScope(principal, () =>
+          this.controller(pid, principal).tick(),
+        );
       });
     } catch (error) {
       if ((error as WorkbenchError).code === "PROJECT_ARCHIVED") return;
       /* Durable state remains available for authorized continuation. */
     }
     const saved = !this.closed && this.document(pid, TENDER_EXECUTION);
-    if (saved && !["cancelled", "paused", "failed"].includes(JSON.parse(saved.markdown).state))
-      this.schedule(pid, JSON.parse(saved.markdown).state === "completed" ? 15000 : 1800);
+    if (
+      saved &&
+      !["cancelled", "paused", "failed"].includes(
+        JSON.parse(saved.markdown).state,
+      )
+    )
+      this.schedule(
+        pid,
+        JSON.parse(saved.markdown).state === "completed" ? 15000 : 1800,
+      );
   }
   async recover() {
     for (const project of await this.service.runtime.listProjects())
-      if (this.document(project.id, TENDER_EXECUTION)) this.schedule(project.id);
+      if (this.document(project.id, TENDER_EXECUTION))
+        this.schedule(project.id);
   }
   close() {
     this.closed = true;

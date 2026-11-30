@@ -1,0 +1,82 @@
+# Project tender sources and immutable original browsing
+
+Registered before implementation2026-11-30, batch330 approved F1-F4. Publication
+requires a later explicit owner approval. Reuse encrypted workspace/project
+stores; no SQL/environment/credential change. Do not modify installed RUYIN.
+
+## Ownership and compatibility
+
+A workspace library record runtime_auth_sources_{rootId} owns schema1 source
+entries, one mainSourceId, sticky first-confirmation lock and append-only command
+receipts/history. Entries refer to immutable original bytes in their actual
+project/version store (ownerId,fileId,hash,name,bytes,mediaType,addedAt), source
+role/timestamp/provenance and optional relationship. Existing byte locations are
+not moved. All versions resolve the same project main. Legacy differing main
+hashes or missing/ambiguous roles remain readable as conflicts; never choose one
+silently. Unknown originals are protected conservatively.
+
+bid_source_adoption is version-owned schema1 exact source/hash references and
+revision. Uploading does not adopt. Old versions without a snapshot infer their
+existing local originals; a new version explicitly inherits its source version
+snapshot. Frozen delivery prevents changing adoption. Replacing an unlocked main
+appends an original and switches the project reference while retaining history.
+First confirmed effective requirements (including automatic W2 acceptance) lock
+the project; observed legacy confirmations and approval also imply a lock.
+Revoking confirmation never unlocks. No version-level main override is accepted.
+
+## API and guards
+
+GET /api/workbench/projects/{id}/sources returns project sources, version adoption,
+lock/conflicts and view links without creating jobs/writes. GET /sources/{sourceId}
+returns source metadata; /file streams the original; /preview returns an original
+PDF, a safe Word-to-PDF derived cache, or Markdown. Checks require both requested
+version membership and actual owning store membership in the same project.
+POST /sources uses typed action upload/replace-main/adopt with command UUID,
+project revision, version adoption revision and explicit payload/reason. Repeated
+requests are idempotent and changed command payloads are rejected. Mutations are
+serialized across the project group through the existing configuration lane.
+Adoption runs under the target project mutation lane and refuses active/uncertain
+jobs or dirty source handoff. It produces an impact report before confirmation.
+Existing file, version-configuration, branch, requirement and task inputs enforce
+the same rules. Generic DELETE cannot remove an external original. Direct writes
+cannot forge adoption, confirmations or source history. Same-hash duplicates do
+not create a second active main; new clarifications do not silently apply.
+
+The frozen source set participates in W2/W3/writing/review/delivery validity.
+Requirements from removed or changed evidence become pending verification;
+unchanged text, chapter identity and all historic outputs remain intact.
+The reader never invokes the AI gateway or edits the original. Preview conversion
+uses a bounded fixed server process, validates OOXML, blocks external resources
+and stores only derived caches; originals retain their initial hash. Cache has a
+bounded lifetime and shared size/concurrency limits, scoped authorization before
+each read. Old render engines cannot safely enforce new immutability: rollback
+requires a compatible guard build, not an unmodified older release.
+
+## Presentation
+
+Project summary -> tender sources -> compilation versions. Existing DS headers,
+one content scroller, global assistant and independent navigation remain. Source
+list/reader are shared by project overview, version configuration and all six
+stages; no inline file editing. Read-only Next reader route and contextual reading
+retain stage/selection and dirty-navigation protections. Original and parsed
+source positions are distinct. Narrow screens expand reading without stacked
+drawers. Source relationships/adoption are managed in the shared version materials
+configuration, separately from the read-only original view.
+
+## Recoverable changes and source decisions
+
+Source commands save a write-ahead pending record before version adoption or plan
+changes. Deterministic copies and document compare-and-set effects resume after
+an interrupted response; downstream work refuses an incomplete change. Completed
+receipts pin the exact command body, and reject a reused UUID with another body.
+Source provenance/relationship corrections use qualify: append a dated actor/reason
+record while preserving the original entry and bytes. Each version pins its adopted
+qualification; new records require explicit adoption and review. Generic workspace
+uploads are explicitly internal reference files, distinct from external sources.
+
+Read-only legacy inventory exposes unknown-purpose originals conservatively and
+blocks guessing their ownership. PDF.js local CMaps, standard fonts and WASM share
+the locked worker version; no external PDF/editor service is required. Linux CI
+checks actual DOCX preview, including Chinese/table/image/header/footer/landscape,
+and rejects macros, external resources and active fields. Browser geometry and real
+project acceptance remain separate from synthetic runtime or DOM regressions.

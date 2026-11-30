@@ -28,6 +28,7 @@ interface Store {
   ): unknown;
 }
 interface Entry extends CompilationVersion {
+  sourceVersionId?:string;
   setup?:VersionInitialization;
   requestId?: string;
   requirements?: WritingRequirements;
@@ -265,6 +266,7 @@ export class CompilationVersions {
       revision: number;
       requirements: unknown;
       selections: { id: string; version: number }[];
+      sourceVersionId?:string;
       snapshot?:BranchSnapshot;
       setup?:VersionInitialization;
     },
@@ -303,6 +305,7 @@ export class CompilationVersions {
         requestId: input.requestId,
         requirements,
         selections: input.selections,
+        sourceVersionId:input.sourceVersionId,
         snapshot:input.snapshot,
         setup:input.setup,
         ...(input.snapshot?{origin:{sourceId:input.snapshot.sourceId,stage:input.snapshot.stage,at:input.snapshot.at}}:{}),

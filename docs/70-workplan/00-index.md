@@ -1,5 +1,10 @@
 # 70-workplan - Build plan and batch tracker
 
+Planned, awaiting approval: [330-tender-sources-readonly-plan.md](330-tender-sources-readonly-plan.md)
+defines project-owned tender originals, read-only browsing, version adoption,
+source protection, detailed tasks and business acceptance. No implementation
+or publication authorization is inferred from the earlier W1-W6 release.
+
 Released v0.3.20: [320-w4-w6-writing-delivery-release.md](320-w4-w6-writing-delivery-release.md)
 records W1-W6 publication, exact checks, protected deployment and public online
 verification. Qinling phase4 authenticated business verification remains pending

@@ -1,5 +1,11 @@
 "use client";
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type ComponentProps,
+} from "react";
 import {
   ActionMenu,
   Button,
@@ -132,6 +138,7 @@ export function ProposalDetailsPage({
   project,
   versions,
   summaries = [],
+  sourcesView,
   version,
   selectedId,
   detailOpen = false,
@@ -149,6 +156,7 @@ export function ProposalDetailsPage({
   onReloadVersion,
   onArchive,
 }: {
+  sourcesView?: ReactNode;
   project: ProposalSnapshot;
   versions: CompilationList;
   summaries?: ProposalVersionOverview[];
@@ -417,6 +425,7 @@ export function ProposalDetailsPage({
               </DetailRow>
             </DetailList>
           </section>
+          {sourcesView}
           <section className="jadera-overview-section jadera-overview-versions">
             <ProposalSectionHeading
               title={

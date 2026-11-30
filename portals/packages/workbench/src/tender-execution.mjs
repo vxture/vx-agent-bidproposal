@@ -149,7 +149,9 @@ export class TenderExecution {
     if (input.action === "start") {
       if (this.value && !["completed", "cancelled", "failed"].includes(this.value.state))
         throw Object.assign(Error("This version already has a tender goal"), { status: 409 });
+      const reusable=this.value?.state==='completed'?this.value:undefined;
       this.value = {
+        ...reusable,
         schemaVersion: 1,
         id: crypto.randomUUID(),
         goal: "tender-requirements",
@@ -158,15 +160,15 @@ export class TenderExecution {
         phase: "basis",
         createdAt: now(),
         updatedAt: now(),
-        files: [],
-        issues: [],
+        files: reusable?.files||[],
+        issues: reusable?.issues||[],
         events: [],
         commands: [],
         attempts: 0,
-        policy: this.ports.policy,
-        basisDigest: "",
-        scope: "",
-        relations: [],
+        policy: reusable?.policy||this.ports.policy,
+        basisDigest: reusable?.basisDigest||"",
+        scope: reusable?.scope||"",
+        relations: reusable?.relations||[],
         history: this.value
           ? [
               ...(this.value.history || []),
@@ -222,7 +224,7 @@ export class TenderExecution {
       .filter((f) => f.role !== "template" && !f.reference);
     const scope = snapshot.scope;
     const digest = await tenderDigest({
-      files: source.map((f) => [f.id, f.hash, f.role]),
+      files: source.map((f) => [f.id, f.hash, f.role,f.provenance||null]),
       scope,
       policy: this.ports.policy,
     });
@@ -655,6 +657,7 @@ export class TenderExecution {
       role: file.role,
       scope: row.evidence.scope,
       historical: !!historical,
+      sourceProvenance:file.provenance||null,
     }));
     if (!this.value.relationship) {
       const plan = await relationshipPlan(items, this.value.scope, this.ports.policy);

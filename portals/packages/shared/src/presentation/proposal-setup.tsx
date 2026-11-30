@@ -4,7 +4,13 @@ import {
   WorkbenchDialogHeader as DialogHeader,
   WorkbenchDialogFooter as DialogFooter,
 } from "./dialog-layout";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Button,
   Card,
@@ -126,12 +132,14 @@ export function ProposalSetupPage({
   onExtract,
   onExtractFile,
   extractionPreview = false,
+  externalSources,
   existingFiles = [],
   existingSelections = [],
   sourceVersionId,
   creationPage,
   onCreationPageChange,
 }: {
+  externalSources?: ReactNode;
   creationPage?: "project" | "version";
   onCreationPageChange?(page: "project" | "version", replace?: boolean): void;
   sourceVersionId?: string;
@@ -1285,7 +1293,11 @@ export function ProposalSetupPage({
                                       size="xl"
                                       type="button"
                                       variant="default"
-                                      onClick={() => setFilePanel(true)}
+                                      onClick={() => {
+                                        if (externalSources)
+                                          setRole("template");
+                                        setFilePanel(true);
+                                      }}
                                     >
                                       <Icon name="plus" size="sm" />
                                       {"\u6dfb\u52a0\u539f\u4ef6"}
@@ -1295,6 +1307,7 @@ export function ProposalSetupPage({
                               </div>
                             }
                           />
+                          {externalSources}
                           {inherited ? (
                             <p className="jadera-setup-help">
                               {
@@ -1304,19 +1317,26 @@ export function ProposalSetupPage({
                           ) : (
                             <>
                               <ul className="jadera-setup-inputs">
-                                {existingFiles.map((f) => (
-                                  <li key={f.id}>
-                                    <Icon name="file-text" size="sm" />
-                                    <span>
-                                      {f.name}
-                                      <small>
-                                        {roleLabels[
-                                          f.role as keyof typeof roleLabels
-                                        ] || "\u5df2\u4fdd\u5b58\u539f\u4ef6"}
-                                      </small>
-                                    </span>
-                                  </li>
-                                ))}
+                                {existingFiles
+                                  .filter(
+                                    (f) =>
+                                      !externalSources ||
+                                      !f.role ||
+                                      f.role === "template",
+                                  )
+                                  .map((f) => (
+                                    <li key={f.id}>
+                                      <Icon name="file-text" size="sm" />
+                                      <span>
+                                        {f.name}
+                                        <small>
+                                          {roleLabels[
+                                            f.role as keyof typeof roleLabels
+                                          ] || "\u5df2\u4fdd\u5b58\u539f\u4ef6"}
+                                        </small>
+                                      </span>
+                                    </li>
+                                  ))}
                                 {value.inputs.files.map((f, index) => (
                                   <li key={index}>
                                     <Icon name="file-text" size="sm" />
@@ -1690,11 +1710,13 @@ export function ProposalSetupPage({
                         setRole(e.target.value as ProposalFile["role"])
                       }
                     >
-                      {Object.entries(roleLabels).map(([id, label]) => (
-                        <option key={id} value={id}>
-                          {label}
-                        </option>
-                      ))}
+                      {Object.entries(roleLabels)
+                        .filter(([id]) => !externalSources || id === "template")
+                        .map(([id, label]) => (
+                          <option key={id} value={id}>
+                            {label}
+                          </option>
+                        ))}
                     </NativeSelect>
                   </Field>
                 )}

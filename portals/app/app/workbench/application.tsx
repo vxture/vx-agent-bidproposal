@@ -109,10 +109,13 @@ const loadCompilations = (id: string) =>
     "compilations",
   );
 
+import {SourceReader} from "./sources/source-reader";
 export function WorkbenchApplication({
   writing,
+  reader,
   children,
 }: {
+  reader?:{pid:string;id:string};
   writing?: { rootId: string; versionId: string };
   children?: ReactNode;
 }) {
@@ -154,7 +157,7 @@ export function WorkbenchApplication({
             </Workspace>
           </WritingWorkspaceProvider>
         ) : (
-          <Workspace access={access} />
+          <Workspace access={access} reader={reader} />
         )}
       </FullscreenProvider>
     </LocaleContext.Provider>
@@ -163,9 +166,11 @@ export function WorkbenchApplication({
 function Workspace({
   access,
   writing,
+  reader,
   children,
 }: {
   access: AccessState;
+  reader?:{pid:string;id:string};
   writing?: { rootId: string; versionId: string };
   children?: ReactNode;
 }) {
@@ -624,7 +629,7 @@ function Workspace({
                 </Button>
               </div>
             )}
-            {proposalPage ? (
+            {reader?<SourceReader pid={reader.pid} id={reader.id} expanded onClose={()=>{if(window.history.length>1)router.back();else router.push("/#projects/"+reader.pid);}}/>:proposalPage ? (
               <ProposalPage
                 key={hash.split("/").slice(0, 2).join("/")}
                 route={hash}
