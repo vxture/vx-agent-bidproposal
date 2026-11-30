@@ -157,11 +157,36 @@ export function SourceReader({
             <dd>{source.publishedAt || "\u672a\u77e5"}</dd>
             <dt>{"\u6765\u6e90\u8bb0\u5f55"}</dt>
             <dd>{source.qualifications?.length || 0}</dd>
+            <dt>{"\u4e0a\u4f20\u65f6\u95f4"}</dt>
+            <dd>{new Date(source.addedAt).toLocaleString()}</dd>
+            <dt>{"\u9002\u7528\u8303\u56f4"}</dt>
+            <dd>{source.scope || "\u5f85\u786e\u8ba4"}</dd>
+            <dt>{"\u91c7\u7528\u7248\u672c"}</dt>
+            <dd>{source.adoptedBy.length}</dd>
             <dt>SHA-256</dt>
             <dd className="break-all">{source.hash}</dd>
             <dt>{"\u5173\u8054\u8bf4\u660e"}</dt>
             <dd>{source.relation?.note || "\u65e0"}</dd>
           </dl>
+          {source.qualifications?.length ? (
+            <ol>
+              {source.qualifications.map((entry, i) => (
+                <li key={entry.id || i}>
+                  <time>
+                    {entry.at ? new Date(entry.at).toLocaleString() : ""}
+                  </time>
+                  <p>
+                    {entry.source}
+                    {entry.scope ? " \u00b7 " + entry.scope : ""}
+                  </p>
+                  <p>{entry.reason}</p>
+                  {entry.relation ? (
+                    <blockquote>{entry.relation.note}</blockquote>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          ) : null}
         </details>
       ) : null}
       {error ? (
