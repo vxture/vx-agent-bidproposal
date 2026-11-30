@@ -175,6 +175,12 @@ export function SourceLibrary({
     >
       <ProposalSectionHeading
         className={canUpload ? "jadera-project-source-heading" : undefined}
+        icon={canUpload ? "file-text" : undefined}
+        description={
+          canUpload
+            ? "PDF / DOCX / Markdown \u00b7 \u6700\u5927 20 MiB"
+            : undefined
+        }
         title={"\u62db\u6807\u6587\u4ef6"}
         action={
           <div className="flex flex-wrap items-center justify-end gap-sm">

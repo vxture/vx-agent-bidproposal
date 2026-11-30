@@ -825,12 +825,8 @@ export function ProposalSetupPage({
                 }
               </p>
             )}
-            {projectOnly && (
-              <p className="jadera-setup-help">
-                {
-                  "\u9879\u76ee\u5171\u7528\u4fe1\u606f\u5bf9\u6240\u6709\u7248\u672c\u53ef\u89c1\u3002\u5df2\u6709\u7248\u672c\u7684\u7f16\u5199\u4f9d\u636e\u4e0e\u6210\u679c\u4fdd\u7559\u539f\u8bb0\u5f55\uff0c\u65b0\u7248\u672c\u4f7f\u7528\u66f4\u65b0\u540e\u7684\u4fe1\u606f\u3002"
-                }
-              </p>
+            {projectOnly && externalSources && (
+              <div className="jadera-project-tender-slot">{externalSources}</div>
             )}
             <form
               noValidate
@@ -955,7 +951,6 @@ export function ProposalSetupPage({
                           className="jadera-setup-info-heading"
                           icon="clipboard"
                           title={"\u9879\u76ee\u4fe1\u606f"}
-                          description={"\u6574\u4efd\u6807\u4e66\u5171\u7528"}
                           action={projectOnly ? setupActions : undefined}
                         />
                         <div className="jadera-setup-grid">
@@ -1599,7 +1594,6 @@ export function ProposalSetupPage({
                 </div>
               </fieldset>
             </form>
-            {projectOnly && externalSources}
             <Dialog
               open={confirm}
               onOpenChange={(next) => {

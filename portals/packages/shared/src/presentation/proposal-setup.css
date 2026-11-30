@@ -878,6 +878,30 @@
 .jadera-proposal-heading > .jadera-setup-actions {
   max-width: 100%;
 }
+.jadera-proposal-setup-shell .jadera-proposal-heading {
+  margin-bottom: var(--space-xs);
+  padding-bottom: var(--space-xs);
+}
+.jadera-proposal-setup-shell .jadera-source-library {
+  gap: var(--space-xs);
+}
+.jadera-proposal-setup-shell .jadera-source-library > [data-proposal-heading] {
+  margin-bottom: 0;
+}
+.jadera-proposal-setup-shell .jadera-setup-section {
+  padding-bottom: 0;
+  margin-bottom: var(--space-lg);
+  border-bottom: 0;
+}
+.jadera-project-tender-slot {
+  margin-block: var(--space-md) var(--space-lg);
+}
+.jadera-proposal-setup-shell .jadera-proposal-configuration-layout {
+  margin-top: var(--space-md);
+}
+.jadera-project-tender-slot + form .jadera-proposal-configuration-layout {
+  margin-top: 0;
+}
 .jadera-tender-intake {
   min-width: 0;
 }

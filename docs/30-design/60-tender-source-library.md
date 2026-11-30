@@ -123,3 +123,15 @@ settings for external uploads; originals remain immutable and locked mains direc
 the user to a new bid project. Reuse the existing source commands and reader.
 The three overview sections use one compact heading-to-content gap and section
 spacing; remove compounded gaps from source layout without changing page width.
+
+## Owner correction: same project-page order and heading rhythm (2026-11-30)
+
+Create and edit remain modes of ProposalSetupPage. Project settings must display
+tender originals before project information, matching creation. Keep source
+commands outside the metadata form but place the source slot before it. Remove
+the redundant edit-only explanation and project-information scope subtitle.
+Both modes use the same DS heading, page spacing and icon alignment; heading to
+content uses space-xs (8px by default) without combining margin and flex gap;
+section separation uses space-lg (24px by default) without stacked bottom
+padding/margins. No new page,
+backend route, schema or publication is required.

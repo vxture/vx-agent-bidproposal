@@ -1,5 +1,15 @@
 # Agent entry point
 
+Owner layout correction2026-11-30: project create/edit remain ProposalSetupPage
+modes. The project source slot now precedes the metadata form, matching creation.
+Removed edit-only explanation and project-information scope subtitle; shared DS
+icons/actions remain. Setup heading/content uses space-xs (default8px), section
+separation space-lg(default24px); no compounded heading margin/source gap or
+28px bottom padding+margin. Types,5 targeted tests, native compatibility and actual
+Next DOM create/edit order plus upload/lock regressions pass. Browser access is
+still unavailable; no pixel acceptance/publication. Batch330s10.
+
+
 Project source-entry correction2026-11-30: overview Manage materials now opens
 project settings. The missing source slot is rendered outside the metadata form;
 project scope owns main reupload/supplements/provenance, version scope owns
