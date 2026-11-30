@@ -586,4 +586,43 @@ f8741c2f-859f-475e-abd8-7f5f69831493 开始 02:40:14，02:41:45 失败，耗时 
 23 项定向检查、全工作区类型及 docs/data/placeholders/diff/新增源码 ASCII 检查通过。
 首轮类型检查发现可选 inspectTask 回调在 JS 中被推断为 undefined，已补准确 JSDoc 类型，
 没有使用 any 或屏蔽类型检查。实际页面交互通过，浏览器像素和真实 AI 质量不计为验收。
-本节为后续诊断/任务查看修复，尚未上线；不擅自复跑真实第五批，不依据此记录自动提高时限或改权限。
+本节为后续诊断/任务查看修复，尚未上线；不依据此记录自动提高时限或改权限。
+
+## 27. Systematic model-chain diagnosis and authorization (2026-12-01)
+
+Owner has checked the DeepSeek routes and provided the operator view:
+chat/default and chat/extract both use deepseek-v4-flash as primary. This
+supersedes the missing-route-information question; actual inference and provider
+balance still require their own evidence. Owner explicitly authorizes systematic
+analysis, repair, tests and publication while away. PR77 may use the existing
+protected release path after exact-head/main gates; do not weaken that path.
+
+Code inspection of the published 0.2.2 job/runtime adapters shows each extraction
+task reads its declared tender_batch_snapshot project document. The analysis
+manifest is used for pinned job integrity, not automatically appended as an AI
+context type. Batches default to 24,000 UTF-8 bytes. Add actual HTTP assertions
+that the extraction snapshot equals its saved job-step context and stays within
+that bound; verify all twelve contexts and preserve first-four task/output IDs.
+
+Add only safe correlation fields to existing diagnostics: capability (including
+verification capability), effective endpoint and actual serialized request bytes.
+Keep model routing, timeouts, retries and source/adoption unchanged. Existing
+90-second signal covers both response-header wait and full body consumption.
+The old calling phase cannot establish whether the provider accepted work.
+
+PR77 exact head 5ffb145 passed all five checks and Sonar, 600 tests, standalone
+smoke, reproducible unsigned desktop and actual Linux Writer checks. Its new
+follow-up must pass its own exact-head/main gates before v0.3.25 publication.
+Browser inspection again reports unavailable; local SSH had already timed out.
+Do not bypass either boundary with extracted sessions or arbitrary remote jobs.
+After release, record public checks separately from authenticated original-project
+and true-AI acceptance. Root cause remains open until actual upstream evidence
+and successful real batch completion are obtained.
+
+Follow-up verification: 29 focused tests passed, including real local HTTP
+header/body stalls, UTF-8 payload correlation, validated safe projections and
+both twelve-batch recovery paths. Every actual extraction request equals its
+saved job-step snapshot and is <=24,000 bytes before prompt/transport encoding;
+no complete analysis manifest is appended. First-four task/result identities
+remain unchanged. App types, docs/data guardrails and diff checks passed. This
+uses synthetic identity/inference and does not establish live model health.

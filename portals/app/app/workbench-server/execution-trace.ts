@@ -1,5 +1,6 @@
 export const executionPhases = ["authorizing", "calling", "exchanging", "requesting", "receiving", "returned", "failed"] as const;
 export type ExecutionPhase = typeof executionPhases[number];
+export const safeExecutionSymbol = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9_/:.-]{0,127}$/.test(value);
 export interface ExecutionTrace {
   id: string;
   phase: ExecutionPhase;
@@ -9,6 +10,9 @@ export interface ExecutionTrace {
   requestId?: string;
   httpStatus?: number;
   transportAttempt?: number;
+  capability?: string;
+  endpointCode?: string;
+  requestBytes?: number;
   events: { phase: ExecutionPhase; at: string }[];
 }
 export const taskTraceKey = (taskId: string) => "runtime_auth_execution_trace_" + taskId;
@@ -35,6 +39,9 @@ export function safeExecutionTrace(value: unknown, now = Date.now()): ExecutionT
     ...(typeof v.requestId === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v.requestId) ? { requestId: v.requestId } : {}),
     ...(Number.isInteger(v.httpStatus) && Number(v.httpStatus) >= 100 && Number(v.httpStatus) <= 599 ? { httpStatus: Number(v.httpStatus) } : {}),
     ...(v.transportAttempt === 1 || v.transportAttempt === 2 ? { transportAttempt: v.transportAttempt } : {}),
+    ...(safeExecutionSymbol(v.capability) ? { capability: v.capability } : {}),
+    ...(safeExecutionSymbol(v.endpointCode) ? { endpointCode: v.endpointCode } : {}),
+    ...(Number.isSafeInteger(v.requestBytes) && Number(v.requestBytes) >= 0 ? { requestBytes: Number(v.requestBytes) } : {}),
   };
 }
 

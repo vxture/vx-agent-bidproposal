@@ -1,5 +1,16 @@
 # Agent entry point
 
+Owner2026-12-01 supplied the operator route view: chat/default and chat/extract
+primary deepseek-v4-flash; owner has verified the routes. Stop asking for that
+same information. New explicit full authorization covers systematic diagnosis,
+repair, testing and publication while owner rests. PR77 can now publish through
+unchanged protected gates. All checks/Sonar/600 tests passed at5ffb145; new
+follow-up adds safe effective endpoint/capability/request bytes plus actual-wire
+batch-bound assertions, so rerun its exact gates. Design30/batch330s27 register
+this before implementation. No model switch or timeout/batch-budget change.
+Browser still reports unavailable; no session extraction or remote-job bypass.
+Live root cause and actual AI completion remain open, distinct from release.
+
 Current2026-12-01: PR76 is MERGED, v0.3.24 LIVE at5ed0c53f. Exact-main five
 checks/Sonar passed with591 tests(438app+146models+7desktop), actual
 Writer downloads/previews and final-image7 Writer checks. Protected deploy

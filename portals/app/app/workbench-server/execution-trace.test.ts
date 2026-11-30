@@ -7,6 +7,18 @@ import type { BackgroundJob } from "@vxture/ruyin-node-runtime";
 const start = "2026-12-01T01:00:00.000Z", at = Date.parse(start);
 const sample: ExecutionTrace = { id: "12345678-1234-4234-8234-123456789abc", phase: "calling", startedAt: start, updatedAt: start, elapsedMs: 0, events: [{ phase: "authorizing", at: start }, { phase: "calling", at: start }] };
 
+test("execution correlation validates route, verification capability and actual request size", () => {
+  const actual = safeExecutionTrace({ ...sample, capability: "verify:batch_structure_review", endpointCode: "chat/default", requestBytes: 25903 }, at)!;
+  assert.equal(actual.capability, "verify:batch_structure_review");
+  assert.equal(actual.endpointCode, "chat/default"); assert.equal(actual.requestBytes, 25903);
+  for (const invalid of [-1, 0.1, Infinity, "24000", Number.MAX_SAFE_INTEGER + 1]) {
+    const unsafe = safeExecutionTrace({ ...sample, capability: "private source text", endpointCode: "https://private.example/?token=hidden", requestBytes: invalid }, at)!;
+    assert.equal(unsafe.capability, undefined); assert.equal(unsafe.endpointCode, undefined); assert.equal(unsafe.requestBytes, undefined);
+    assert.doesNotMatch(JSON.stringify(unsafe), /private|token|hidden/);
+  }
+  assert.equal(safeExecutionTrace(sample, at)!.endpointCode, undefined, "do not invent a route for historical calls");
+});
+
 test("trace projection is read-only, whitelists fields and distinguishes waiting duration from terminal duration", () => {
   const raw = { ...sample, url: "https://private.example/token", source: "private source", events: [...sample.events, { phase: "private prompt", at: start }] };
   const before = JSON.stringify(raw), current = safeExecutionTrace(raw, at + 12000)!;

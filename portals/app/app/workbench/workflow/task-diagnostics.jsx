@@ -27,6 +27,9 @@ export function taskDebugText(current) {
     if (trace.requestId) lines.push("Atlas \u8bf7\u6c42\u7f16\u53f7\uff1a" + trace.requestId);
     if (trace.httpStatus) lines.push("Atlas HTTP\uff1a" + trace.httpStatus);
     if (trace.transportAttempt) lines.push("\u4f20\u8f93\u6b21\u6570\uff1a" + trace.transportAttempt);
+    if (trace.capability) lines.push("\u8c03\u7528\u80fd\u529b\uff1a" + trace.capability);
+    if (trace.endpointCode) lines.push("\u6a21\u578b\u8def\u7531\uff1a" + trace.endpointCode);
+    if (trace.requestBytes !== undefined) lines.push("\u8bf7\u6c42\u5927\u5c0f\uff1a" + trace.requestBytes + " B");
   } else lines.push("\u8be5\u4efb\u52a1\u5c1a\u65e0\u53ef\u7528\u7684\u8c03\u7528\u8c03\u8bd5\u8bb0\u5f55");
   if (current.failure) {
     lines.push("\u9519\u8bef\u4ee3\u7801\uff1a" + current.failure.code);

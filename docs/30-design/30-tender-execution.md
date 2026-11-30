@@ -355,3 +355,25 @@ stop reasons. Expose these safe fields through existing progress/detail only.
 Inspecting a running task opens task history without invoking the verification
 review event, which accepts only pending verification checkpoints. Real business
 review retains that separate event and its checkpoint validation.
+
+## Route and payload correlation (2026-12-01)
+
+The owner verified DeepSeek routes and supplied the operator view showing
+chat/default and chat/extract primary deepseek-v4-flash. Treat that as routing
+evidence; do not keep asking for the same configuration or silently change it.
+The owner now authorizes systematic diagnosis, repair, testing and publication
+while away. Preserve protected release gates and the original project/results.
+
+Retain the actual capability, effective endpointCode and UTF-8 request byte count
+in the existing private execution trace. This distinguishes extraction from its
+independent verification, catches a deployment endpoint override, and measures
+the actual serialized request without logging material. Validate symbolic IDs
+and nonnegative safe integers before projection. Missing old fields stay absent.
+No prompts, tokens, response bodies, endpoint URLs or identity data enter the
+trace. Observations do not change the request, retry, timeout or job activity.
+
+Check the real local HTTP boundary for one bounded extraction snapshot per call,
+matching exactly the saved step context, rather than assuming a healthy simple
+model probe establishes the real batch works. Keep initial 24,000-byte batch
+budgets and completed batches. Actual live AI completion remains an independent
+gate; public liveness and synthetic recovery cannot satisfy it.

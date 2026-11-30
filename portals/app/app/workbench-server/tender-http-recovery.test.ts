@@ -26,6 +26,7 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
   const saved = new Map(keys.map((key) => [key, process.env[key]]));
   let restored = false, failures = 0, service: BidRuntime | undefined;
   const extracted = new Map<string, number>(), httpErrors: unknown[] = [];
+  const extractionContexts = new Map<string, string>();
   const server = createServer(async (req, res) => {
     try {
       const chunks = []; for await (const chunk of req) chunks.push(Buffer.from(chunk));
@@ -42,6 +43,12 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
       assert.ok(line, "the actual wire contains the pinned source context");
       const input = JSON.parse(JSON.parse(line).text);
       const verification = body.tools?.some((tool: { name: string }) => tool.name === "report_verdict");
+      if (!verification && input.runId && input.segments) {
+        assert.ok(Buffer.byteLength(JSON.stringify(input), "utf8") <= 24000, "the actual extraction context stays within one batch budget");
+        assert.equal(body.messages[0].content.split("\n").filter((part: string) => part.startsWith('{"kind":"text","text":')).length, 1,
+          "do not append the complete source manifest or unrelated project documents");
+        extractionContexts.set(input.batchId, JSON.stringify(input));
+      }
       if (!verification && input.runId && input.segments && input.batchId === "batch-5" && !restored) {
         failures++; res.statusCode = 503;
         res.end(JSON.stringify({ code: "PROVIDER_UNAVAILABLE", message: "Synthetic upstream outage", retryable: true, requestId: randomUUID() })); return;
@@ -130,6 +137,8 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
     const trace = state.progress.files[0].analysis.current.trace;
     assert.equal(trace.phase, "failed"); assert.deepEqual(trace.events.map((event: { phase: string }) => event.phase), ["authorizing", "calling", "exchanging", "requesting", "receiving", "failed"]);
     assert.ok(trace.requestId); assert.equal(trace.httpStatus, 503);
+    assert.equal(trace.capability, "requirement_analysis"); assert.equal(trace.endpointCode, "chat/default");
+    assert.ok(trace.requestBytes > 0);
     assert.ok(trace.elapsedMs >= 0);
     await assert.rejects(call(["projects", pid, "documents", taskTraceKey(original.steps[4]!.taskInstanceId!)]), /unavailable/);
     assert.match(failure.message, /\u670d\u52a1\u4e0d\u53ef\u7528/);
@@ -183,6 +192,9 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
     assert.deepEqual(final.steps.slice(0, 4).map((step) => step.taskInstanceId), firstTasks);
     assert.deepEqual(final.steps.slice(0, 4).map((step) => runtime.documents.get(pid, "bidproposal", step.resultDocument!)!.markdown), firstOutputs);
     assert.ok([...extracted.values()].every((count) => count === 1)); assert.equal(extracted.size, 12);
+    assert.equal(extractionContexts.size, 12);
+    for (const step of final.steps) assert.deepEqual(JSON.parse(extractionContexts.get(step.id)!), JSON.parse(step.context!.markdown),
+      "every actual extraction request uses exactly its own saved batch snapshot");
     assert.equal(final.steps[4]!.attempt, 1); assert.equal(final.steps[4]!.previousTasks?.length, 1);
     assert.equal(runtime.jobs.list(pid, "bidproposal").filter((job) => job.steps.some((step) => step.taskId === "analyze_tender_batch")).length, 1);
     const active = state.requirements.filter((item: any) => !item.structure || item.structure.state === "active");

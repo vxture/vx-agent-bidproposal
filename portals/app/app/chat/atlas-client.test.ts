@@ -245,6 +245,22 @@ for (const partialBody of [false, true]) test(`real HTTP ${partialBody ? "respon
   } finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
 });
 
+test("effective route and UTF-8 payload bytes describe the request actually sent", async () => {
+  const events: AtlasCallObservation[] = [];
+  const calls = stub(OK_RESPONSE);
+  await fetchChatCompletion({ baseUrl: "http://worker-02:3100", endpointCode: "chat/cheap" }, IDENTITY,
+    [{ role: "user", content: "\u8bf7\u6838\u5bf9\u62db\u6807\u539f\u6587" }],
+    { taskId: TASK_ID, endpointCode: "chat/extract", observe: event => events.push(event) });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]!.body.endpointCode, "chat/extract");
+  assert.ok(events.every(event => event.endpointCode === "chat/extract"));
+  assert.equal(events[0]!.requestBytes, undefined, "no payload has been serialized at token exchange");
+  const actualBytes = Buffer.byteLength(JSON.stringify(calls[0]!.body), "utf8");
+  assert.ok(actualBytes > JSON.stringify(calls[0]!.body).length, "count UTF-8 bytes rather than characters");
+  assert.ok(events.filter(event => event.phase !== "exchanging").every(event => event.requestBytes === actualBytes));
+  assert.doesNotMatch(JSON.stringify(events), /\u8bf7\u6838\u5bf9|user-access-token|s3cret/);
+});
+
 test("permission rejection returns its actual status and is never confused with timeout", async () => {
   const events: AtlasCallObservation[] = [];
   const calls = stub({ code: "NOT_ENTITLED", message: "Private permission detail", retryable: false }, 403);

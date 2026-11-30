@@ -142,7 +142,7 @@ const CALL_TIMEOUT_MS = 90_000;
 const PROBE_TIMEOUT_MS = 10_000;
 
 export type AtlasCallPhase = "exchanging" | "requesting" | "receiving";
-export type AtlasCallObservation = { phase: AtlasCallPhase; requestId: string; attempt: number; status?: number };
+export type AtlasCallObservation = { phase: AtlasCallPhase; requestId: string; attempt: number; status?: number; endpointCode?: string; requestBytes?: number };
 export type AtlasCallObserver = (event: AtlasCallObservation) => void;
 /** Typed correlation only; no provider prose, URL or request body. */
 export class AtlasTransportError extends Error {
@@ -241,9 +241,10 @@ export async function fetchChatCompletion(
   // its request log - so it is generated here rather than left to the server.
   const requestId = randomUUID();
   let phase: AtlasCallPhase = "exchanging";
+  let requestBytes: number | undefined;
   const observe = (next: AtlasCallPhase, attempt: number, status?: number) => {
     phase = next;
-    try { opts.observe?.({ phase, requestId, attempt, ...(status ? { status } : {}) }); } catch { /* Observation never changes a call. */ }
+    try { opts.observe?.({ phase, requestId, attempt, endpointCode, ...(requestBytes !== undefined ? { requestBytes } : {}), ...(status ? { status } : {}) }); } catch { /* Observation never changes a call. */ }
   };
   try {
   const res = await atlasFetch(
@@ -267,10 +268,7 @@ export async function fetchChatCompletion(
           "[atlas] minted token carries no workspace_id: quota will be skipped and usage recorded against no workspace",
         );
       }
-      return {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
+      const body = JSON.stringify({
           endpointCode,
           messages,
           ...(opts.tools?.length ? { tools: opts.tools } : {}),
@@ -278,7 +276,12 @@ export async function fetchChatCompletion(
           ...(tenantId ? { tenantId } : {}),
           taskId: opts.taskId,
           requestId,
-        }),
+        });
+      requestBytes = Buffer.byteLength(body, "utf8");
+      return {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
       };
     },
     CALL_TIMEOUT_MS,
