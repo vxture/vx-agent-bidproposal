@@ -1,5 +1,15 @@
 # Agent entry point
 
+Current acceptance2026-11-30: owner replaced the sample with a real tender PDF
+in project prj_7cf5e662ce53d3834fb5845d238cf5a3 (displayed Xi'an Qinbao phase4),
+and confirmed visual reading plus download. These are owner-confirmed, not agent
+byte/visual checks. Owner now authorizes the existing V01 W2 AI goal using this
+PDF, one step per acceptance; reliable ordinary rows retain automatic processing,
+actual human decisions remain pending. No source replacement/adoption, planning,
+writing or delivery authorized by this step. Static AI chain checked, real task
+not started because browser control is unavailable. Batch330s15 records evidence
+and boundaries; do not repeat old sample-name or readonly-only assumptions.
+
 Live checkpoint2026-11-30: v0.3.21 /5593b882, PR73, protected run46378174396
 published. Exact PR/main five checks and Sonar,2 real Word preview/security tests
 and7 image Writer tests pass. Health/ready,18 entry assets and5 anonymous source
