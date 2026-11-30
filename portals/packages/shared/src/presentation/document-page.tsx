@@ -13,6 +13,7 @@ export function DocumentPage({
   returnLabel = "\u8fd4\u56de\u8d44\u6599\u8be6\u60c5",
   actions,
   allowFocus = true,
+  embedded = false,
   className = "",
   containerProps,
   children,
@@ -21,6 +22,7 @@ export function DocumentPage({
   onClose?(): void;
   returnLabel?: string;
   allowFocus?: boolean;
+  embedded?: boolean;
   className?: string;
   containerProps?: React.HTMLAttributes<HTMLElement> & {
     [key: `data-${string}`]: unknown;
@@ -104,14 +106,15 @@ export function DocumentPage({
       </div>
     </header>
   );
+  const Surface = embedded ? "section" : "main";
   return (
-    <main
+    <Surface
       {...containerProps}
       className={"jadera-document-page " + className}
       data-focused={focused}
       aria-label={"\u6587\u6863\uff1a" + title}
     >
       {children({ toolbarTarget, renderHeader })}
-    </main>
+    </Surface>
   );
 }

@@ -1468,12 +1468,6 @@ button.jadera-reference-project:hover{color:var(--primary);text-decoration:under
 
 .jadera-type-settings>header{display:flex;align-items:center;justify-content:space-between;gap:24px;margin:24px 0;font-size:14px}
 .jadera-type-settings>header p{max-width:720px;color:var(--muted-foreground)}
-.jadera-settings-table{overflow-x:auto;font-size:14px}
-.jadera-settings-table table{width:100%;border-collapse:collapse;text-align:left}
-.jadera-settings-table th{font-size:12px;color:var(--muted-foreground);font-weight:500}
-.jadera-settings-table th,.jadera-settings-table td{padding:12px 16px;border-bottom:1px solid var(--border)}
-.jadera-settings-row-actions{display:flex;gap:12px}
-.jadera-settings-row-actions button{height:32px;font-size:12px}
 .jadera-management-entries{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:24px}
 .jadera-management-entries>button{display:flex;align-items:center;gap:16px;text-align:left;border:1px solid var(--border);border-radius:var(--radius-md);padding:24px;background:var(--card)}
 .jadera-management-entries>button:hover{background:var(--muted)}
@@ -1519,10 +1513,11 @@ button.jadera-reference-project:hover{color:var(--primary);text-decoration:under
 .jadera-source-origin{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12px}
 .jadera-source-origin>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .jadera-source-origin time{color:var(--muted-foreground)}
-.jadera-source-files tr[data-history]{color:var(--muted-foreground)}
-.jadera-source-files[data-compact=true] table{min-width:0}
-.jadera-source-files[data-compact=true] :is(th,td):first-child{width:auto;min-width:0;text-align:start;padding-inline:0 8px}
-.jadera-source-files[data-compact=true] :is(th,td):last-child{width:48px;min-width:48px;padding-inline:8px;text-align:center}
+.jadera-file-table tr[data-history]{color:var(--muted-foreground)}
+.jadera-file-table[data-compact=true] table{min-width:0}
+.jadera-file-table[data-compact=true] :is(th,td):first-child{width:auto;min-width:0;text-align:start;padding-inline:0 8px}
+.jadera-file-table[data-compact=true] :is(th,td):last-child{width:64px;min-width:64px;padding-inline:16px;text-align:center}
+.jadera-work-area .jadera-file-table[data-compact=true] td:first-child button{font-size:14px}
 .jadera-source-management{padding:var(--space-xl);display:flex;flex-direction:column;gap:var(--space-lg)}
 .jadera-source-management-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:var(--space-lg);margin-bottom:var(--space-lg)}
 .jadera-source-reader:not(.expanded){height:72dvh}
@@ -1584,3 +1579,7 @@ button.jadera-reference-project:hover{color:var(--primary);text-decoration:under
   width: 160px;
 }
 @container(max-width:480px){.jadera-source-management{padding:var(--space-md)}}
+
+.jadera-version-materials{display:flex;flex-direction:column;gap:var(--space-xl)}
+.jadera-reference-files{min-width:0}
+.jadera-reference-files>.jadera-proposal-heading{margin-bottom:var(--space-md)}

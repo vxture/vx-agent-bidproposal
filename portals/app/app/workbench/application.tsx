@@ -485,21 +485,6 @@ function Workspace({
     document.body.append(form);
     form.submit();
   };
-  const upload = async (file: File) => {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    let encoded = "";
-    for (let i = 0; i < bytes.length; i += 16384)
-      encoded += String.fromCharCode(...bytes.subarray(i, i + 16384));
-    const response = await transport("/projects/" + projectId + "/files", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: file.name, base64: btoa(encoded) }),
-    });
-    if (!response.ok) {
-      const error = await response.json();
-      throw Error(error.message ?? "Upload failed");
-    }
-  };
   return (
     <div
       ref={shellRegion.ref}
@@ -669,7 +654,6 @@ function Workspace({
                 content={writing ? children : <WorkspaceLoading />}
                 onPending={setPending}
                 onNavigate={navigate}
-                upload={upload}
                 versionLabel={versionLabel}
                 archived={projectArchived}
                 onProjectChanged={reload}

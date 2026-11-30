@@ -94,3 +94,20 @@ header action, not another permanent row. DOCX sources use the existing derived
 PDF endpoint through a read-only FileAccess preview port; no Office editing or
 iframe is introduced. Remove the duplicate source reader/list CSS. Original
 ownership, immutable bytes, provenance and adoption semantics remain unchanged.
+
+## Follow-up presentation audit (2026-11-30)
+
+Owner requested the same reuse audit across other pages. Fix the remaining old
+version materials/results lists, generic runtime file panel, manual resource-type
+table and unframed export PDF. A shared FileTable retains the existing DS title,
+index/selection, compact rows and action column; source rows adapt its metadata.
+Version materials project the source adoption plus readonly internal/library
+references, and open the common DocumentPage/OriginalFile reader. Editing stays
+in shared version configuration. Export uses DocumentPage for its embedded PDF
+preview; chapter candidates and source excerpts stay contextual content. Settings
+use DS Table/DetailList without changing permissions or business operations.
+No publication, schema or production-data changes are included.
+
+The same FileTable also replaces the setup's remaining staged-file list, retaining
+local removal of unsaved inputs and pinned-selection removal in configuration.
+It does not add delete/edit commands to the readonly source or context views.

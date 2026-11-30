@@ -1,5 +1,17 @@
 # Agent entry point
 
+Cross-page audit2026-11-30: FileTable now unifies source, version materials/results
+and staged setup inputs. Web VersionMaterials replaces the generic runtime file
+CRUD panel and is shared with overview drawers; fixed library versions and
+readonly readers/downloads are preserved. Type settings use DS tables and account
+details use DetailList. Export PDF shares DocumentPage/toolbar; embedded frames
+use section.535 full local tests, workspace types and reproducible unsigned native
+package pass. Actual Next DOM covers internal/pinned/source readers, drawer,
+settings permissions/create, account, export and six contexts. Visual acceptance
+is still open; original isolated preview/data retained. Draft PR73 only; no
+merge/tag/deploy. Read batch330 section8 and design60 for scope.
+
+
 Owner UI correction2026-11-30: source list and independent reader chrome were
 rejected. Reuse the existing DS table/title/index presentation and extract the
 existing ResourceDocumentPage frame into DocumentPage for both library and source

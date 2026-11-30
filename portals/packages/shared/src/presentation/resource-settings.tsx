@@ -15,10 +15,22 @@ import {
   Dialog,
   DialogTitle,
   DialogDescription,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TableTitleCell,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
 } from "@vxture/design-system";
 import type { ResourceType, ResourcePerson } from "../resources";
 import type { ResourceRequest } from "./resource-collection";
 import { usePageRefresh, useRefreshGuard } from "./page-refresh";
+import { IndexSelection } from "./resource-list";
 import { ResourcePersonLabel } from "./resource-person";
 export function ResourceTypeSettings({
   request,
@@ -88,7 +100,11 @@ export function ResourceTypeSettings({
             "\u7c7b\u578b\u7528\u4e8e\u7b5b\u9009\u3001\u5bfc\u5165\u548c\u8d44\u6599\u5206\u7c7b\u3002\u91cd\u547d\u540d\u4f1a\u540c\u6b65\u66f4\u65b0\u5c55\u793a\uff1b\u5df2\u88ab\u4f7f\u7528\u7684\u7c7b\u578b\u987b\u5148\u91cd\u65b0\u5206\u7c7b\uff0c\u624d\u80fd\u5220\u9664\u3002"
           }
         </p>
-        <Button disabled={!data?.canManage || busy} onClick={() => edit("new")}>
+        <Button
+          size="xl"
+          disabled={!data?.canManage || busy}
+          onClick={() => edit("new")}
+        >
           <Icon name="plus" size="sm" />
           {"\u65b0\u589e\u7c7b\u578b"}
         </Button>
@@ -105,58 +121,100 @@ export function ResourceTypeSettings({
         <p role="status">{"\u6b63\u5728\u8bfb\u53d6\u914d\u7f6e\u2026"}</p>
       ) : (
         <>
-          <div className="jadera-settings-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>{"\u7c7b\u578b\u540d\u79f0"}</th>
-                  <th>{"\u5c01\u9762"}</th>
-                  <th>{"\u4f7f\u7528\u6570\u91cf"}</th>
-                  <th>{"\u64cd\u4f5c"}</th>
-                </tr>
-              </thead>
-              <tbody>
+          <div className="jadera-resource-list jadera-type-table">
+            <Table>
+              <colgroup>
+                <col className="jadera-resource-edge-column" />
+                <col />
+                <col className="jadera-resource-type-column" />
+                <col className="jadera-resource-status-column" />
+                <col className="jadera-resource-edge-column" />
+              </colgroup>
+              <TableHeader>
+                <TableRow>
+                  {[
+                    "\u5e8f\u53f7",
+                    "\u7c7b\u578b\u540d\u79f0",
+                    "\u5c01\u9762",
+                    "\u4f7f\u7528\u6570\u91cf",
+                    "\u64cd\u4f5c",
+                  ].map((label) => (
+                    <TableHead key={label}>{label}</TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {data.items
                   .filter((type) => type.collection === collection)
-                  .map((type) => (
-                    <tr key={type.id}>
-                      <td>{type.label}</td>
-                      <td>
+                  .map((type, index) => (
+                    <TableRow key={type.id}>
+                      <TableCell>
+                        <IndexSelection
+                          index={index + 1}
+                          checked={false}
+                          label={"\u5e8f\u53f7"}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <TableTitleCell
+                          title={type.label}
+                          icon={
+                            type.coverStyle === "certificate"
+                              ? "certificate"
+                              : "file-text"
+                          }
+                        />
+                      </TableCell>
+                      <TableCell>
                         {type.coverStyle === "certificate"
                           ? "\u8bc1\u4e66"
                           : "\u6587\u6863"}
-                      </td>
-                      <td>{type.usage || 0}</td>
-                      <td>
-                        <div className="jadera-settings-row-actions">
-                          <Button
-                            variant="ghost"
-                            disabled={!data.canManage || busy}
-                            onClick={() => edit(type)}
-                          >
-                            {"\u7f16\u8f91"}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            disabled={!data.canManage || busy || !!type.usage}
-                            title={
-                              type.usage
-                                ? "\u8bf7\u5148\u8c03\u6574\u4f7f\u7528\u6b64\u7c7b\u578b\u7684\u8d44\u6599"
-                                : "\u5220\u9664\u7c7b\u578b"
-                            }
-                            onClick={() => {
-                              setError("");
-                              setRemove(type);
-                            }}
-                          >
-                            {"\u5220\u9664"}
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                      <TableCell>{type.usage || 0}</TableCell>
+                      <TableCell>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              size="icon-xl"
+                              variant="ghost"
+                              className="jadera-resource-more"
+                              disabled={!data.canManage || busy}
+                              aria-label={
+                                type.label + "\u7684\u66f4\u591a\u64cd\u4f5c"
+                              }
+                            >
+                              <Icon name="more-vertical" size="lg" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              disabled={!data.canManage || busy}
+                              onSelect={() => edit(type)}
+                            >
+                              {"\u7f16\u8f91"}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              disabled={!data.canManage || busy || !!type.usage}
+                              title={
+                                type.usage
+                                  ? "\u8bf7\u5148\u8c03\u6574\u4f7f\u7528\u6b64\u7c7b\u578b\u7684\u8d44\u6599"
+                                  : undefined
+                              }
+                              onSelect={() => {
+                                setError("");
+                                setRemove(type);
+                              }}
+                            >
+                              {"\u5220\u9664"}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
                   ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {!data.items.some((type) => type.collection === collection) && (
               <p>
                 {

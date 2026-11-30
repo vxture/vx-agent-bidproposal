@@ -38,6 +38,7 @@ import {
   TooltipTrigger,
 } from "@vxture/design-system";
 import { ProposalSectionHeading } from "./proposal-heading";
+import { FileTable } from "./file-table";
 import { ResourcePersonLabel } from "./resource-person";
 import {
   SUPPLIER_MODE_LABELS,
@@ -139,6 +140,7 @@ export function ProposalDetailsPage({
   versions,
   summaries = [],
   sourcesView,
+  materialsView,
   version,
   selectedId,
   detailOpen = false,
@@ -157,6 +159,7 @@ export function ProposalDetailsPage({
   onArchive,
 }: {
   sourcesView?: ReactNode;
+  materialsView?: ReactNode;
   project: ProposalSnapshot;
   versions: CompilationList;
   summaries?: ProposalVersionOverview[];
@@ -216,6 +219,29 @@ export function ProposalDetailsPage({
         ...versionBidIdentity(version.value, version.projectSnapshot),
       }
     : undefined;
+  const materialRows = [
+    ...(version?.files || []).map((file) => ({
+      id: "file:" + file.id,
+      name: file.name,
+      description: roles[file.role || ""] || "\u539f\u4ef6",
+      url:
+        "/api/workbench/host/projects/" +
+        encodeURIComponent(selectedId || "") +
+        "/files/" +
+        encodeURIComponent(file.id),
+    })),
+    ...(version?.selections || []).map((item) => ({
+      id: "library:" + item.id,
+      name: item.name,
+      description: "\u8d44\u6599\u5e93 \u00b7 v" + item.version,
+      url:
+        "/api/workbench/library/" +
+        encodeURIComponent(item.id) +
+        "/versions/" +
+        item.version +
+        "/file",
+    })),
+  ];
   const deadline =
     info.deadline && Number.isFinite(Date.parse(info.deadline))
       ? Date.parse(info.deadline)
@@ -970,91 +996,55 @@ export function ProposalDetailsPage({
                 </DetailList>
               ) : tab === "materials" ? (
                 <>
-                  {version.files.length + version.selections.length ? (
-                    <ul className="jadera-overview-materials">
-                      {version.files.map((file) => (
-                        <li key={file.id}>
-                          <Icon name="file-text" size="sm" />
-                          <span>
-                            <strong>{file.name}</strong>
-                            <small>
-                              {roles[file.role || ""] ||
-                                "\u672c\u7248\u539f\u4ef6"}
-                            </small>
-                          </span>
-                          <Button asChild size="icon-xl" variant="ghost">
+                  {materialsView ||
+                    (version.files.length || version.selections.length ? (
+                      <FileTable
+                        compact
+                        rows={materialRows}
+                        actions={(row) => (
+                          <Button
+                            type="button"
+                            asChild
+                            size="icon-xl"
+                            variant="ghost"
+                            className="jadera-resource-more"
+                          >
                             <a
-                              aria-label={"\u4e0b\u8f7d\uff1a" + file.name}
-                              href={
-                                "/api/workbench/host/projects/" +
-                                encodeURIComponent(selectedId || "") +
-                                "/files/" +
-                                encodeURIComponent(file.id)
-                              }
+                              aria-label={"\u4e0b\u8f7d\uff1a" + row.name}
                               download
+                              href={
+                                materialRows.find((item) => item.id === row.id)
+                                  ?.url
+                              }
                             >
                               <Icon name="download" size="sm" />
                             </a>
                           </Button>
-                        </li>
-                      ))}
-                      {version.selections.map((pin) => (
-                        <li key={pin.id}>
-                          <Icon name="file-text" size="sm" />
-                          <span>
-                            <strong>{pin.name}</strong>
-                            <small>
-                              {"\u56fa\u5b9a\u7248\u672c v" + pin.version}
-                            </small>
-                          </span>
-                          <Button asChild size="icon-xl" variant="ghost">
-                            <a
-                              aria-label={"\u4e0b\u8f7d\uff1a" + pin.name}
-                              href={
-                                "/api/workbench/library/" +
-                                encodeURIComponent(pin.id) +
-                                "/versions/" +
-                                pin.version +
-                                "/file"
-                              }
-                              download
-                            >
-                              <Icon name="download" size="sm" />
-                            </a>
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <EmptyState
-                      icon="folder"
-                      title={"\u6682\u65e0\u672c\u7248\u8d44\u6599"}
-                      description={
-                        "\u53ef\u5728\u672c\u7248\u914d\u7f6e\u4e2d\u6dfb\u52a0\u539f\u4ef6\u548c\u53c2\u8003\u8d44\u6599\u3002"
-                      }
-                    />
-                  )}
+                        )}
+                      />
+                    ) : (
+                      <EmptyState
+                        icon="folder"
+                        title={"\u6682\u65e0\u672c\u7248\u8d44\u6599"}
+                      />
+                    ))}
                 </>
               ) : (
                 <>
                   {summary?.results.length ? (
-                    <ul className="jadera-overview-materials">
-                      {summary.results.map((result) => (
-                        <li key={result.id}>
-                          <Icon name="file-text" size="sm" />
-                          <span>
-                            <strong>{result.title}</strong>
-                            <small>
-                              {result.formats
-                                .map((format) => format.toUpperCase())
-                                .join(" / ") +
-                                " \u00b7 " +
-                                dateText(result.updatedAt)}
-                            </small>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                    <FileTable
+                      compact
+                      rows={summary.results.map((result) => ({
+                        id: result.id,
+                        name: result.title,
+                        description:
+                          result.formats
+                            .map((format) => format.toUpperCase())
+                            .join(" / ") +
+                          " \u00b7 " +
+                          dateText(result.updatedAt),
+                      }))}
+                    />
                   ) : (
                     <EmptyState
                       icon="file-text"

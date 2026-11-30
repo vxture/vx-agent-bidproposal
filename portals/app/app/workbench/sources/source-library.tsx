@@ -32,11 +32,13 @@ export function SourceLibrary({
   manage = false,
   compact = false,
   configurationHref,
+  onRead,
 }: {
   pid: string;
   manage?: boolean;
   compact?: boolean;
   configurationHref?: string;
+  onRead?(id: string): void;
 }) {
   const [data, setData] = useState<TenderSourcesView>(),
     [error, setError] = useState(""),
@@ -131,12 +133,14 @@ export function SourceLibrary({
       const source = data.items.find((s) =>
         detail.hash ? s.hash === detail.hash : s.fileId === detail.fileId,
       );
-      if (source) setReader(source.id);
-      else setError("Original identity unavailable");
+      if (source) {
+        if (onRead) onRead(source.id);
+        else setReader(source.id);
+      } else setError("Original identity unavailable");
     };
     window.addEventListener(SOURCE_OPEN, open);
     return () => window.removeEventListener(SOURCE_OPEN, open);
-  }, [pid, data]);
+  }, [pid, data, onRead]);
   if (reader)
     return (
       <SourceReader
@@ -260,7 +264,8 @@ export function SourceLibrary({
           );
         }}
         onOpen={(source) => {
-          if (configurationHref)
+          if (onRead) onRead(source.id);
+          else if (configurationHref)
             window.open(
               sourceReaderPath(pid, source.id),
               "_blank",

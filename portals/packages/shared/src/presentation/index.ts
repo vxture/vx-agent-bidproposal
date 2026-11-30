@@ -39,3 +39,5 @@ export { DocumentPage } from "./document-page";
 export { OriginalFile } from "./original-file";
 export { ProposalSectionHeading } from "./proposal-heading";
 export { IndexSelection } from "./resource-list";
+export { FileTable } from "./file-table";
+export type { FileTableRow } from "./file-table";

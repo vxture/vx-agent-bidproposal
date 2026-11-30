@@ -158,6 +158,7 @@ export function SourceReader({
       onClose={onClose}
       returnLabel={"\u8fd4\u56de\u62db\u6807\u8d44\u6599"}
       allowFocus={expanded}
+      embedded={!expanded}
       className={"jadera-source-reader " + (expanded ? "expanded" : "")}
       containerProps={{ "data-source-reader": true }}
       actions={() => (

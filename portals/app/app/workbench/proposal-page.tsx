@@ -18,6 +18,7 @@ import type {
   ResourceData,
   ResourcePerson,
 } from "@bidproposal/shared/resources";
+import { VersionMaterials } from "./version-materials";
 import { SourceLibrary } from "./sources/source-library";
 import { compilationRequest } from "./compilation-client";
 import { productFetch } from "./product-fetch";
@@ -355,7 +356,11 @@ export function ProposalPage({
         members={data.members}
         externalSources={
           !creating ? (
-            <SourceLibrary key={selectedId} pid={selectedId!} manage={!newVersion} />
+            <SourceLibrary
+              key={selectedId}
+              pid={selectedId!}
+              manage={!newVersion}
+            />
           ) : undefined
         }
         existingFiles={editVersion ? data.version?.files : undefined}
@@ -394,6 +399,16 @@ export function ProposalPage({
   return (
     <>
       <ProposalDetailsPage
+        materialsView={
+          detailOpen ? (
+            <VersionMaterials
+              key={selectedId}
+              pid={selectedId!}
+              archived={data.project?.archived}
+              onConfigure={() => onNavigate(details(selectedId) + "/edit")}
+            />
+          ) : undefined
+        }
         sourcesView={
           <SourceLibrary
             pid={rootId!}

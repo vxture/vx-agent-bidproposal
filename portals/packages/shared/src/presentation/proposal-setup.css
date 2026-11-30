@@ -582,32 +582,6 @@
 .jadera-proposal-confirm [role="alert"] {
   color: var(--destructive);
 }
-.jadera-setup-inputs {
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-.jadera-setup-inputs li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border);
-  font-size: 14px;
-}
-.jadera-setup-inputs li > span {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.jadera-setup-inputs small {
-  display: block;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  line-height: 20px;
-  margin-top: 4px;
-}
 .jadera-setup-check {
   display: flex !important;
   flex-direction: row !important;

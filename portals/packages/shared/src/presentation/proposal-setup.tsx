@@ -41,6 +41,7 @@ import {
   SelectValue,
 } from "@vxture/design-system";
 import { ResourcePersonLabel } from "./resource-person";
+import { FileTable } from "./file-table";
 import { ProposalSectionHeading } from "./proposal-heading";
 import { RequirementsFields } from "./compilation-controls";
 import { PageFurnitureFields } from "./page-furniture-fields";
@@ -1316,105 +1317,93 @@ export function ProposalSetupPage({
                             </p>
                           ) : (
                             <>
-                              <ul className="jadera-setup-inputs">
-                                {existingFiles
-                                  .filter(
-                                    (f) =>
-                                      !externalSources ||
-                                      !f.role ||
-                                      f.role === "template",
-                                  )
-                                  .map((f) => (
-                                    <li key={f.id}>
-                                      <Icon name="file-text" size="sm" />
-                                      <span>
-                                        {f.name}
-                                        <small>
-                                          {roleLabels[
-                                            f.role as keyof typeof roleLabels
-                                          ] || "\u5df2\u4fdd\u5b58\u539f\u4ef6"}
-                                        </small>
-                                      </span>
-                                    </li>
-                                  ))}
-                                {value.inputs.files.map((f, index) => (
-                                  <li key={index}>
-                                    <Icon name="file-text" size="sm" />
-                                    <span>
-                                      {f.name}
-                                      <small>
-                                        {roleLabels[f.role]}
-                                        {" \u00b7 "}
-                                        {(
-                                          (f.base64.length * 0.75) /
-                                          1024
-                                        ).toFixed(1)}{" "}
-                                        KB
-                                      </small>
-                                    </span>
+                              <FileTable
+                                compact
+                                rows={[
+                                  ...existingFiles
+                                    .filter(
+                                      (f) =>
+                                        !externalSources ||
+                                        !f.role ||
+                                        f.role === "template",
+                                    )
+                                    .map((f) => ({
+                                      id: "saved:" + f.id,
+                                      name: f.name,
+                                      description:
+                                        roleLabels[
+                                          f.role as keyof typeof roleLabels
+                                        ] || "\u5df2\u4fdd\u5b58\u539f\u4ef6",
+                                    })),
+                                  ...value.inputs.files.map((f, index) => ({
+                                    id: "pending:" + index,
+                                    name: f.name,
+                                    description:
+                                      roleLabels[f.role] +
+                                      " \u00b7 " +
+                                      ((f.base64.length * 0.75) / 1024).toFixed(
+                                        1,
+                                      ) +
+                                      " KB",
+                                  })),
+                                  ...value.inputs.selections.map((pin) => {
+                                    const resource =
+                                      resources.find((r) => r.id === pin.id) ||
+                                      existingSelections.find(
+                                        (r) => r.id === pin.id,
+                                      );
+                                    return {
+                                      id: "pin:" + pin.id,
+                                      name:
+                                        (resource && "shortName" in resource
+                                          ? resource.shortName
+                                          : undefined) ||
+                                        resource?.name ||
+                                        "\u5df2\u9009\u8d44\u6599",
+                                      description:
+                                        "\u56fa\u5b9a\u7248\u672c v" +
+                                        pin.version,
+                                    };
+                                  }),
+                                ]}
+                                actions={(row) =>
+                                  row.id.startsWith("saved:") ? null : (
                                     <Button
                                       type="button"
                                       variant="ghost"
-                                      size="icon-md"
-                                      aria-label={"\u79fb\u9664 " + f.name}
+                                      size="icon-xl"
+                                      className="jadera-resource-more"
+                                      aria-label={"\u79fb\u9664 " + row.name}
                                       onClick={() =>
                                         change({
                                           inputs: {
                                             ...value.inputs,
-                                            files: value.inputs.files.filter(
-                                              (_, i) => i !== index,
-                                            ),
+                                            ...(row.id.startsWith("pending:")
+                                              ? {
+                                                  files:
+                                                    value.inputs.files.filter(
+                                                      (_, index) =>
+                                                        index !==
+                                                        Number(row.id.slice(8)),
+                                                    ),
+                                                }
+                                              : {
+                                                  selections:
+                                                    value.inputs.selections.filter(
+                                                      (pin) =>
+                                                        pin.id !==
+                                                        row.id.slice(4),
+                                                    ),
+                                                }),
                                           },
                                         })
                                       }
                                     >
                                       <Icon name="x" size="sm" />
                                     </Button>
-                                  </li>
-                                ))}
-                                {value.inputs.selections.map((pin) => {
-                                  const r =
-                                    resources.find((r) => r.id === pin.id) ||
-                                    existingSelections.find(
-                                      (r) => r.id === pin.id,
-                                    );
-                                  return (
-                                    <li key={pin.id}>
-                                      <Icon name="file-text" size="sm" />
-                                      <span>
-                                        {(r && "shortName" in r
-                                          ? r.shortName
-                                          : undefined) ||
-                                          r?.name ||
-                                          "\u5df2\u9009\u8d44\u6599"}
-                                        <small>
-                                          {"\u56fa\u5b9a\u7248\u672c v"}
-                                          {pin.version}
-                                        </small>
-                                      </span>
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon-md"
-                                        aria-label={"\u79fb\u9664\u8d44\u6599"}
-                                        onClick={() =>
-                                          change({
-                                            inputs: {
-                                              ...value.inputs,
-                                              selections:
-                                                value.inputs.selections.filter(
-                                                  (p) => p.id !== pin.id,
-                                                ),
-                                            },
-                                          })
-                                        }
-                                      >
-                                        <Icon name="x" size="sm" />
-                                      </Button>
-                                    </li>
-                                  );
-                                })}
-                              </ul>
+                                  )
+                                }
+                              />
                               {!existingFiles.length &&
                                 !value.inputs.files.length &&
                                 !value.inputs.selections.length && (

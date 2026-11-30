@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useMemo, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   ContentWidthContainer,
   Button,
@@ -18,7 +18,6 @@ import {
 import {
   Api,
   ProjectPanel,
-  ProjectFilesSection,
   PRODUCT_REVIEW_EVENT,
 } from "@vxture/ruyin-workbench-ui";
 import type { TabId } from "@vxture/ruyin-workbench-ui/workspace-tabs";
@@ -30,8 +29,7 @@ import {
   usePanelFocus,
 } from "@bidproposal/shared/presentation";
 import { SOURCE_OPEN } from "./sources/source-reference";
-import { SourceLibrary } from "./sources/source-library";
-import { productFetch } from "./product-fetch";
+import { VersionMaterials } from "./version-materials";
 export function ProjectWorkspace({
   api,
   id,
@@ -41,7 +39,6 @@ export function ProjectWorkspace({
   content,
   onPending,
   onNavigate,
-  upload,
   requirementsView,
   versionLabel,
   archived,
@@ -59,7 +56,6 @@ export function ProjectWorkspace({
   content: ReactNode;
   onPending: (count: number) => void;
   onNavigate: (hash: string) => void;
-  upload: (file: File) => Promise<void>;
   requirementsView?: ReactNode;
   versionLabel?: string;
   archived?: boolean;
@@ -105,33 +101,6 @@ export function ProjectWorkspace({
     window.addEventListener(SOURCE_OPEN, open);
     return () => window.removeEventListener(SOURCE_OPEN, open);
   }, [id]);
-  const referenceApi = useMemo(
-    () =>
-      new Proxy(api, {
-        get(target, key) {
-          if (key === "files")
-            return async (pid: string) => {
-              const [files, response] = await Promise.all([
-                target.files(pid),
-                productFetch("/api/workbench/projects/" + pid + "/sources"),
-              ]);
-              if (!response.ok)
-                throw Error("Source classification unavailable");
-              const sources = await response.json();
-              const hashes = new Set(
-                sources.items.map((s: { hash: string }) => s.hash),
-              );
-              return {
-                ...files,
-                items: files.items.filter((f) => !hashes.has(f.hash)),
-              };
-            };
-          const value = Reflect.get(target, key);
-          return typeof value === "function" ? value.bind(target) : value;
-        },
-      }),
-    [api],
-  );
   const exportView = (
     <a
       className="bid-workbench-download"
@@ -366,20 +335,12 @@ export function ProjectWorkspace({
               />
             </div>
             <div hidden={rightTab !== "files"}>
-              <SourceLibrary
+              <VersionMaterials
                 key={id + ":" + refreshRevision}
                 pid={id}
-                compact
+                archived={archived}
+                onConfigure={onEditVersion}
               />
-              <div className="jadera-reference-files">
-                <ProjectFilesSection
-                  key={refreshRevision}
-                  api={referenceApi}
-                  projectId={id}
-                  grants={[]}
-                  uploadFile={upload}
-                />
-              </div>
             </div>
           </div>
         </ShellDock>
