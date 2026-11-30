@@ -17,6 +17,9 @@ test("execution correlation validates route, verification capability and actual 
     assert.doesNotMatch(JSON.stringify(unsafe), /private|token|hidden/);
   }
   assert.equal(safeExecutionTrace(sample, at)!.endpointCode, undefined, "do not invent a route for historical calls");
+  for (const endpointCode of ["https://private.example", "chat//default", "chat/default?token=hidden", "chat/default\nprivate"]) {
+    assert.equal(safeExecutionTrace({ ...sample, endpointCode }, at)!.endpointCode, undefined, "only symbolic route codes may enter diagnostics");
+  }
 });
 
 test("trace projection is read-only, whitelists fields and distinguishes waiting duration from terminal duration", () => {

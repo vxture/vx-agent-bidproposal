@@ -1,6 +1,6 @@
 export const executionPhases = ["authorizing", "calling", "exchanging", "requesting", "receiving", "returned", "failed"] as const;
 export type ExecutionPhase = typeof executionPhases[number];
-export const safeExecutionSymbol = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9_/:.-]{0,127}$/.test(value);
+export const safeExecutionSymbol = (value: unknown): value is string => typeof value === "string" && value.length <= 128 && /^[A-Za-z][A-Za-z0-9_.-]*(?:[/:][A-Za-z][A-Za-z0-9_.-]*)*$/.test(value);
 export interface ExecutionTrace {
   id: string;
   phase: ExecutionPhase;
