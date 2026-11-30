@@ -1,5 +1,15 @@
 # Agent entry point
 
+Restart acceptance2026-12-01: owner prioritizes actual restart; full restart is
+acceptable only if continuation cannot recover. Local synthetic fixture reproduces
+four completed batches plus fifth cancelled task. Explicit retry creates a new
+fifth task while keeping old cancelled history and first4 identities. Also found
+progress selected a later verification job sharing the analysis manifest, so
+completed extraction incorrectly displayed1 instead of12. New assertion failed
+old code1!=12; filter extraction jobs by analyze_tender_batch. Actual HTTP/UI14
+and types pass. Batch330s24/design30 register scope. PR76 remains unmerged and
+unreleased. Do not claim this synthetic fixture establishes real online AI cause.
+
 Debug follow-up2026-12-01: owner asks for debugging information and where to view
 it. Same PR76 adds Xiaoyu detailed-progress collapsed Debug information with copy:
 task/batch and actual driver, latest turn UUID, authorization/calling/returned/

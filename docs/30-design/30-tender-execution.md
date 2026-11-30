@@ -322,3 +322,10 @@ Only fixed enums, IDs, timestamps and safe failure metadata are copied or expose
 never authorization data, URLs, source text, prompts or raw responses. Existing
 document/export protections apply. Diagnostic persistence is best-effort and cannot
 alter execution outcome; no new public route, credentials or deployment settings.
+
+Cancelled-batch local acceptance must verify a new fifth-step task completes while
+the old cancelled record and first four task/output identities remain unchanged.
+It also exposed progress selection confusing source-verification jobs with
+extraction jobs: both reference the same analysis manifest. Select extraction
+progress only from jobs containing analyze_tender_batch steps; verification keeps
+its own review job. Advancing review must not reset the saved extraction count.

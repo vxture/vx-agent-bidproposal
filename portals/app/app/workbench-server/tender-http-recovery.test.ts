@@ -172,6 +172,8 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
     assert.equal(retried.status, 200, JSON.stringify(await retried.json()));
     await call(["projects", pid, "tender-execution", "decision"], "POST", decision);
     await drive((value) => value.run.state === "completed");
+    assert.equal(state.progress.files[0].analysis.completed, 12, "source verification must not replace the saved extraction count");
+    assert.equal(state.progress.files[0].analysis.total, 12);
     const final = runtime.jobs.get(pid, "bidproposal", original.id)!;
     assert.equal(final.state, "completed"); assert.equal(final.steps.filter((step) => step.state === "done").length, 12);
     assert.deepEqual(final.steps.slice(0, 4).map((step) => step.taskInstanceId), firstTasks);

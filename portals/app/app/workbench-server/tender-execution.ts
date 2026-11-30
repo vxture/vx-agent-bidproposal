@@ -313,7 +313,8 @@ export class TenderWorkflows {
       progress: {
         files: (value.run?.files || []).map((file: { id: string; readingId: string; analysisId: string; reviewId: string }) => {
           const reading = readings.find((item) => item.id === file.readingId);
-          const analysis = jobs.filter((job) => job.sources.some((source) => source.id === "bid_analysis_manifest_" + file.analysisId))
+          const analysis = jobs.filter((job) => job.steps.some((step) => step.taskId === "analyze_tender_batch") &&
+            job.sources.some((source) => source.id === "bid_analysis_manifest_" + file.analysisId))
             .sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
           return {
             fileId: file.id,
