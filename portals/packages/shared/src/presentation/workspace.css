@@ -19,9 +19,12 @@
 .jadera-dock-header {
   height: var(--spacing-header-md, 48px);
   min-height: var(--spacing-header-md, 48px);
+  max-height: var(--spacing-header-md, 48px);
+  box-sizing: border-box;
+  flex-wrap: nowrap;
   padding-inline: 16px;
   gap: 8px;
-  background: color-mix(in srgb, var(--primary) 4%, var(--background));
+  box-shadow: none;
   border-bottom: var(--border-width-thin) solid var(--border);
 }
 .jadera-dock-header > div:first-child {
@@ -181,6 +184,23 @@
 .jadera-workflow-navigation {
   height: 100%;
   min-height: 0;
+}
+/* Keep the DS navigation's own controls and rails; align only its top band. */
+.jadera-workflow-navigation [data-slot="shell-sidebar-nav"] {
+  padding-top: 0;
+}
+.jadera-workflow-navigation [data-slot="shell-sidebar-nav"] > div:first-child {
+  height: var(--spacing-header-md, 48px);
+  min-height: var(--spacing-header-md, 48px);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  margin-inline: calc(-1 * var(--shell-sidebar-inset));
+  padding-inline: calc(var(--shell-sidebar-inset) + var(--shell-sidebar-inner-inset));
+  padding-block: 0;
+}
+.jadera-workflow-navigation [data-slot="shell-sidebar-nav"] > div:first-child > div {
+  width: 100%;
 }
 .jadera-workflow-navigation.with-versions
   [data-slot="shell-sidebar-nav"]

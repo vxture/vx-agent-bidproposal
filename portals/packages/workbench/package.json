@@ -4,6 +4,17 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./manuscript": "./src/manuscript-execution.mjs",
+    "./planning": "./src/planning-execution.mjs",
+    "./tender": "./src/tender-execution.mjs",
+    "./tender-structure": "./src/tender-structure.mjs",
+    "./tender-intent": "./src/tender-intent.mjs",
+    "./models": "./models.mjs",
+    "./editor": "./editor-entry.mjs",
+    "./workflow-status": {
+      "types": "./workflow-status.d.mts",
+      "default": "./src/workflow-status.mjs"
+    },
     ".": "./src/index.mjs",
     "./runtime": "./src/runtime.mjs",
     "./contract": {

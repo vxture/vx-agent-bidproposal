@@ -10,10 +10,7 @@ import { productFetch, setWorkspaceBlocked } from "./product-fetch";
 import type { AccessState } from "../access/types";
 
 test("daily headline stays stable within a local day and visits all ten titles before repeating", () => {
-  const dates = Array.from(
-    { length: 10 },
-    (_, offset) => new Date(2026, 10, 24 + offset, 0, 1),
-  );
+  const dates = Array.from({ length: 10 }, (_, offset) => new Date(2026, 10, 24 + offset, 0, 1));
   const titles = dates.map(headlineFor);
   assert.equal(new Set(titles).size, 10);
   assert.equal(headlineFor(new Date(2026, 10, 24, 23, 59)), titles[0]);
@@ -42,10 +39,7 @@ test("recent work contains at most six real cards and does not invent a project 
     }),
   );
   assert.equal((html.match(/jadera-project-card pending/g) || []).length, 6);
-  assert.equal(
-    (html.match(/\u8d1f\u8d23\u4eba\u5f85\u8865\u5f55/g) || []).length,
-    6,
-  );
+  assert.equal((html.match(/\u8d1f\u8d23\u4eba\u5f85\u8865\u5f55/g) || []).length, 6);
   assert.doesNotMatch(html, />0%</);
 });
 
@@ -80,81 +74,13 @@ test("blocked product requests never reach fetch and refused writes are never re
   };
   try {
     setWorkspaceBlocked(true);
-    await assert.rejects(
-      productFetch("/api/workbench/library", { method: "POST" }),
-    );
+    await assert.rejects(productFetch("/api/workbench/library", { method: "POST" }));
     assert.equal(calls, 0);
     setWorkspaceBlocked(false);
-    assert.equal(
-      (await productFetch("/api/workbench/library", { method: "POST" })).status,
-      401,
-    );
+    assert.equal((await productFetch("/api/workbench/library", { method: "POST" })).status, 401);
     assert.equal(calls, 1);
   } finally {
     globalThis.fetch = original;
     setWorkspaceBlocked(false);
-  }
-});
-
-test("the existing Web frame stops after refusal and only its same-origin parent can restore requests", async () => {
-  // The browser adapter is maintained JavaScript, bundled into the product frame.
-  const { createRuntime } = await import("../../workbench/environment.mjs");
-  const originalWindow = globalThis.window;
-  const parent = {
-    postMessage() {
-      notices++;
-    },
-  };
-  const listeners = new Map<
-    string,
-    (event: { source: unknown; origin: string; data: unknown }) => void
-  >();
-  let calls = 0,
-    notices = 0;
-  globalThis.window = {
-    parent,
-    addEventListener: (
-      name: string,
-      listener: (event: {
-        source: unknown;
-        origin: string;
-        data: unknown;
-      }) => void,
-    ) => listeners.set(name, listener),
-    removeEventListener: (name: string) => listeners.delete(name),
-  } as unknown as Window & typeof globalThis;
-  const runtime = createRuntime({
-    href: "https://jadera.ruyin.work/workbench/index.html?project=prj_e9969cf830e74eac8f3d3486bb3fdbda",
-    // @ts-expect-error The adapter requires publish at runtime; JS optional-object inference omits it.
-    publish() {},
-    fetcher: async () => {
-      calls++;
-      return new Response(JSON.stringify({ message: "Sign in" }), {
-        status: calls === 1 ? 401 : 200,
-      });
-    },
-  });
-  try {
-    assert.equal((await runtime.request("POST", "/jobs", {})).status, 401);
-    assert.equal(notices, 1);
-    await assert.rejects(runtime.request("POST", "/jobs", {}));
-    const receive = listeners.get("message")!;
-    receive({
-      source: parent,
-      origin: "https://foreign.example",
-      data: { ns: "bid.access", blocked: false },
-    });
-    await assert.rejects(runtime.request("POST", "/jobs", {}));
-    assert.equal(calls, 1);
-    receive({
-      source: parent,
-      origin: "https://jadera.ruyin.work",
-      data: { ns: "bid.access", blocked: false },
-    });
-    assert.equal((await runtime.request("GET", "/jobs")).status, 200);
-    assert.equal(calls, 2);
-  } finally {
-    runtime.close();
-    globalThis.window = originalWindow;
   }
 });

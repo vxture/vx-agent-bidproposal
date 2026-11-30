@@ -7,9 +7,11 @@ governance base that every product repo copied from here inherits unchanged.
 ## What bidproposal is
 
 `bidproposal` is one Proposal Writing Agent product with a Web application and
-a separately packaged RUYIN desktop surface. Its complete original project UI,
-six-stage sidebar and business panels are shared, with environment adapters for
-identity, files, durable storage, jobs and document layout. The Web application
+a separately packaged RUYIN desktop surface. Both share business sessions, data
+formats and workflow rules. Web renders its six stages directly with Next.js15
+App Router, React and DS; native retains its existing renderer pending separate
+acceptance. Environment adapters own identity, files, durable storage, jobs and
+document layout. The Web application
 is live at https://jadera.ruyin.work/ on worker02, currently v0.3.10.
 It uses its own product session, C2/member checks and confidential provider
 credentials. RUYIN remains a zero-secret host; its session is not Bid identity.

@@ -6,14 +6,8 @@
  * @date 2026-11-25
  */
 import { DocumentError } from './errors.mjs';
-export const STAGES = [
-  { id: 'analysis', label: '\u62db\u6807\u89e3\u8bfb' },
-  { id: 'requirements', label: '\u9700\u6c42\u786e\u8ba4' },
-  { id: 'planning', label: '\u7f16\u5199\u89c4\u5212' },
-  { id: 'chapters', label: '\u6807\u4e66\u7f16\u5199' },
-  { id: 'review', label: '\u5ba1\u6838\u4fee\u8ba2' },
-  { id: 'export', label: '\u6210\u679c\u5bfc\u51fa' },
-];
+import { WORKFLOW_STAGES } from './workflow-status.mjs';
+export const STAGES = WORKFLOW_STAGES.map(({ id, label }) => ({ id, label }));
 const prefix = '# Bid workflow\n\n';
 export class WorkflowRecords {
   constructor(bridge, publish, clock = () => new Date().toISOString(), onError = () => {}) {
@@ -39,6 +33,7 @@ export class WorkflowRecords {
           !v ||
           typeof v.startedAt !== 'string' ||
           !Number.isFinite(Date.parse(v.startedAt)) ||
+          (v.attempts !== undefined && (!Array.isArray(v.attempts) || v.attempts.some((attempt) => !attempt || typeof attempt.startedAt !== 'string' || !Number.isFinite(Date.parse(attempt.startedAt)) || (attempt.completedAt && (!Number.isFinite(Date.parse(attempt.completedAt)) || attempt.completedAt < attempt.startedAt))))) ||
           (v.completedAt &&
             (!Number.isFinite(Date.parse(v.completedAt)) || v.completedAt < v.startedAt))
         )
@@ -52,7 +47,8 @@ export class WorkflowRecords {
   emit() {
     this.publish(
       STAGES.map((s) => {
-        const state = this.states[s.id] ?? 'pending';
+        const current = this.current?.items.find((item) => item.id === s.id);
+        const state = s.id === 'requirements' && this.matrixDirty ? 'active' : current?.state ?? this.states[s.id] ?? 'pending';
         const r = this.records[s.id];
         return {
           ...s,
@@ -72,7 +68,11 @@ export class WorkflowRecords {
     if (!Number.isFinite(Date.parse(at))) return Promise.reject(new Error('Invalid workflow time'));
     const operation = this.queue.then(async () => {
       const next = structuredClone(this.records);
-      if (restart) next[id] = { startedAt: at };
+      if (restart) {
+        const previous = next[id];
+        const attempts = previous ? [...(previous.attempts || []), { startedAt: previous.startedAt, ...(previous.completedAt ? { completedAt: previous.completedAt } : {}) }] : [];
+        next[id] = { startedAt: at, ...(attempts.length ? { attempts } : {}) };
+      }
       else next[id] ??= { startedAt: at };
       if (complete) next[id].completedAt = at;
       const r = await this.bridge.request('PUT', '/documents/bid_workflow', {
@@ -92,6 +92,7 @@ export class WorkflowRecords {
     return this.queue;
   }
   matrix(m) {
+    this.matrixDirty = m.dirty;
     if (m.dirty) {
       this.states.requirements = 'active';
       this.emit();

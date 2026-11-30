@@ -35,6 +35,7 @@ export class AssistantSessions {
       principal: Principal,
       projectId?: string,
     ) => Promise<string>,
+    private readonly workflow?: (message:string,principal:Principal,projectId?:string)=>Promise<string|undefined>,
   ) {}
   async extractProposal(principal: Principal, source: string) {
     if (typeof source !== "string" || !source.trim() || source.length > 12000)
@@ -231,7 +232,8 @@ export class AssistantSessions {
           { role: "user", content: input.message.trim(), createdAt: now },
         ],
       });
-      const content = await this.infer(
+      const executed = await this.workflow?.(input.message,principal,saved.projectId);
+      const content = executed ?? await this.infer(
         saved.messages,
         principal,
         saved.projectId,

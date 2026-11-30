@@ -6,6 +6,7 @@
  * @date 2026-11-25
  */
 import { DocumentError } from './errors.mjs';
+import {sourceAttributes} from './tender-structure.mjs';
 const encoder = new TextEncoder(),
   bytes = (s) => encoder.encode(s).byteLength;
 const limit = 1048576;
@@ -170,6 +171,7 @@ export function parseBatchResult(text, expected) {
       segmentId: r.segmentId,
       unit: segment.unit,
       location: segment.location,
+      ...(r.attributes !== undefined ? {attributes:sourceAttributes(r.attributes,r)} : {}),
     };
   });
   const issues = value.issues.map((r) => {
@@ -234,8 +236,8 @@ export class BatchAnalysisSession {
       throw new Error('\u6279\u6b21\u8f93\u5165\u6e05\u5355\u7248\u672c\u5df2\u53d8\u5316');
     this.plan = JSON.parse(doc.markdown);
   }
-  async start(reading, units) {
-    const plan = buildTenderBatches(units, reading),
+  async start(reading, units, options = {}) {
+    const plan = buildTenderBatches(units, reading, options),
       id = 'bid_analysis_manifest_' + plan.runId;
     const doc = await this.request('PUT', '/documents/' + id, {
       markdown: JSON.stringify(plan),

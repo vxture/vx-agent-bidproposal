@@ -8,49 +8,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import ts from "typescript";
 import { createRequire } from "node:module";
 
-test("generated browser application has a closed, browser-resolvable static module graph", () => {
+test("Web asset build ships the matching PDF worker and reader, without the retired DOM page", () => {
   execFileSync(process.execPath, ["workbench/build.mjs"], {
     cwd: process.cwd(),
     stdio: "pipe",
   });
-  const root = resolve("public/workbench");
-  for (const name of readdirSync(root).filter((name) =>
-    name.endsWith(".mjs"),
-  )) {
-    const source = ts.createSourceFile(
-      name,
-      readFileSync(join(root, name), "utf8"),
-      ts.ScriptTarget.Latest,
-      true,
-      ts.ScriptKind.JS,
-    );
-    for (const statement of source.statements) {
-      if (
-        !ts.isImportDeclaration(statement) &&
-        !ts.isExportDeclaration(statement)
-      )
-        continue;
-      const specifier = statement.moduleSpecifier;
-      if (!specifier || !ts.isStringLiteral(specifier)) continue;
-      assert.ok(
-        specifier.text.startsWith("./"),
-        name + ": browser cannot resolve " + specifier.text,
-      );
-      assert.ok(
-        existsSync(join(root, specifier.text)),
-        name + ": missing " + specifier.text,
-      );
-    }
-  }
-  const environment = readFileSync(join(root, "environment.mjs"), "utf8");
-  assert.match(environment, /publish = items => window.parent.postMessage/);
-  assert.doesNotMatch(environment, /@bidproposal\/workbench/);
+  assert.equal(existsSync(resolve("public/workbench/index.html")), false);
   const require = createRequire(resolve("package.json"));
+  const sharedRequire = createRequire(require.resolve("@bidproposal/shared/presentation"));
+  assert.deepEqual(
+    readFileSync("public/document/pdf.worker.min.mjs"),
+    readFileSync(sharedRequire.resolve("pdfjs-dist/build/pdf.worker.min.mjs")),
+  );
   for (const resource of ["document-reader.py", "requirements.lock"]) {
     const installed = require.resolve("@vxture/ruyin-node-runtime/" + resource);
     const output = join(

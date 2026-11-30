@@ -7,6 +7,11 @@
  */
 /** Serializes snapshots: edits arriving during a write are saved in the next turn. */
 export function autoSave(save, { onState = () => {}, delay = 450 } = {}) {
+  const saveId = Symbol('autosave');
+  const notify = (state, error) => {
+    onState(state, error);
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bid.save-state', { detail: { id: saveId, state } }));
+  };
   let timer,
     chain = Promise.resolve(),
     changed = 0,
@@ -21,24 +26,24 @@ export function autoSave(save, { onState = () => {}, delay = 450 } = {}) {
         if (failed) throw failed;
         while (changed !== saved) {
           const version = changed;
-          onState('saving');
+          notify('saving');
           try {
             await save();
             saved = version;
-            onState(changed === saved ? 'saved' : 'pending');
+            notify(changed === saved ? 'saved' : 'pending');
           } catch (e) {
             failed = e;
-            onState('error', e);
+            notify('error', e);
             throw e;
           }
         }
       });
     return chain;
   };
-  return {
+  const saver = {
     change() {
       changed++;
-      onState('pending');
+      notify('pending');
       clearTimeout(timer);
       timer = setTimeout(() => void flush().catch(() => {}), delay);
     },
@@ -51,4 +56,10 @@ export function autoSave(save, { onState = () => {}, delay = 450 } = {}) {
       return changed !== saved;
     },
   };
+  if (typeof window !== 'undefined') {
+    const retry = () => { if (failed) void saver.retry().catch(() => {}); };
+    window.addEventListener('bid.retry-save', retry);
+    window.addEventListener('pagehide', () => window.removeEventListener('bid.retry-save', retry), { once: true });
+  }
+  return saver;
 }

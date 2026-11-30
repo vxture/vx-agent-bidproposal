@@ -17,5 +17,11 @@ domain code is registered in the taxonomy domain-code table
 
 - [10-proposal-configuration.md](10-proposal-configuration.md) - shared project,
   version and private-draft encrypted document contracts and compatibility.
+- [20-writing-workflow-state.md](20-writing-workflow-state.md) - shared current
+  validity projection, historical milestones and the six-stage Web frame (W1).
+- [30-tender-execution.md](30-tender-execution.md) - durable Xiaoyu W2 execution,
+  pinned evidence, human requests and structured requirement compatibility.
+- [40-planning-execution.md](40-planning-execution.md) - W3 planning goals,
+  stable outline identities, coverage, budgets and change impact.
 
 - `decisions/` - architecture decision records (`ADR-NNN`, append-only, stable IDs)

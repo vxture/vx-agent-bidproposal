@@ -1,5 +1,95 @@
 # Agent entry point
 
+Current authorization2026-11-30: owner approved W4-W6 continuous implementation,
+testing, protected release and online verification using Qinling phase4.
+Batch320 supersedes the historical do-not-start/do-not-publish notes below.
+Keep the existing product checkout and all business data; no subagents requested.
+
+W3 implementation checkpoint2026-11-30: batch310/code in this checkout. Durable
+planning goal reuses existing jobs and true human outline checkpoints; Xiaoyu
+owns actions/decisions, center shows outline/candidate/budgets/coverage/impact.
+Owner's work-center/collaboration-space descriptions are functional roles, not
+new official UI names. Keep established stage and Xiaoyu names. Stable chapter
+IDs, bounded section plans and source bindings preserve old bodies.376 app,
+132 model/assets and7 desktop tests pass; app/shared/desktop types and native
+build pass. Actual Next DOM acceptance covers goal/adoption/dirty navigation/
+collapsed sidebar/global assistant. Synthetic gateway only; real AI quality and
+visual owner acceptance remain pending. See310 for evidence and W4 boundary.
+W2 preview52054 is untouched; separate W3 preview is53551 with isolated data.
+No W4 start or publication approval. Save local checkpoint; do not deploy.
+
+W3 approved2026-11-30: execute batch310 against batch280 scope. This supersedes
+older "do not start W3" notes, without implying W1/W2 acceptance or publication.
+Design/API/data registered in30-design/40-planning-execution.md. Keep current
+checkout/branch, existing data, Xiaoyu automation and accepted DS chrome. Do not
+start W4 or publish. No subagents were requested.
+
+Owner correction2026-11-30: left DS navigation is independent. Remove the
+extra horizontal divider below its top controls; do not reintroduce it for
+alignment with content headers.
+
+W2 surface correction2026-11-30: owner rejected global brand tint on content
+headers. Keep48px geometry; center uses DS background surface, tasks/materials
+and Xiaoyu use card surface, navigation band inherits its sidebar. Shared
+header class has no brand fill/sticky shadow. Global header and body/card
+palette are unchanged. Six-route/panel DOM checks pass; no publication.
+
+W2 header refinement2026-11-30: owner chose48px, single row and no redundant
+titles. Center now uses DS ShellHeader md across the full business column;
+body width preference stays separate. Retain DS ShellSidebarNav and align only
+its top control band. Show real shortName/numbered version, one truthful state,
+one optional metric and Xiaoyu requests. Hide optional copy instead of wrapping.
+Table/summary headings reduced; distinct source/history/warning sections remain.
+373 app tests and app/shared types pass; six-route DOM navigation, menu keyboard
+and sidebar/assistant controls pass. Visual acceptance and W2 publication remain
+pending. No production change; continue W2 only.
+
+W2 layout checkpoint2026-11-30: fixed context now combines stage/project/version
+and live facts; remove duplicate heading/ordinary notice/mission card. One
+flex-column body scroller and outside footer; task/material entry belongs to
+the header. Six actual Next routes plus drawer pass DOM integration. Empty
+chapter noteEdit guard and tender-only polling null guard fixed.369 app tests
+and app/shared types pass. DOM evidence is not visual acceptance. W2 remains
+in implementation; do not infer acceptance or publication authorization.
+
+W2 approved2026-11-30: execute batch300 sequentially. Architecture/API/data
+design registered in30-design/30-tender-execution.md. Continue in the existing
+checkout, preserve business data. Report progress using a batch/status table,
+distinguishing implementation, checks, owner acceptance and publication. Do not
+publish or start W3. W2.1 is in progress; previous pending-approval notes below
+are historical. No proactive subagents were requested.
+
+Owner constraints2026-11-30: Xiaoyu must drive the complete workflow with full
+automation. Humans supply missing information/materials and make difficult
+decisions; ordinary reliable processing must not require step-by-step clicks.
+Batch300 now includes durable execution goals, real task feedback, grouped
+human requests, resume after decisions and truthful automatic/human provenance.
+The current assistant is conversational, so actual task integration is required.
+UI must be beautiful with a strong technology character using DS gradients,
+surface hierarchy, spacing, grid and purposeful motion. Visual acceptance is
+required, including themes, widths and assistant/detail coordination.
+These requirements revise the plan; implementation approval is still pending.
+
+W2 planning2026-11-30: owner requested a task plan, not implementation.
+Batch300 registers four business checkpoints: version tender basis, complete/
+incremental analysis, structured requirement confirmation, and change/acceptance.
+Reuse W1 App Router/React/DS and current business models. No product code or API
+change in this planning turn. Await plan approval before implementation; W1
+acceptance is not inferred. Publication still needs separate approval.
+
+W1 correction2026-11-29: owner rejected iframe integration. Six Web stages now
+render directly through Next15.5.29 App Router, React and DS with a persistent
+version layout. No Web frame, message action mirror, font copying or old DOM
+page mount remains. Existing models, formats, business checks and auth survive.
+Batch290 supersedes the old iframe test evidence. Actual Next hydration and
+stage navigation preserve the shell; direct editor and dirty-history guards
+are exercised in DOM integration. Preview is62753, using isolated fixture data;
+64088 is only its fixture backend, not the acceptance entry.60887 is untouched.
+Await owner acceptance; do not publish or start W2-W6. Browser visual acceptance
+remains pending. No SQL/env/credential or production-data migration. Follow plan
+approval -> implementation -> acceptance -> separate publication approval.
+Stay in D:/MyWebSite/vxtureagents/.jadera-brand-review.
+
 Released2026-11-29: batch270 is live as v0.3.19 /1ed72eb4 (PR69).
 Version identity/badges/full names, compact requirements tooltip, separate knowledge/
 template counts and five-surface outside-card headings are published.475 local

@@ -799,8 +799,8 @@ test("project documents preserve original revisions, opaque identity and durable
     assert.deepEqual(reopenedCatalog.items[0].record, {
       stage: "\u62db\u6807\u89e3\u8bfb",
       stageIndex: 0,
-      completed: 1,
-      completedStages: [0],
+      completed: 0,
+      completedStages: [],
       recordedAt: "2026-11-25T02:18:00.000Z",
       complete: false,
     });
@@ -1649,6 +1649,28 @@ test("draft schema normalizes legacy and partial values without allowing malform
  assert.throws(()=>normalizeProposalDraft({...draft,inputs:{files:[],selections:[{id:"resource",version:0}]}}));
 });
 
+test("collections and version overview share current validity instead of six historical completions",async()=>{
+ const root=mkdtempSync(join(tmpdir(),"bid-current-workflow-")),service=make(root),a=access();
+ try{
+  const input={requestId:"56565656-5656-4656-8656-565656565656",project:{...EMPTY_PROPOSAL,name:"Current workflow",ownerId:principal.sub},version:firstVersion(principal.sub),inputs:{files:[{name:"tender.md",role:"tender",base64:Buffer.from("Tender source").toString("base64")}],selections:[]}};
+  const pid=(await(await call(service,["projects"],"POST",input,a)).json()).id;
+  const matrix=(confirmed:boolean)=>"# Bid requirements\n\n| ID | Category | Requirement | Source quote | Location | Origin | Confirmed |\n| --- | --- | --- | --- | --- | --- | --- |\n| r1 | technical | Response | Source | Page 1 | ai | "+(confirmed?"yes":"no")+" |\n";
+  await call(service,["projects",pid,"documents","bid_requirements"],"PUT",{revision:0,markdown:matrix(true)},a);
+  await call(service,["projects",pid,"documents","bid_workflow"],"PUT",{revision:0,markdown:"# Bid workflow\n\n"+JSON.stringify(Object.fromEntries(["analysis","requirements","planning","chapters","review","export"].map(id=>[id,{startedAt:"2026-11-28T01:00:00Z",completedAt:"2026-11-28T02:00:00Z"}])) )},a);
+  const records=async()=>{
+   const list=await(await call(service,["host","projects"],"GET",undefined,a)).json();
+   const overview=await(await call(service,["projects",pid,"proposal-overview"],"GET",undefined,a)).json();
+   const one=list.items.find((item:any)=>item.id===pid).record,two=overview.summaries.find((item:any)=>item.id===pid).record;
+   assert.deepEqual(one,two);return one;
+  };
+  assert.deepEqual((await records()).completedStages,[0,1]);
+  const history=await service.run(a,async()=>service.documents.get(pid,"bidproposal","bid_workflow"));
+  await call(service,["projects",pid,"documents","bid_requirements"],"PUT",{revision:1,markdown:matrix(false)},a);
+  const changed=await records();assert.deepEqual(changed.completedStages,[0]);assert.equal(changed.complete,false);assert.equal(changed.stageIndex,1);
+  assert.deepEqual(await service.run(a,async()=>service.documents.get(pid,"bidproposal","bid_workflow")),history);
+ }finally{service.close();rmSync(root,{recursive:true,force:true});}
+});
+
 test("project overview aggregates real per-version records without writes or invented update times",async()=>{
  const root=mkdtempSync(join(tmpdir(),"bid-overview-")),service=make(root),a=access({...principal,displayName:"Overview owner"});
  try{
@@ -1663,7 +1685,7 @@ test("project overview aggregates real per-version records without writes or inv
   const overview=(await(await call(service,["projects",pid,"proposal-overview"],"GET",undefined,a)).json());
   assert.equal(overview.project.value.name,"Overview project");assert.equal(overview.versions.items.length,2);assert.equal(overview.summaries.length,2);
   const first=overview.summaries.find((item:any)=>item.id===pid),second=overview.summaries.find((item:any)=>item.id===child);
-  assert.equal(first.record.stageIndex,1);assert.equal(first.record.completed,1);assert.equal(first.resultCount,1);assert.equal(first.results.length,1);assert.equal(first.materialCount,1);assert.equal(first.updatedAt,"2040-01-01T04:00:00.000Z");assert.equal(first.quality,DEFAULT_REQUIREMENTS.quality);assert.equal(first.bidder,"Bidder one");assert.equal(first.scope,"Lot A");assert.equal(first.owner.name,"Overview owner");
+  assert.equal(first.record.stageIndex,0);assert.equal(first.record.completed,0);assert.equal(first.resultCount,1);assert.equal(first.results.length,1);assert.equal(first.materialCount,1);assert.equal(first.updatedAt,"2040-01-01T04:00:00.000Z");assert.equal(first.quality,DEFAULT_REQUIREMENTS.quality);assert.equal(first.bidder,"Bidder one");assert.equal(first.scope,"Lot A");assert.equal(first.owner.name,"Overview owner");
   assert.equal(second.record,undefined);assert.equal(second.updatedAt,undefined,"creation time is not presented as last activity");assert.equal(second.bidder,"Bidder two");assert.equal(second.pages,200);assert.equal(second.quality,"low");assert.equal(second.resultCount,0);assert.equal(second.materialCount,0);assert.equal(second.activity,"idle");
   assert.deepEqual(await service.run(a,async()=>capture()),before,"overview must not initialize or mutate configuration/history");assert.deepEqual(await service.runtime.listTaskInstances(pid),[]);
   const renamed=await(await call(service,["projects",child,"compilations"],"PATCH",{revision:overview.versions.revision,label:"Alternative renamed"},a)).json();

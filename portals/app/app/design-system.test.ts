@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve as resolvePath } from "node:path";
 import { execSync } from "node:child_process";
@@ -66,7 +66,10 @@ function definedIn(css: string): string[] {
 
 function dsTokens(): Set<string> {
   const out = new Set<string>();
-  for (const entry of ["@vxture/design-system/styles/globals.css", "@vxture/design-system/styles/brands/vxture.css"]) {
+  for (const entry of [
+    "@vxture/design-system/styles/globals.css",
+    "@vxture/design-system/styles/brands/vxture.css",
+  ]) {
     for (const t of definedIn(readCssGraph(require_.resolve(entry)))) out.add(t);
   }
   return out;
@@ -82,11 +85,15 @@ function dsTokens(): Set<string> {
  */
 function ourStylesheets(): string[] {
   const repoRoot = resolvePath(import.meta.dirname, "../../..");
-  return execSync("git ls-files portals", { cwd: repoRoot, encoding: "utf8" })
+  return execSync("git ls-files --cached --others --exclude-standard portals", {
+    cwd: repoRoot,
+    encoding: "utf8",
+  })
     .trim()
     .split("\n")
     .filter((f) => f.endsWith(".css"))
-    .map((f) => resolvePath(repoRoot, f));
+    .map((f) => resolvePath(repoRoot, f))
+    .filter(existsSync);
 }
 
 test("product spacing references exist in the installed DS", () => {
@@ -97,15 +104,25 @@ test("product spacing references exist in the installed DS", () => {
       if (!ds.has(match[1]!)) missing.push(`${file}: ${match[1]}`);
     }
   }
-  assert.deepEqual(missing, [], "An unknown token invalidates the whole CSS declaration, including card padding");
+  assert.deepEqual(
+    missing,
+    [],
+    "An unknown token invalidates the whole CSS declaration, including card padding",
+  );
 });
 
 test("product preference adapter delegates layout and persistence to DS", () => {
   const root = resolvePath(import.meta.dirname, "../../..");
-  const adapter = readFileSync(resolvePath(root, "portals/packages/shared/src/presentation/preferences.tsx"), "utf8");
+  const adapter = readFileSync(
+    resolvePath(root, "portals/packages/shared/src/presentation/preferences.tsx"),
+    "utf8",
+  );
   assert.match(adapter, /ShellPreferencePanel/);
   assert.match(adapter, /showContentWidth/);
-  assert.doesNotMatch(adapter, /SegmentedControl|SelectTrigger|ShellPanelControlRow|localStorage|className=/);
+  assert.doesNotMatch(
+    adapter,
+    /SegmentedControl|SelectTrigger|ShellPanelControlRow|localStorage|className=/,
+  );
   const appTheme = readFileSync(resolvePath(root, "portals/app/app/ds.tsx"), "utf8");
   assert.match(appTheme, /<ContentWidthProvider>/);
 });
@@ -145,21 +162,36 @@ test("every name imported from the DS server entry exists at runtime", async () 
   // than the DS's other rough edges rather than merely equal to them. Reported
   // as vxture/vxture-platform#268.
   const runtime = new Set(Object.keys(await import("@vxture/design-system/server")));
-  assert.ok(runtime.size > 10, `expected the server entry to export components, found ${runtime.size}`);
+  assert.ok(
+    runtime.size > 10,
+    `expected the server entry to export components, found ${runtime.size}`,
+  );
 
   const repoRoot = resolvePath(import.meta.dirname, "../../..");
-  const sources = execSync("git ls-files portals", { cwd: repoRoot, encoding: "utf8" })
+  const sources = execSync("git ls-files --cached --others --exclude-standard portals", {
+    cwd: repoRoot,
+    encoding: "utf8",
+  })
     .trim()
     .split("\n")
-    .filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".test.ts"));
+    .filter(
+      (f) =>
+        /\.[jt]sx?$/.test(f) && !f.endsWith(".test.ts") && existsSync(resolvePath(repoRoot, f)),
+    );
 
   const phantom: string[] = [];
   for (const file of sources) {
     const src = readFileSync(resolvePath(repoRoot, file), "utf8");
-    for (const [, names] of src.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']@vxture\/design-system\/server["']/g)) {
+    for (const [, names] of src.matchAll(
+      /import\s*\{([^}]*)\}\s*from\s*["']@vxture\/design-system\/server["']/g,
+    )) {
       for (const raw of names.split(",")) {
         // `type Foo` and `Foo as Bar` - only the imported name matters.
-        const name = raw.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0].trim();
+        const name = raw
+          .trim()
+          .replace(/^type\s+/, "")
+          .split(/\s+as\s+/)[0]
+          .trim();
         if (name && !runtime.has(name)) phantom.push(`${file}: ${name}`);
       }
     }
@@ -205,7 +237,10 @@ test("a BEM modifier with a pseudo-class is not a token definition", () => {
   assert.deepEqual(definedIn(".deck-btn--quiet:hover { color: red; }"), []);
   assert.deepEqual(definedIn(".a--b:focus-visible,.c--d:hover{}"), []);
   // ...while the real thing is still caught, in every position it can occupy.
-  assert.deepEqual(definedIn(":root{--bidproposal-x:1;--bidproposal-y:2}"), ["--bidproposal-x", "--bidproposal-y"]);
+  assert.deepEqual(definedIn(":root{--bidproposal-x:1;--bidproposal-y:2}"), [
+    "--bidproposal-x",
+    "--bidproposal-y",
+  ]);
   assert.deepEqual(definedIn("  --bidproposal-z : 3;"), ["--bidproposal-z"]);
   // A var() READ is not a definition.
   assert.deepEqual(definedIn("color: var(--bidproposal-deck-dim);"), []);
@@ -230,18 +265,21 @@ test("every token bidproposal defines for itself is namespaced", () => {
   );
 });
 
-
-test("the document loads DS fonts globally for body-portaled panels and real semibold faces",()=>{
- const root=resolvePath(import.meta.dirname,"../../..");
- const layout=readFileSync(resolvePath(root,"portals/app/app/layout.tsx"),"utf8");
- assert.match(layout,/import "@vxture\/design-system\/styles\/fonts.css"/);
- const pkg=JSON.parse(readFileSync(resolvePath(root,"portals/app/package.json"),"utf8"));
- for(const family of ["inter","geist-mono","funnel-display"])assert.ok(pkg.dependencies["@fontsource/"+family]);
- const fonts=readCssGraph(require_.resolve("@vxture/design-system/styles/fonts.css"));
- for(const family of ["Inter","Geist Mono","Funnel Display"])assert.ok(fonts.includes(family));
- assert.match(fonts,/font-weight:\s*600/);
- const css=readFileSync(resolvePath(root,"portals/app/app/globals.css"),"utf8");
- assert.match(css,/--bidproposal-sans: var\(--font-sans\)/);
- const workbench=readFileSync(resolvePath(root,"portals/app/app/workbench/workbench.css"),"utf8");
- assert.doesNotMatch(workbench,/font-family:[^;]*bidproposal-entry/);
+test("the document loads DS fonts globally for body-portaled panels and real semibold faces", () => {
+  const root = resolvePath(import.meta.dirname, "../../..");
+  const layout = readFileSync(resolvePath(root, "portals/app/app/layout.tsx"), "utf8");
+  assert.match(layout, /import "@vxture\/design-system\/styles\/fonts.css"/);
+  const pkg = JSON.parse(readFileSync(resolvePath(root, "portals/app/package.json"), "utf8"));
+  for (const family of ["inter", "geist-mono", "funnel-display"])
+    assert.ok(pkg.dependencies["@fontsource/" + family]);
+  const fonts = readCssGraph(require_.resolve("@vxture/design-system/styles/fonts.css"));
+  for (const family of ["Inter", "Geist Mono", "Funnel Display"]) assert.ok(fonts.includes(family));
+  assert.match(fonts, /font-weight:\s*600/);
+  const css = readFileSync(resolvePath(root, "portals/app/app/globals.css"), "utf8");
+  assert.match(css, /--bidproposal-sans: var\(--font-sans\)/);
+  const workbench = readFileSync(
+    resolvePath(root, "portals/app/app/workbench/workbench.css"),
+    "utf8",
+  );
+  assert.doesNotMatch(workbench, /font-family:[^;]*bidproposal-entry/);
 });

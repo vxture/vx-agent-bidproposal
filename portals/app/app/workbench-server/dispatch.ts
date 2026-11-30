@@ -12,7 +12,7 @@ import {
   attachmentDisposition,
 } from "@vxture/ruyin-node-runtime";
 import type { BidRuntime } from "./service";
-import { projectRecord } from "@bidproposal/shared/project-records";
+import { currentWorkflowRecord } from "./workflow-status";
 import { managedResource, updateResource, importResource, resourceReferences } from "./resource-management";
 import { resourceTypes, changeResourceTypes, rememberResourceMember, resourceMembers } from "./resource-configuration";
 import { allowChatTurn } from "../chat/rate-limit";
@@ -249,10 +249,7 @@ export async function dispatch(
         items: await Promise.all((await service.listProjects()).map(async (project) => ({
           ...project,
           backgroundTaskRunning: await service.backgroundTaskRunning(project.id),
-          record: projectRecord(
-            service.documents.get(project.id, "bidproposal", "bid_workflow")
-              ?.markdown,
-          ),
+          record: await currentWorkflowRecord(service, project.id),
           compilationRecords: await Promise.all((service.compilations
             .group(project.id)
             ?.items.filter((item) => item.state === "ready") || [])
@@ -260,10 +257,7 @@ export async function dispatch(
               id: item.id,
               label: item.label,
               backgroundTaskRunning: await service.backgroundTaskRunning(item.id),
-              record: projectRecord(
-                service.documents.get(item.id, "bidproposal", "bid_workflow")
-                  ?.markdown,
-              ),
+              record: await currentWorkflowRecord(service, item.id),
             }))),
         }))),
         elsewhere: 0,
@@ -322,6 +316,10 @@ export async function dispatch(
 
   const projectPath = rest.join("/");
   const allowed = [
+    /^planning-execution$/,
+    /^manuscript-execution$/,
+    /^delivery-readiness(?:\/[a-f0-9-]{36})?$/,
+    /^tender-execution(?:\/(?:decision|requirement))?$/,
     /^(?:project|grants|bindings|tool-policy|context|audit|archive|restore|export|state-request|state|files|library|library-selection|readings|jobs|tasks|renders|compilations|compilation-brief|project-configuration|version-configuration|proposal-overview)$/,
     /^documents\/[A-Za-z0-9_-]{1,80}$/,
     /^files\/[A-Za-z0-9_-]{1,100}$/,
@@ -383,6 +381,37 @@ const projectHandlers: Record<
   string,
   (context: ProjectRequest) => Promise<Response>
 > = {
+  "delivery-readiness": async ({service,pid,method,rest}) => {
+    if(method==='GET')return json(await service.manuscript.delivery(pid,rest[1]));
+    return missing();
+  },
+  "manuscript-execution": async ({service,pid,method,request,access})=>{
+    if(method==='GET')return json(await service.manuscript.view(pid));
+    if(method==='POST'){
+      const raw=await jsonBody(request,512*1024);
+      if(['render','confirm-delivery'].includes(String(raw.action)))paid(access);
+      return json(await service.manuscript.command(pid,{...raw,requestId:text(raw,'requestId'),revision:int(raw,'revision')},access.principal));
+    }
+    return missing();
+  },
+  "planning-execution": async ({ service, pid, method, request, access }) => {
+    if (method === "GET") return json(await service.planning.view(pid));
+    if (method === "POST") {
+      const raw = await jsonBody(request, 512 * 1024);
+      return json(await service.planning.command(pid, {
+        ...raw, requestId: text(raw, "requestId"), revision: int(raw, "revision"),
+      }, access.principal));
+    }
+    return missing();
+  },
+  'tender-execution': async ({service,pid,method,request,rest,access}) => {
+    if(method==='GET'&&rest.length===1)return json(await service.tender.view(pid));
+    if(method==='POST'&&rest.length<=2){
+      const raw=await jsonBody(request,64*1024);
+      return json(await service.tender.command(pid,{...raw,requestId:text(raw,'requestId'),revision:int(raw,'revision')},access.principal,rest[1]||'command'));
+    }
+    return missing();
+  },
   "proposal-overview": async ({ service, pid, method }) => method === "GET" ? json(await proposalOverview(service, pid)) : missing(),
   "project-configuration": async({service,pid,method,request,access})=>{if(method==="GET")return json(await projectConfiguration(service,pid));if(method==="PUT"){const body=await jsonBody(request);return json(await service.configurationMutation(()=>saveProjectConfiguration(service,pid,body.value,int(body,"revision"),access.principal)));}return missing();},
   "version-configuration": async({service,pid,method,request,access})=>{if(method==="GET")return json(await versionConfiguration(service,pid));if(method==="PUT"){const body=await jsonBody(request,30*1024*1024);return json(await service.configurationMutation(()=>saveVersionConfiguration(service,pid,body,access.principal)));}return missing();},

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Button,
   Icon,
@@ -37,6 +37,8 @@ export function AssistantDock({
   projectId,
   projectName,
   drawer = false,
+  workflow,
+  workflowRunning = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -44,12 +46,12 @@ export function AssistantDock({
   projectId?: string;
   projectName?: string;
   drawer?: boolean;
+  workflow?: ReactNode;
+  workflowRunning?: boolean;
 }) {
   const [wide, setWide] = useState(false),
     [conversation, setConversation] = useState<AssistantConversation>(),
-    [sessions, setSessions] = useState<
-      Omit<AssistantConversation, "messages">[]
-    >([]);
+    [sessions, setSessions] = useState<Omit<AssistantConversation, "messages">[]>([]);
   const [draft, setDraft] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -57,9 +59,7 @@ export function AssistantDock({
   const list = useRef<HTMLDivElement>(null),
     activeRequest = useRef(0),
     lastProject = useRef(projectId),
-    retryRequest = useRef<{ message: string; id: string } | undefined>(
-      undefined,
-    );
+    retryRequest = useRef<{ message: string; id: string } | undefined>(undefined);
   const drafts = useRef(new Map<string, string>());
   const draftKey = conversation?.id || "new:" + (projectId || "workspace");
   const panel = usePanelFocus(open, drawer, onClose);
@@ -79,10 +79,7 @@ export function AssistantDock({
   useEffect(() => {
     if (lastProject.current === projectId) return;
     if (busy) return;
-    drafts.current.set(
-      conversation?.id || "new:" + (lastProject.current || "workspace"),
-      draft,
-    );
+    drafts.current.set(conversation?.id || "new:" + (lastProject.current || "workspace"), draft);
     lastProject.current = projectId;
     if (!busy) {
       setConversation(undefined);
@@ -119,9 +116,7 @@ export function AssistantDock({
       setDraft(drafts.current.get(id) || "");
       setChooser(false);
     } catch {
-      setError(
-        "\u4f1a\u8bdd\u8bfb\u53d6\u5931\u8d25\uff0c\u8bf7\u91cd\u65b0\u9009\u62e9\u3002",
-      );
+      setError("\u4f1a\u8bdd\u8bfb\u53d6\u5931\u8d25\uff0c\u8bf7\u91cd\u65b0\u9009\u62e9\u3002");
     }
   };
   const fresh = () => {
@@ -204,31 +199,25 @@ export function AssistantDock({
         aria-label={"AI \u52a9\u624b"}
         tabIndex={-1}
       >
-        <ShellDock
-          mode={wide ? "wide" : "narrow"}
-          className="jadera-assistant-dock"
-        >
+        <ShellDock mode={wide ? "wide" : "narrow"} className="jadera-assistant-dock">
           <ShellHeader
             height="md"
+            surface="card"
             className="jadera-dock-header"
             leading={
               <div className="jadera-ai-title">
                 <XiaoyuAvatar
-                  running={busy || conversation?.state === "running"}
+                  running={busy || conversation?.state === "running" || workflowRunning}
                 />
                 <strong>{"\u5c0f\u745c"}</strong>
-                <span>{"\u9010\u9879\u786e\u8ba4"}</span>
+                <span>{"\u667a\u80fd\u534f\u4f5c"}</span>
               </div>
             }
             trailing={
               <div className="jadera-dock-actions">
                 <ShellIconButton
                   icon={wide ? "minimize" : "maximize"}
-                  label={
-                    wide
-                      ? "\u7a84\u5c4f\u6a21\u5f0f"
-                      : "\u5bbd\u5c4f\u6a21\u5f0f"
-                  }
+                  label={wide ? "\u7a84\u5c4f\u6a21\u5f0f" : "\u5bbd\u5c4f\u6a21\u5f0f"}
                   onClick={() => setWide(!wide)}
                 />
                 <ShellIconButton
@@ -258,11 +247,7 @@ export function AssistantDock({
                           onClick={() => void select(item.id)}
                         >
                           <span>{item.title}</span>
-                          <small>
-                            {new Date(item.updatedAt).toLocaleDateString(
-                              "zh-CN",
-                            )}
-                          </small>
+                          <small>{new Date(item.updatedAt).toLocaleDateString("zh-CN")}</small>
                         </Button>
                       ))
                     )}
@@ -304,35 +289,29 @@ export function AssistantDock({
             role="log"
             aria-label={"AI \u4f1a\u8bdd"}
           >
+            {workflow}
             {!conversation?.messages.length ? (
-              <div className="jadera-ai-greeting">
-                <div>
-                  <XiaoyuAvatar size={32} />
+              workflow ? null : (
+                <div className="jadera-ai-greeting">
+                  <div>
+                    <XiaoyuAvatar size={32} />
+                  </div>
+                  <h2>{"\u6211\u4eec\u4ece\u54ea\u4efd\u6807\u4e66\u5f00\u59cb\uff1f"}</h2>
+                  <p>
+                    {
+                      "\u53ef\u4ee5\u4e00\u8d77\u68b3\u7406\u8d44\u6599\u3001\u63a8\u6572\u54cd\u5e94\u5185\u5bb9\uff0c"
+                    }
+                    <br />
+                    {
+                      "\u4e5f\u53ef\u4ee5\u76f4\u63a5\u8bf4\u8bf4\u4f60\u6b63\u5728\u5904\u7406\u7684\u95ee\u9898\u3002"
+                    }
+                  </p>
                 </div>
-                <h2>
-                  {
-                    "\u6211\u4eec\u4ece\u54ea\u4efd\u6807\u4e66\u5f00\u59cb\uff1f"
-                  }
-                </h2>
-                <p>
-                  {
-                    "\u53ef\u4ee5\u4e00\u8d77\u68b3\u7406\u8d44\u6599\u3001\u63a8\u6572\u54cd\u5e94\u5185\u5bb9\uff0c"
-                  }
-                  <br />
-                  {
-                    "\u4e5f\u53ef\u4ee5\u76f4\u63a5\u8bf4\u8bf4\u4f60\u6b63\u5728\u5904\u7406\u7684\u95ee\u9898\u3002"
-                  }
-                </p>
-              </div>
+              )
             ) : (
               conversation.messages.map((message, i) => (
-                <article
-                  key={i}
-                  className={"jadera-ai-message " + message.role}
-                >
-                  <span>
-                    {message.role === "user" ? "\u4f60" : <XiaoyuAvatar />}
-                  </span>
+                <article key={i} className={"jadera-ai-message " + message.role}>
+                  <span>{message.role === "user" ? "\u4f60" : <XiaoyuAvatar />}</span>
                   <div>{message.content}</div>
                 </article>
               ))
@@ -362,19 +341,13 @@ export function AssistantDock({
             {error && <p role="alert">{error}</p>}
             <Textarea
               aria-label={"\u53d1\u9001\u7ed9\u745c\u7ae0"}
-              placeholder={
-                "\u8bf4\u8bf4\u4f60\u7684\u7f16\u6807\u4efb\u52a1\u2026"
-              }
+              placeholder={"\u8bf4\u8bf4\u4f60\u7684\u7f16\u6807\u4efb\u52a1\u2026"}
               value={draft}
               maxLength={12000}
               disabled={busy}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
-                if (
-                  e.key === "Enter" &&
-                  !e.shiftKey &&
-                  !e.nativeEvent.isComposing
-                ) {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   void send();
                 }
@@ -383,7 +356,7 @@ export function AssistantDock({
             <div>
               <span>
                 {
-                  "\u5efa\u8bae\u4f9b\u4f60\u6838\u5bf9\uff0c\u5173\u952e\u5185\u5bb9\u7531\u4f60\u786e\u8ba4"
+                  "\u6211\u6765\u63a8\u8fdb\uff0c\u9700\u8981\u4fe1\u606f\u548c\u51b3\u7b56\u65f6\u8bf7\u4f60\u53c2\u4e0e"
                 }
               </span>
               <Button

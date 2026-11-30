@@ -605,9 +605,9 @@ export async function mountWriting(bridge, workflow, { onDraftSaved = async () =
     }
     if (item)
       meta.textContent =
-        (manuscript ? '\u8fde\u7eed\u9605\u8bfb \u00b7 ' + run.draft.chapters.length + ' \u7ae0' : viewingHistory ? '\u5386\u53f2\u7248\u672c\uff08\u53ea\u8bfb\uff09' : labels[item.state]) +
+        (manuscript ? '\u8fde\u7eed\u9605\u8bfb \u00b7 ' + (run.draft?.chapters.length || 0) + ' \u7ae0' : viewingHistory ? '\u5386\u53f2\u7248\u672c\uff08\u53ea\u8bfb\uff09' : labels[item.state]) +
         ' \u00b7 ' +
-        (manuscript ? run.draft.chapters.reduce((total, row) => total + row.body.length, 0) : markdown?.length || 0) +
+        (manuscript ? (run.draft?.chapters || []).reduce((total, row) => total + row.body.length, 0) : markdown?.length || 0) +
         ' \u5b57';
     gaps.replaceChildren();
     const missing =

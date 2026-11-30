@@ -19,7 +19,7 @@ export async function loadChapterEvidence(bridge) {
   // Old projects without extraction records retain their normal drafting path.
   const extraction = await optional(bridge, 'bid_evidence_extraction');
   if (!extraction) return { state: 'not_prepared', facts: [], recommendations: [] };
-  const session = await new EvidenceSession(bridge).load();
+  const session = await new EvidenceSession(bridge).load({readOnly:true});
   const ready =
     session.complete &&
     session.match.job?.state === 'completed' &&

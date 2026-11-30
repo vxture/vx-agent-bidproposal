@@ -1,0 +1,121 @@
+# W2 Xiaoyu tender execution
+
+Owner authorization:2026-11-30, batch300. This design is registered before code.
+It implements W2 only; acceptance and publication remain separate decisions.
+
+## Ownership and persistence
+
+The existing BidRuntime owns a version-scoped TenderExecution controller. It
+composes the existing reader, BackgroundJobs, BatchAnalysisSession,
+SourceVerification and Requirements. It is not a second inference engine or
+browser scheduler. Its saved execution and decisions live in one revisioned
+`bid_tender_execution` document. Private pinned identity uses the existing
+`runtime_auth_` namespace and is never exposed in execution responses.
+
+Each execution pins the current version configuration, authorized file IDs and
+hashes, response scope, contract/policy fingerprint and parser version. File
+roles come from version settings. Unknown roles become human requests; library
+reference files and layout templates are excluded. Plain viewing never grants
+execution or silently creates an execution. The user starts one bounded W2 goal.
+
+Save checkpoints before submitting jobs; use stable job/submission IDs. Pending
+work resumes after process restart using saved identity and existing task
+authorization. Explicit continuation may refresh identity only for the original
+subject/workspace. A hidden/closed assistant does not cancel server work.
+
+Human requests have stable IDs, pinned inputs, evidence and allowed decisions.
+They are resolved through typed commands with revision checks; arbitrary chat
+text or model output cannot impersonate a human decision. Reliable ordinary
+requirements are automatically checked and accepted with automatic provenance.
+Actual task consent/human verification remains a real decision.
+
+The explicit W2 goal includes consent to use this version's pinned tender
+evidence in the three declared W2 task kinds. The controller records that
+authorization and delegates exact-input context consent through the existing
+BackgroundJobs requestHash/contractHash approval. It never auto-approves a
+human business verification checkpoint or unrelated task. This avoids asking
+the user to approve the same document use once for every bounded batch.
+
+## HTTP contract
+
+All routes use the existing product cookie, workspace authorization, project
+membership/archive checks and project mutation serialization:
+
+- GET `/api/workbench/projects/{versionId}/tender-execution`: read execution,
+  current basis, structured requirements and pending requests. No writes/jobs.
+- POST same route: `{requestId,revision,action}` where action is `start`,
+  `resume`, `pause`, `cancel` or `retry`. Start is the W2 goal authorization.
+  Repeated request IDs return their saved outcome; conflicting revisions fail409.
+- POST `.../tender-execution/decision`:
+  `{requestId,revision,issueId,choice,note,value?}`. Only server-defined choices,
+  current evidence and valid input are accepted. Record the actual principal.
+- POST `.../tender-execution/requirement`:
+  `{requestId,revision,id,patch,note}`. Validate editable structured fields,
+  invalidate previous confirmation and schedule recheck within the authorized
+  goal. Source claims must refer to actual selected source excerpts.
+
+Responses omit private identity, expose schemaVersion, revision, run/goal,
+files, progress, pending decisions, current requirements and result summary.
+Errors use existing WorkbenchError status/code semantics. Changes to this
+contract update this document in the same batch.
+
+## Data and downstream compatibility
+
+Requirements retain their stable IDs and the current Markdown document. A new
+optional ninth Structure column stores typed attributes, source relations,
+automatic/human provenance and effective state. Old7/8-column documents remain
+readable. The full structured payload is part of evidence binding. Canonical
+requirements remain one document, not independent metadata and confirmation
+stores. Reject an old-client write that would strip known structured fields.
+
+Inactive/replaced rows remain available through history while downstream models
+consume effective rows only. Source changes invalidate affected confirmations.
+The execution stores source processing/decision records, not a second editable
+requirement matrix. Partial application is replayable using stable candidate
+identity and conditional document writes. Losing the response cannot duplicate
+a task, requirement, decision or confirmation.
+
+## Processing and presentation
+
+The automatic chain is basis preparation, original reading, bounded extraction,
+source verification, cross-source consolidation, safe application and final
+coverage/validity check. Save unresolved image/table/ambiguity issues; do not
+declare complete by ignoring them. Independently runnable files continue when
+one source needs a decision. Retry transient failures with a bound; authorization,
+quota and deterministic failures become actionable requests.
+
+Xiaoyu shows goal, actual progress and grouped requests. The two stage pages
+show evidence and results with DS gradient/surface hierarchy, consistent grid,
+typography and purposeful motion. Detail drawers share the global assistant's
+responsive layout rules. Final acceptance includes real execution, recovery,
+version isolation, legacy data and visual inspection.
+
+The persistent version shell owns one fixed workflow context header. It combines
+the stage title/status, project/version identity and current stage facts. W2
+analysis shows actual verified file coverage; requirements shows effective and
+confirmed requirement counts. Both link human requests to Xiaoyu. Later stages
+use their existing validity/recovery projections. Do not repeat the stage title,
+ordinary notice or a mission card above the working surface. Important stale or
+unavailable warnings remain visible with recovery. The header and bottom action
+row sit outside one flex-sized content scroller.
+
+Owner refinement2026-11-30: the header uses DS ShellHeader md (48px) in one
+unwrapped row. Show stage identity, the real project short name, numbered version,
+one current state, at most one stage metric, human requests when present and
+compact project/material actions. Merge execution/validity into one honest state;
+stale/unavailable states take precedence. Hide the optional metric before
+truncating project copy; retain version identity, state and human requests. Do
+not expand header height in narrow containers. Normal descriptions belong to
+empty content or tooltips. Remove headings that merely repeat the page/table;
+keep source, history and different document sections distinguishable. The
+existing DS navigation remains responsible for links, collapse and keyboard
+behavior; its top control geometry aligns with the same header baseline at all
+densities without cloning the navigation.
+
+Owner surface correction2026-11-30: matching geometry does not imply matching
+chrome color. The workflow header uses DS background surface; task/material and
+Xiaoyu headers use card surface to match their panels. The sidebar top band
+inherits its sidebar surface. Shared header geometry must not apply the global
+header's brand tint or sticky shadow. Global chrome and content cards retain
+their existing colors. The left navigation is an independent DS surface; do
+not extend a content-header divider across its top control band.

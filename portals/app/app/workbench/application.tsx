@@ -6,8 +6,13 @@
  * @author AI-Generated
  * @date 2026-11-25
  */
-import {syncFrameTypography} from "./frame-typography";
-import {WorkspaceLoading} from "./workspace-loading";
+import { usePathname, useRouter } from "next/navigation";
+import type { ReactNode } from "react";
+import { WritingWorkspaceProvider, useWritingWorkspace } from "./workflow/provider";
+import { writingPath } from "./workflow/routes";
+import { WritingContext } from "./workflow/tender-page";
+import { WorkflowAssistant } from "./workflow/planning-page";
+import { WorkspaceLoading } from "./workspace-loading";
 import { productFetch } from "./product-fetch";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -16,12 +21,7 @@ import {
   ShellPageContainer,
   FullscreenProvider,
 } from "@vxture/design-system";
-import {
-  Api,
-  LocaleContext,
-  PRODUCT_REVIEW_EVENT,
-  productNavigation,
-} from "@vxture/ruyin-workbench-ui";
+import { Api, LocaleContext, PRODUCT_REVIEW_EVENT } from "@vxture/ruyin-workbench-ui";
 import type { ProductInfo, ProjectMeta } from "@vxture/ruyin-workbench-ui/api";
 import type { ProductNavItem } from "@vxture/ruyin-workbench-ui/product-navigation";
 import type { TabId } from "@vxture/ruyin-workbench-ui/workspace-tabs";
@@ -45,7 +45,7 @@ import {
   type ProjectCardData,
 } from "@bidproposal/shared/presentation";
 import { ProjectWorkspace } from "./project-workspace";
-import {ProposalPage} from "./proposal-page";
+import { ProposalPage } from "./proposal-page";
 import { WorkspaceSearch } from "./workspace-search";
 import { SessionRecovery } from "./session-recovery";
 import { compilationRequest, useCompilations } from "./compilation-client";
@@ -70,14 +70,7 @@ const labels = [
   "\u5ba1\u6838\u4fee\u8ba2",
   "\u6210\u679c\u5bfc\u51fa",
 ];
-const stages = [
-  "analysis",
-  "requirements",
-  "planning",
-  "chapters",
-  "review",
-  "export",
-];
+const stages = ["analysis", "requirements", "planning", "chapters", "review", "export"];
 const initialNavigation: ProductNavItem[] = stages.map((id, index) => ({
   id,
   label: labels[index]!,
@@ -98,11 +91,7 @@ const product: ProductInfo = {
   supply: "package",
 };
 const transport: typeof fetch = (input, init) => {
-  if (
-    typeof input !== "string" ||
-    !input.startsWith("/") ||
-    input.startsWith("//")
-  )
+  if (typeof input !== "string" || !input.startsWith("/") || input.startsWith("//"))
     return Promise.reject(Error("Invalid project request"));
   const headers = new Headers(init?.headers);
   headers.delete("authorization");
@@ -115,11 +104,19 @@ const transport: typeof fetch = (input, init) => {
   });
 };
 const loadCompilations = (id: string) =>
-  compilationRequest<
-    import("@bidproposal/shared/compilations").CompilationList
-  >(id, "compilations");
+  compilationRequest<import("@bidproposal/shared/compilations").CompilationList>(
+    id,
+    "compilations",
+  );
 
-export function WorkbenchApplication() {
+export function WorkbenchApplication({
+  writing,
+  children,
+}: {
+  writing?: { rootId: string; versionId: string };
+  children?: ReactNode;
+}) {
+  const router = useRouter();
   const [access, setAccess] = useState<AccessState | null>(null),
     [failed, setFailed] = useState(false);
   const refresh = useCallback(() => {
@@ -129,13 +126,9 @@ export function WorkbenchApplication() {
       .catch(() => setFailed(true));
   }, []);
   useEffect(refresh, [refresh]);
-  if(!access&&!failed)return <WorkspaceLoading/>;
+  if (!access && !failed) return <WorkspaceLoading />;
   if (!access || !isThrough(access)) {
-    const kind = failed
-      ? "access-unavailable"
-      : !access
-        ? "checking"
-        : entryKindFor(access);
+    const kind = failed ? "access-unavailable" : !access ? "checking" : entryKindFor(access);
     return (
       <EntryShell>
         <EntryCard
@@ -150,20 +143,41 @@ export function WorkbenchApplication() {
   return (
     <LocaleContext.Provider value="zh-CN">
       <FullscreenProvider>
-        <Workspace access={access} />
+        {writing ? (
+          <WritingWorkspaceProvider
+            rootId={writing.rootId}
+            versionId={writing.versionId}
+            onNavigate={(target: string) => router.push("/" + target)}
+          >
+            <Workspace access={access} writing={writing}>
+              {children}
+            </Workspace>
+          </WritingWorkspaceProvider>
+        ) : (
+          <Workspace access={access} />
+        )}
       </FullscreenProvider>
     </LocaleContext.Provider>
   );
 }
-function Workspace({ access }: { access: AccessState }) {
+function Workspace({
+  access,
+  writing,
+  children,
+}: {
+  access: AccessState;
+  writing?: { rootId: string; versionId: string };
+  children?: ReactNode;
+}) {
+  const router = useRouter(),
+    pathname = usePathname(),
+    workflow = useWritingWorkspace();
   const api = useMemo(() => {
     const client = new Api("", transport);
     client.selectedResourceUnit = async (pid, readingId, index) => {
       const [job, unit] = await Promise.all([
         transport("/projects/" + pid + "/readings/" + readingId),
-        transport(
-          "/projects/" + pid + "/readings/" + readingId + "/units/" + index,
-        ),
+        transport("/projects/" + pid + "/readings/" + readingId + "/units/" + index),
       ]);
       if (!job.ok || !unit.ok) throw Error("Selected source unavailable");
       const meta = await job.json(),
@@ -173,14 +187,19 @@ function Workspace({ access }: { access: AccessState }) {
     return client;
   }, []);
   const [hash, setHash] = useState("");
-  const [projects, setProjects] = useState<(ProjectMeta & ProjectCardData)[]>(
-      [],
-    ),
+  const [navigationFailure, setNavigationFailure] = useState<string>();
+  const navigationSequence = useRef(0);
+  const [projects, setProjects] = useState<(ProjectMeta & ProjectCardData)[]>([]),
     [state, setState] = useState<"loading" | "failed" | "ready">("loading");
-  const [items, setItems] = useState(initialNavigation),
-    [collapsed, setCollapsed] = useState(false),
+  const items = workflow?.snapshot.status?.items || initialNavigation;
+  const [collapsed, setCollapsed] = useState(false),
     [pending, setPending] = useState(0);
   const [assistantOpen, setAssistantOpen] = useAssistantVisibility();
+  useEffect(() => {
+    const show = () => setAssistantOpen(true);
+    window.addEventListener("jadera:open-assistant", show);
+    return () => window.removeEventListener("jadera:open-assistant", show);
+  }, [setAssistantOpen]);
   const [searchOpen, setSearchOpen] = useState(false);
   const workRegion = useContainerWidth();
   const shellRegion = useContainerWidth();
@@ -188,21 +207,20 @@ function Workspace({ access }: { access: AccessState }) {
   useEffect(() => {
     if (compactWorkflow !== undefined) setCollapsed(compactWorkflow);
   }, [compactWorkflow]);
-  const frame = useRef<HTMLIFrameElement>(null);
-  const parts = hash.split("/"),
+  const effectiveHash = writing
+    ? "#ws/" + writing.versionId + "/product/" + pathname.split("/").at(-1)
+    : hash;
+  const parts = effectiveHash.split("/"),
     projectId = parts[0] === "#ws" ? parts[1] : undefined;
   const compilation = useCompilations(projectId);
-  const versionLabel = compilation.data?.items.find(
-    (item) => item.id === projectId,
-  )?.label;
+  const currentVersion = compilation.data?.items.find((item) => item.id === projectId);
+  const versionLabel = currentVersion?.label;
   const logicalProjectId = compilation.data?.rootId ?? projectId;
-  const projectArchived = !!projects.find(
-    (project) => project.id === logicalProjectId,
-  )?.archivedAt;
+  const projectArchived = !!projects.find((project) => project.id === logicalProjectId)?.archivedAt;
   const projectName =
     compilation.data?.projectName ||
     projects.find((project) => project.id === logicalProjectId)?.name;
-  const [planRefresh, setPlanRefresh] = useState(0);
+  const projectShortName = projects.find((project) => project.id === logicalProjectId)?.shortName;
   const tab: TabId =
     parts[2] === "context" ||
     parts[2] === "tasks" ||
@@ -213,17 +231,17 @@ function Workspace({ access }: { access: AccessState }) {
   const section = parts[3] && stages.includes(parts[3]) ? parts[3] : "analysis";
   const library = parts[0] === "#library" || parts[0] === "#knowledge",
     proposalPage = parts[0] === "#projects" && !!parts[1],
-    catalog = hash === "#projects",
+    catalog = effectiveHash === "#projects",
     management = parts[0] === "#admin",
     adminPage = ["account", "members", "resource-types", "template-types"].includes(parts[1] || "")
       ? parts[1]!
       : "overview";
-  const proposalAssistant=proposalPage&&((parts[1]==="new"&&parts[2]!=="version")||parts[2]==="edit");
+  const proposalAssistant =
+    proposalPage && ((parts[1] === "new" && parts[2] !== "version") || parts[2] === "edit");
   const [lastProject, setLastProject] = useState<string>();
   const user = "user" in access ? access.user : undefined;
   const lastKey =
-    "jadera-last-project:" +
-    [user?.sub, user?.activeOrg, user?.activeWorkspace].join(":");
+    "jadera-last-project:" + [user?.sub, user?.activeOrg, user?.activeWorkspace].join(":");
   useEffect(() => {
     try {
       setLastProject(localStorage.getItem(lastKey) || undefined);
@@ -231,92 +249,117 @@ function Workspace({ access }: { access: AccessState }) {
       // Remembering a view is optional when browser storage is unavailable.
     }
   }, [lastKey]);
-  const navigate = useCallback((href: string, options?: { replace?: boolean }) => {
-    if(!window.dispatchEvent(new Event("jadera:before-navigate",{cancelable:true})))return;
-    const doc = frame.current?.contentDocument;
-    if (doc?.documentElement.dataset.unsaved === "true") {
-      doc.dispatchEvent(new Event("bid.unsaved"));
-      return;
-    }
-    if(options?.replace){
-      const url=new URL(window.location.href);url.hash=href;
-      window.history.replaceState(null,"",url);
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-    }else window.location.hash = href;
-  }, []);
-  useEffect(()=>{if(projectId&&tab==="overview"&&logicalProjectId)navigate("#projects/"+logicalProjectId+"/versions/"+projectId);},[projectId,tab,logicalProjectId,navigate]);
-  const projectsLoaded=useRef(false);
-  const reload = useCallback(async (notify=false) => {
-    try {
-      const response = await api.projects();
-      setProjects(
-        response.items.map((raw) => {
-          const project = raw as ProjectMeta &
-            ProjectCardData & {
-              compilationRecords?: {
-                id: string;
-                label: string;
-                record?: ProjectCardData["record"];
-                backgroundTaskRunning?: boolean;
-              }[];
-            };
-          for (const key of ["owner", "creator"] as const) {
-            const person = project[key];
-            if (person && person.id === user?.sub && user?.picture) project[key] = { ...person, avatarSrc: user.picture };
-          }
-          let selected = project.id;
-          try {
-            selected =
-              localStorage.getItem(lastKey + ":version:" + project.id) ||
-              project.id;
-          } catch {
-            /* Use the original version if view storage is unavailable. */
-          }
-          const version = project.compilationRecords?.find(
-            (item) => item.id === selected,
-          );
-          return version
-            ? {
-                ...project,
-                record: version.record,
-                versionLabel: version.label,
-                backgroundTaskRunning: version.backgroundTaskRunning,
-              }
-            : project;
-        }),
-      );
-      projectsLoaded.current=true;setState("ready");
-    } catch {
-      if(!projectsLoaded.current)setState("failed");
-      if(notify)throw Error("Projects could not be refreshed");
-    }
-  }, [api, lastKey, user?.sub, user?.picture]);
-  usePageRefresh(async()=>{if(projectId||["#home","#projects", ""].includes(parts[0]||""))await reload(true);if(projectId&&tab==="product")frame.current?.contentWindow?.location.reload();});
-  useEffect(()=>{const guard=(event:Event)=>{const frameWindow=frame.current?.contentWindow,frameDocument=frame.current?.contentDocument;if(!frameWindow||!frameDocument)return;const pending=frameDocument.documentElement.dataset.unsaved==="true";const probe=new Event("beforeunload",{cancelable:true});if(pending||!frameWindow.dispatchEvent(probe)){event.preventDefault();frameDocument.dispatchEvent(new Event("bid.unsaved"));}};window.addEventListener("jadera:before-refresh",guard);return()=>window.removeEventListener("jadera:before-refresh",guard);},[]);
+  const navigate = useCallback(
+    (href: string, options?: { replace?: boolean }) => {
+      if (!window.dispatchEvent(new Event("jadera:before-navigate", { cancelable: true }))) return;
+      const sequence = ++navigationSequence.current;
+      setNavigationFailure(undefined);
+      const legacy =
+        /^#ws\/([^/]+)\/product\/(analysis|requirements|planning|chapters|review|export)$/.exec(
+          href,
+        );
+      if (legacy) {
+        void loadCompilations(legacy[1]!)
+          .then((group) => {
+            if (
+              sequence !== navigationSequence.current ||
+              !window.dispatchEvent(new Event("jadera:before-navigate", { cancelable: true }))
+            )
+              return;
+            const path = writingPath(group.rootId, legacy[1]!, legacy[2]);
+            options?.replace ? router.replace(path) : router.push(path);
+          })
+          .catch(() => {
+            if (sequence === navigationSequence.current) setNavigationFailure(href);
+          });
+        return;
+      }
+      if (writing || href.startsWith("/")) {
+        options?.replace
+          ? router.replace(href.startsWith("#") ? "/" + href : href)
+          : router.push(href.startsWith("#") ? "/" + href : href);
+        return;
+      }
+      if (options?.replace) {
+        const url = new URL(location.href);
+        url.hash = href;
+        history.replaceState(null, "", url);
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      } else location.hash = href;
+    },
+    [router, !!writing],
+  );
+  useEffect(() => {
+    if (projectId && tab === "overview" && logicalProjectId)
+      navigate("#projects/" + logicalProjectId + "/versions/" + projectId);
+  }, [projectId, tab, logicalProjectId, navigate]);
+  const projectsLoaded = useRef(false);
+  const reload = useCallback(
+    async (notify = false) => {
+      try {
+        const response = await api.projects();
+        setProjects(
+          response.items.map((raw) => {
+            const project = raw as ProjectMeta &
+              ProjectCardData & {
+                compilationRecords?: {
+                  id: string;
+                  label: string;
+                  record?: ProjectCardData["record"];
+                  backgroundTaskRunning?: boolean;
+                }[];
+              };
+            for (const key of ["owner", "creator"] as const) {
+              const person = project[key];
+              if (person && person.id === user?.sub && user?.picture)
+                project[key] = { ...person, avatarSrc: user.picture };
+            }
+            let selected = project.id;
+            try {
+              selected = localStorage.getItem(lastKey + ":version:" + project.id) || project.id;
+            } catch {
+              /* Use the original version if view storage is unavailable. */
+            }
+            const version = project.compilationRecords?.find((item) => item.id === selected);
+            return version
+              ? {
+                  ...project,
+                  record: version.record,
+                  versionLabel: version.label,
+                  backgroundTaskRunning: version.backgroundTaskRunning,
+                }
+              : project;
+          }),
+        );
+        projectsLoaded.current = true;
+        setState("ready");
+      } catch {
+        if (!projectsLoaded.current) setState("failed");
+        if (notify) throw Error("Projects could not be refreshed");
+      }
+    },
+    [api, lastKey, user?.sub, user?.picture],
+  );
+  usePageRefresh(async () => {
+    if (projectId || ["#home", "#projects", ""].includes(parts[0] || "")) await reload(true);
+  });
   useEffect(() => {
     let acceptedHash = window.location.hash;
     const update = () => {
-      if(window.location.hash!==acceptedHash&&!window.dispatchEvent(new Event("jadera:before-navigate",{cancelable:true}))){window.history.replaceState(null,"",acceptedHash);return;}
-      const doc = frame.current?.contentDocument;
-      if (doc?.documentElement.dataset.unsaved === "true" && window.location.hash !== acceptedHash) {
+      if (
+        window.location.hash !== acceptedHash &&
+        !window.dispatchEvent(new Event("jadera:before-navigate", { cancelable: true }))
+      ) {
         window.history.replaceState(null, "", acceptedHash);
-        doc.dispatchEvent(new Event("bid.unsaved"));
         return;
       }
       acceptedHash = window.location.hash;
       setHash(acceptedHash);
     };
     update();
-    const protectUnsaved = (event: BeforeUnloadEvent) => {
-      if (frame.current?.contentDocument?.documentElement.dataset.unsaved !== "true") return;
-      event.preventDefault();
-      event.returnValue = "";
-    };
     window.addEventListener("hashchange", update);
-    window.addEventListener("beforeunload", protectUnsaved);
     return () => {
       window.removeEventListener("hashchange", update);
-      window.removeEventListener("beforeunload", protectUnsaved);
     };
   }, []);
   useEffect(() => {
@@ -331,43 +374,15 @@ function Workspace({ access }: { access: AccessState }) {
       if (!stopped) timer = setTimeout(refresh, 5000);
     };
     timer = setTimeout(refresh, 5000);
-    return () => { stopped = true; clearTimeout(timer); };
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [reload, projectId]);
   useEffect(() => {
-    setItems(initialNavigation);
-  }, [projectId]);
-  useEffect(() => {
-    frame.current?.contentWindow?.postMessage(
-      { ns: "bid.stage", section },
-      window.location.origin,
-    );
-  }, [section]);
-  useEffect(() => {
-    const receive = (event: MessageEvent) => {
-      if (
-        event.origin !== window.location.origin ||
-        event.source !== frame.current?.contentWindow
-      )
-        return;
-      if (event.data?.ns === "bid.workflow") {
-        const parsed = productNavigation(event.data.items);
-        if (parsed) setItems(parsed);
-      }
-      if(event.data?.ns==="bid.configure"&&event.data.projectId===projectId&&logicalProjectId)navigate("#projects/"+logicalProjectId+"/versions/"+projectId+"/edit");
-      if (
-        event.data?.ns === "bid.review" &&
-        event.data.projectId === projectId &&
-        /^[A-Za-z0-9_-]{1,80}$/.test(event.data.taskInstanceId ?? "")
-      )
-        window.dispatchEvent(
-          new CustomEvent(PRODUCT_REVIEW_EVENT, {
-            detail: { projectId, taskInstanceId: event.data.taskInstanceId },
-          }),
-        );
-    };
-    window.addEventListener("message", receive);
-    return () => window.removeEventListener("message", receive);
-  }, [projectId,logicalProjectId,navigate]);
+    if (!writing && projectId && tab === "product")
+      navigate("#ws/" + projectId + "/product/" + section, { replace: true });
+  }, [writing, projectId, tab, section, navigate]);
   useEffect(() => {
     if (!projectId || tab !== "product") return;
     if (!logicalProjectId) return;
@@ -389,9 +404,7 @@ function Workspace({ access }: { access: AccessState }) {
       // Continue to the project even when browser storage is unavailable.
     }
     let resume =
-      stages[
-        projects.find((project) => project.id === id)?.record?.stageIndex ?? 0
-      ] || "analysis";
+      stages[projects.find((project) => project.id === id)?.record?.stageIndex ?? 0] || "analysis";
     try {
       const saved = localStorage.getItem(lastKey + ":" + id);
       if (saved && stages.includes(saved)) resume = saved;
@@ -405,11 +418,7 @@ function Workspace({ access }: { access: AccessState }) {
         const versions = await compilationRequest<
           import("@bidproposal/shared/compilations").CompilationList
         >(id, "compilations");
-        if (
-          versions.items.some(
-            (item) => item.id === saved && item.state === "ready",
-          )
-        )
+        if (versions.items.some((item) => item.id === saved && item.state === "ready"))
           selectedId = saved;
       }
       const stage = localStorage.getItem(lastKey + ":" + selectedId);
@@ -419,13 +428,21 @@ function Workspace({ access }: { access: AccessState }) {
     }
     navigate("#ws/" + selectedId + "/product/" + resume);
   };
-  const openVersion=async(id:string)=>{
+  const openVersion = async (id: string) => {
     try {
-      const versions=await loadCompilations(id),origin=versions.items.find(item=>item.id===id)?.origin;
-      let resume:string=origin?.stage&&origin.stage!=="overview"?origin.stage:"analysis";
-      try{const saved=localStorage.getItem(lastKey+":"+id);if(saved&&stages.includes(saved))resume=saved;}catch{/* Use this version's configured starting stage. */}
-      navigate("#ws/"+id+"/product/"+resume);
-    }catch{navigate("#ws/"+id+"/product/analysis");}
+      const versions = await loadCompilations(id),
+        origin = versions.items.find((item) => item.id === id)?.origin;
+      let resume: string = origin?.stage && origin.stage !== "overview" ? origin.stage : "analysis";
+      try {
+        const saved = localStorage.getItem(lastKey + ":" + id);
+        if (saved && stages.includes(saved)) resume = saved;
+      } catch {
+        /* Use this version's configured starting stage. */
+      }
+      navigate("#ws/" + id + "/product/" + resume);
+    } catch {
+      navigate("#ws/" + id + "/product/analysis");
+    }
   };
   const page = projectId
     ? "business"
@@ -461,76 +478,6 @@ function Workspace({ access }: { access: AccessState }) {
     document.body.append(form);
     form.submit();
   };
-  const syncFrameTheme = () => {
-    const target = frame.current?.contentDocument?.documentElement;
-    if (!target) return;
-    syncFrameTypography(document,frame.current!.contentDocument!);
-    const values = getComputedStyle(document.documentElement);
-    for (const token of [
-      "background",
-      "foreground",
-      "card",
-      "muted",
-      "muted-foreground",
-      "primary",
-      "primary-text",
-      "primary-foreground",
-      "primary-muted",
-      "border",
-      "radius-md",
-      "body-md-font-size",
-      "title-md-font-size",
-      "space-md",
-      "space-lg",
-      "space-2xs",
-      "space-xs",
-      "space-sm",
-      "space-xl",
-      "space-2xl",
-      "space-3xl",
-      "space-control-md",
-      "radius-sm",
-      "accent",
-      "ring",
-      "body-sm-font-size",
-      "title-sm-font-size",
-      "title-lg-font-size",
-    ]) {
-      target.style.setProperty(
-        "--" + token,
-        values.getPropertyValue("--" + token),
-      );
-    }
-    target.classList.toggle(
-      "dark",
-      document.documentElement.classList.contains("dark"),
-    );
-  };
-  useEffect(() => {
-    const observer = new MutationObserver(syncFrameTheme);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class"],
-    });
-    return () => observer.disconnect();
-  }, []);
-  const iframe = projectId ? (
-    <iframe
-      key={projectId + ":" + planRefresh}
-      ref={frame}
-      title={product.name}
-      className="bid-workbench-frame"
-      src={"/workbench/index.html?project=" + encodeURIComponent(projectId)}
-      sandbox="allow-scripts allow-same-origin allow-downloads allow-forms"
-      onLoad={() => {
-        syncFrameTheme();
-        frame.current?.contentWindow?.postMessage(
-          { ns: "bid.stage", section },
-          window.location.origin,
-        );
-      }}
-    />
-  ) : undefined;
   const upload = async (file: File) => {
     const bytes = new Uint8Array(await file.arrayBuffer());
     let encoded = "";
@@ -578,12 +525,26 @@ function Workspace({ access }: { access: AccessState }) {
             onSignOut={signOut}
             onAssistant={assistant}
             assistantOpen={assistantOpen}
-            search={<WorkspaceSearch open={searchOpen} onOpen={() => setSearchOpen(true)} onClose={() => setSearchOpen(false)} projects={projects} onNavigate={navigate} />}
+            search={
+              <WorkspaceSearch
+                open={searchOpen}
+                onOpen={() => setSearchOpen(true)}
+                onClose={() => setSearchOpen(false)}
+                projects={projects}
+                onNavigate={navigate}
+              />
+            }
           />
         }
         sidebar={
           projectId ? (
             <WorkflowNavigation
+              onNavigate={navigate}
+              stageHref={
+                writing
+                  ? (stage) => writingPath(writing.rootId, writing.versionId, stage)
+                  : undefined
+              }
               steps={items}
               projectId={projectId}
               activeId={tab === "product" ? section : tab}
@@ -600,8 +561,8 @@ function Workspace({ access }: { access: AccessState }) {
                   loading={compilation.loading}
                   failed={compilation.failed}
                   onReload={() => void compilation.reload()}
-                  onSelect={(id) => navigate("#projects/"+logicalProjectId+"/versions/"+id)}
-                  onNew={()=>navigate("#projects/"+logicalProjectId+"/versions/new")}
+                  onSelect={(id) => navigate("#projects/" + logicalProjectId + "/versions/" + id)}
+                  onNew={() => navigate("#projects/" + logicalProjectId + "/versions/new")}
                   onRetry={async (id) => {
                     const result = await compilationRequest<{
                       selectedId: string;
@@ -629,7 +590,13 @@ function Workspace({ access }: { access: AccessState }) {
                       method: "POST",
                       body: JSON.stringify(input),
                     });
-                    navigate("#ws/" + result.selectedId + (input.startStage==="overview"?"/overview":"/product/"+input.startStage));
+                    navigate(
+                      "#ws/" +
+                        result.selectedId +
+                        (input.startStage === "overview"
+                          ? "/overview"
+                          : "/product/" + input.startStage),
+                    );
                   }}
                 />
               }
@@ -642,22 +609,37 @@ function Workspace({ access }: { access: AccessState }) {
             />
           ) : null
         }
-        sidebarMode={
-          !projectId && !management
-            ? "hidden"
-            : collapsed
-              ? "collapsed"
-              : "expanded"
-        }
+        sidebarMode={!projectId && !management ? "hidden" : collapsed ? "collapsed" : "expanded"}
       >
         <ShellPageContainer
           width="wide-2xl"
-          className={
-            projectId ? "workbench-page" : "workbench-page jadera-landing-page"
-          }
+          className={projectId ? "workbench-page" : "workbench-page jadera-landing-page"}
         >
           <div className="jadera-work-area" ref={workRegion.ref}>
-            {proposalPage ? <ProposalPage key={hash.split("/").slice(0,2).join("/")} route={hash} assistantOpen={assistantOpen} onAssistantClose={()=>setAssistantOpen(false)} currentPerson={{id:user!.sub,name:displayNameFor(user,"\u5f53\u524d\u6210\u5458"),avatarSrc:user?.picture||undefined}} onNavigate={navigate} onChanged={reload} onOpen={id=>void openVersion(id)}/> : projectId ? (
+            {navigationFailure && (
+              <div role="alert" className="jadera-writing-feedback">
+                {"\u6682\u65f6\u65e0\u6cd5\u6253\u5f00\u7f16\u5236\u7248\u672c"}
+                <Button variant="secondary" onClick={() => navigate(navigationFailure)}>
+                  {"\u91cd\u8bd5"}
+                </Button>
+              </div>
+            )}
+            {proposalPage ? (
+              <ProposalPage
+                key={hash.split("/").slice(0, 2).join("/")}
+                route={hash}
+                assistantOpen={assistantOpen}
+                onAssistantClose={() => setAssistantOpen(false)}
+                currentPerson={{
+                  id: user!.sub,
+                  name: displayNameFor(user, "\u5f53\u524d\u6210\u5458"),
+                  avatarSrc: user?.picture || undefined,
+                }}
+                onNavigate={navigate}
+                onChanged={reload}
+                onOpen={(id) => void openVersion(id)}
+              />
+            ) : projectId ? (
               <ProjectWorkspace
                 key={projectId}
                 api={api}
@@ -665,16 +647,29 @@ function Workspace({ access }: { access: AccessState }) {
                 name={projectName || "\u6807\u4e66\u9879\u76ee"}
                 tab={tab}
                 section={section}
-                iframe={iframe}
-                frame={frame}
+                workflowContext={
+                  writing ? (
+                    <WritingContext
+                      section={section}
+                      name={projectName || "\u6807\u4e66\u9879\u76ee"}
+                      shortName={projectShortName}
+                      versionLabel={versionLabel}
+                      versionNumber={currentVersion?.number}
+                      onProjects={() => navigate("#projects")}
+                    />
+                  ) : undefined
+                }
+                content={writing ? children : <WorkspaceLoading />}
                 onPending={setPending}
                 onNavigate={navigate}
                 upload={upload}
                 versionLabel={versionLabel}
                 archived={projectArchived}
                 onProjectChanged={reload}
-                onEditProject={()=>navigate("#projects/"+logicalProjectId+"/edit")}
-                onEditVersion={()=>navigate("#projects/"+logicalProjectId+"/versions/"+projectId+"/edit")}
+                onEditProject={() => navigate("#projects/" + logicalProjectId + "/edit")}
+                onEditVersion={() =>
+                  navigate("#projects/" + logicalProjectId + "/versions/" + projectId + "/edit")
+                }
               />
             ) : library || page === "templates" ? (
               <ResourceCollection
@@ -683,39 +678,48 @@ function Workspace({ access }: { access: AccessState }) {
                 tenantLabel={user?.activeOrgDisplayName || user?.activeOrgName || undefined}
                 loadCompilations={loadCompilations}
                 templates={page === "templates"}
-                onConfigureTypes={()=>navigate("#admin/"+(page==="templates"?"template-types":"resource-types"))}
+                onConfigureTypes={() =>
+                  navigate("#admin/" + (page === "templates" ? "template-types" : "resource-types"))
+                }
                 projects={projects}
                 onUse={async (resource, version, pid) => {
-                  const selected = await transport(
-                    "/projects/" + pid + "/library-selection",
-                  );
+                  const selected = await transport("/projects/" + pid + "/library-selection");
                   if (!selected.ok)
                     throw Error(
                       "\u9879\u76ee\u8d44\u6599\u672a\u80fd\u8bfb\u53d6\uff0c\u8bf7\u91cd\u8bd5",
                     );
                   const snapshot = await selected.json();
-                  const saved = await transport(
-                    "/projects/" + pid + "/library-selection",
-                    {
-                      method: "POST",
-                      headers: { "content-type": "application/json" },
-                      body: JSON.stringify({
-                        id: resource.id,
-                        version,
-                        revision: snapshot.revision,
-                      }),
-                    },
-                  );
+                  const saved = await transport("/projects/" + pid + "/library-selection", {
+                    method: "POST",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify({
+                      id: resource.id,
+                      version,
+                      revision: snapshot.revision,
+                    }),
+                  });
                   if (!saved.ok)
                     throw Error(
                       "\u9009\u7528\u672a\u5b8c\u6210\uff0c\u8bf7\u91cd\u65b0\u8bfb\u53d6\u9879\u76ee\u540e\u91cd\u8bd5",
                     );
                 }}
-                onOpenProject={id => navigate("#ws/" + id + "/product/analysis")}
-                documentVersion={parts[2] === "file" && /^\d+$/.test(parts[3] || "") ? Number(parts[3]) : undefined}
+                onOpenProject={(id) => navigate("#ws/" + id + "/product/analysis")}
+                documentVersion={
+                  parts[2] === "file" && /^\d+$/.test(parts[3] || "") ? Number(parts[3]) : undefined
+                }
                 detailAction={resourceDetailAction(parts[2])}
-                onOpenFile={(id, version) => navigate((page === "templates" ? "#templates" : "#library") + "/" + id + "/file/" + version)}
-                onCloseFile={id => navigate((page === "templates" ? "#templates" : "#library") + "/" + id)}
+                onOpenFile={(id, version) =>
+                  navigate(
+                    (page === "templates" ? "#templates" : "#library") +
+                      "/" +
+                      id +
+                      "/file/" +
+                      version,
+                  )
+                }
+                onCloseFile={(id) =>
+                  navigate((page === "templates" ? "#templates" : "#library") + "/" + id)
+                }
                 selectedId={parts[1] !== "bidproposal" ? parts[1] : undefined}
                 onSelect={(id, action) =>
                   navigate(
@@ -725,11 +729,7 @@ function Workspace({ access }: { access: AccessState }) {
                 }
               />
             ) : management ? (
-              <Management
-                access={access}
-                page={adminPage}
-                onNavigate={navigate}
-              />
+              <Management access={access} page={adminPage} onNavigate={navigate} />
             ) : page === "help" ? (
               <main className="jadera-static-page" data-page-scroll>
                 <h1>{"\u4f7f\u7528\u5e2e\u52a9"}</h1>
@@ -748,15 +748,12 @@ function Workspace({ access }: { access: AccessState }) {
                 state={state}
                 catalog={catalog}
                 currentId={lastProject}
-                onOpen={(id) => navigate("#projects/"+id)}
-                onCreate={()=>navigate("#projects/new/project")}
+                onOpen={(id) => navigate("#projects/" + id)}
+                onCreate={() => navigate("#projects/new/project")}
                 onCatalog={() => navigate("#projects")}
                 onReload={() => void reload()}
                 onContinue={
-                  projects.some(
-                    (project) =>
-                      project.id === lastProject && !project.archivedAt,
-                  )
+                  projects.some((project) => project.id === lastProject && !project.archivedAt)
                     ? () => void open(lastProject!)
                     : undefined
                 }
@@ -770,17 +767,27 @@ function Workspace({ access }: { access: AccessState }) {
                   <ResourceProgress
                     tenantLabel={user?.activeOrgDisplayName || user?.activeOrgName || undefined}
                     onKnowledge={(id, action) =>
-                      navigate("#library" + (id ? "/" + id + (action && action !== "info" ? "/" + action : "") : ""))
+                      navigate(
+                        "#library" +
+                          (id ? "/" + id + (action && action !== "info" ? "/" + action : "") : ""),
+                      )
                     }
                     onTemplates={(id, action) =>
-                      navigate("#templates" + (id ? "/" + id + (action && action !== "info" ? "/" + action : "") : ""))
+                      navigate(
+                        "#templates" +
+                          (id ? "/" + id + (action && action !== "info" ? "/" + action : "") : ""),
+                      )
                     }
-                    onOpenFile={(id, version, templates) => navigate((templates ? "#templates/" : "#library/") + id + "/file/" + version)}
+                    onOpenFile={(id, version, templates) =>
+                      navigate((templates ? "#templates/" : "#library/") + id + "/file/" + version)
+                    }
                   />
                 }
                 companion={
                   <HomeCompanion
-                    running={projects.some((project) => project.backgroundTaskRunning && !project.archivedAt)}
+                    running={projects.some(
+                      (project) => project.backgroundTaskRunning && !project.archivedAt,
+                    )}
                     onOpen={assistant}
                   />
                 }
@@ -793,12 +800,17 @@ function Workspace({ access }: { access: AccessState }) {
               client={assistantClient}
               projectId={projectId}
               projectName={projectName}
+              workflow={writing ? <WorkflowAssistant /> : undefined}
+              workflowRunning={
+                workflow?.session.tender?.run?.state === "running" ||
+                workflow?.session.planning?.run?.state === "running"
+              }
             />
-            <PageScrollHint scopeRef={workRegion.ref} frameRef={frame} frameActive={!!projectId && tab === "product"}/>
+            <PageScrollHint scopeRef={workRegion.ref} />
           </div>
         </ShellPageContainer>
       </ShellViewport>
-      <SessionRecovery original={access} frame={frame} />
+      <SessionRecovery original={access} />
     </div>
   );
 }
