@@ -83,6 +83,38 @@ test("six direct stage sessions open existing artifacts without mounting UI or s
   assert.deepEqual([...f.docs], before);
   assert.ok(f.calls.every((call) => call.startsWith("GET ")));
 });
+test("failed-batch footer recovery submits the current exact decision once and never calls generic resume", async () => {
+  const f = fixture(), requests: { path: string; body: any }[] = [];
+  let resolveDecision: ((value: any) => void) | undefined, opened = 0;
+  Object.assign(f.runtime, { openAssistant: () => { opened++; } });
+  const data = { revision: 7, run: { id: "goal", state: "waiting", phase: "analysis", files: [], issues: [{ id: "job-failure", type: "failure", state: "open", jobId: "same-job", choices: ["retry-job"] }] } };
+  f.session.tender = data;
+  const base = f.runtime.request;
+  f.runtime.request = (async (method: string, path: string, body?: any) => {
+    if (method === "POST") { requests.push({ path, body }); return new Promise((resolve) => { resolveDecision = resolve; }); }
+    if (path === "/tender-execution") return { ok: true, body: data };
+    return base(method, path, body);
+  }) as typeof base;
+  const first = f.session.tenderCommand("recover");
+  await f.session.tenderCommand("recover");
+  assert.equal(requests.length, 1); assert.equal(requests[0]!.path, "/tender-execution/decision");
+  assert.equal(requests[0]!.body.choice, "retry-job"); assert.equal(requests[0]!.body.issueId, "job-failure");
+  assert.equal(requests[0]!.body.revision, 7); assert.equal(opened, 1);
+  resolveDecision!({ ok: true, body: data }); await first;
+  assert.equal(f.session.snapshot.error, "");
+});
+test("a settling retry retains its actual Chinese reason instead of claiming the page was merely stale", async () => {
+  const f = fixture(), base = f.runtime.request;
+  f.session.tender = { revision: 3, run: { id: "goal", state: "paused", files: [], issues: [] } };
+  f.runtime.request = (async (method: string, path: string, body?: any) => {
+    if (path === "/tender-execution/decision") return { ok: false, status: 409, error: { code: "TASK_STILL_SETTLING", message: "\u4e0a\u4e00\u6279\u4ecd\u5728\u505c\u6b62\uff0c\u8bf7\u7b49\u5f85\u6536\u5c3e" } };
+    if (path === "/tender-execution") return { ok: true, body: f.session.tender };
+    return base(method, path, body);
+  }) as typeof base;
+  await f.session.tenderCommand("decision", { issueId: "failed", choice: "retry-job", note: "Explicit operational retry" });
+  assert.match(f.session.snapshot.error, /\u4e0a\u4e00\u6279\u4ecd\u5728\u505c\u6b62/);
+  assert.doesNotMatch(f.session.snapshot.error, /\u8fdb\u5ea6\u5df2\u66f4\u65b0/);
+});
 test("unsaved content survives attempted stage switches; save and history use the existing concurrency guard", async () => {
   const f = fixture();
   await f.session.activate("chapters");

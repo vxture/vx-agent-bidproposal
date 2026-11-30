@@ -67,7 +67,8 @@ import { serverKeys } from "./keys";
 import { getTurnResolver, validateTurnRequest } from "../capability/turn";
 import { getBidPlanPolicy } from "../entitlement/bid-plan-policy";
 import type { Entitlement } from "../entitlement/types";
-import { executionDiagnostic, runtimeFailure } from "./runtime-errors";
+import { taskFailureKey } from "./execution-failure";
+import { executionGateway } from "./execution-gateway";
 import { StorageAccounting } from "./storage-accounting";
 import { AssistantSessions } from "./assistant";
 import { TenderWorkflows } from "./tender-execution";
@@ -225,35 +226,21 @@ export class BidRuntime {
       },
       listProjectIds: () => this.storage.listProjectIds(),
     };
-    const gateway: AIGatewayPort = options.gateway ?? {
-      turn: async (request) => {
+    const gateway: AIGatewayPort = options.gateway ?? executionGateway({
+      principal: (request) => {
         const saved = this.storage
           .openHostStore(request.workspace)
           ?.getProductDocument(
             "bidproposal",
             internalAuth + "task_" + request.taskId,
           );
-        if (!saved || request.product !== "bidproposal")
-          throw new WorkbenchError(
-            403,
-            "TASK_SCOPE_REQUIRED",
-            "Task identity is unavailable",
-          );
-        try {
-          const caller = await authorizeExecution(
-            JSON.parse(saved.markdown) as Principal,
-          );
-          return await getTurnResolver().turn(
-            validateTurnRequest({ ...request, projectId: request.workspace }),
-            request.capability,
-            caller,
-          );
-        } catch (error) {
-          console.warn("[bid-execution-failed]", JSON.stringify({ taskId: request.taskId, capability: request.capability, ...executionDiagnostic(error) }));
-          throw runtimeFailure(error);
-        }
+        return saved ? JSON.parse(saved.markdown) as Principal : undefined;
       },
-    };
+      diagnostic: (request, diagnostic) => {
+        const key = taskFailureKey(request.taskId), prior = this.documents.get(request.workspace, "bidproposal", key);
+        this.documents.put(request.workspace, "bidproposal", key, JSON.stringify(diagnostic || { cleared: true }), prior?.revision || 0);
+      },
+    });
     const branchOffsets = new Map<string, Record<string, number>>();
     const revisionOffset = (pid: string, product: string, id: string) => {
       const key = pid + ":" + product;

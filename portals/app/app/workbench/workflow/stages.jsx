@@ -31,6 +31,7 @@ import { useRouter } from "next/navigation";
 import { TenderPage } from "./tender-page";
 import { PlanningPage } from "./planning-page";
 import { ProductionProgress } from "./production-progress";
+import { tenderPrimaryAction, canStartProduction, activeProductionAction } from "./tender-progress.mjs";
 
 const t = {
   save: "\u4fdd\u5b58",
@@ -1776,6 +1777,11 @@ function controlsFor(stage, session) {
       primary: false,
     },
   ];
+  const production = activeProductionAction(session);
+  if (production && !dirty) {
+    actions.push({ id: "production-" + production.action, label: production.label, primary: true, disabled: busy });
+    return actions;
+  }
   if (stage === "planning" && session.planning) {
     if (dirty) {
       actions.push(
@@ -1810,19 +1816,11 @@ function controlsFor(stage, session) {
   }
   if (["analysis", "requirements"].includes(stage) && session.tender) {
     const run = session.tender.run;
+    const primary = tenderPrimaryAction(session.tender);
+    const wholeFlow = canStartProduction(session);
     actions.push({
-      id:
-        !run || ["completed", "cancelled"].includes(run.state)
-          ? "tender-start"
-          : run.state === "running"
-            ? "tender-pause"
-            : "tender-resume",
-      label:
-        !run || ["completed", "cancelled"].includes(run.state)
-          ? "\u4ea4\u7ed9\u5c0f\u745c\u81ea\u52a8\u5904\u7406"
-          : run.state === "running"
-            ? "\u6682\u505c"
-            : "\u7ee7\u7eed\u81ea\u52a8\u5904\u7406",
+      id: wholeFlow ? "production-start" : "tender-" + primary.action,
+      label: wholeFlow ? "\u81ea\u52a8\u7f16\u5236\u5230\u6210\u679c" : primary.label,
       primary: true,
       disabled: busy || dirty,
     });
@@ -1902,6 +1900,7 @@ export function WritingStagePage({ stage }) {
     unsaved: snapshot.dirty,
   };
   const action = (id) =>
+    id.startsWith("production-") ? id === "production-inspect" ? window.dispatchEvent(new Event("jadera:open-assistant")) : session.productionCommand(id.slice(11)) :
     ["planning-assistant", "manuscript-assistant"].includes(id)
       ? window.dispatchEvent(new Event("jadera:open-assistant"))
       : id === "planning-save"

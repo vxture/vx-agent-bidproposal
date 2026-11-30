@@ -9,8 +9,11 @@ export function ProductionProgress({ detailed = false }) {
   const context = useWritingWorkspace();
   if (!context) return null;
   const { session, snapshot } = context;
+  return <ProductionProgressContent session={session} snapshot={snapshot} detailed={detailed}/>;
+}
+export function ProductionProgressContent({ session, snapshot, detailed = false }) {
   const data = session.production, run = data?.run;
-  if (!data) return null;
+  if (!run) return null;
   const blocked = snapshot.busy || snapshot.dirty, index = stages.findIndex(([id]) => id === run?.phase);
   const current = data.progress?.find((entry) => entry.current);
   const command = (action) => session.productionCommand(action);
@@ -20,7 +23,7 @@ export function ProductionProgress({ detailed = false }) {
   });
   return <Card className={"jadera-tender-progress" + (detailed ? " detailed" : "")} data-production-progress>
     <div className="jadera-tender-progress-heading"><Icon name="sparkle" size="md"/><div><strong>{"\u5c0f\u745c\u00b7\u81ea\u52a8\u7f16\u5236\u5230\u6210\u679c"}</strong></div>{run ? <Badge variant="secondary">{stateNames[run.state]}</Badge> : null}</div>
-    {!run ? <><p>{"\u4e00\u6b21\u6388\u6743\uff0c\u4ece\u62db\u6807\u89e3\u8bfb\u63a8\u8fdb\u5230 Word \u548c PDF\u3002\u8d44\u6599\u7f3a\u53e3\u548c\u4e1a\u52a1\u51b3\u7b56\u4f1a\u8bf7\u4f60\u53c2\u4e0e\u3002"}</p><Button disabled={blocked} onClick={() => command("start")}>{"\u81ea\u52a8\u7f16\u5236\u5230\u6210\u679c"}</Button></> : <>
+    <>
       <ol className="jadera-tender-progress-flow">{stages.map(([id, title], n) => <li key={id} data-state={run.state === "completed" || n < index ? "done" : n === index ? "current" : "pending"}><span>{n + 1}</span><strong>{title}</strong></li>)}</ol>
       <p role="status">{run.message || data.title}</p>
       {current ? <><Progress value={current.completed / Math.max(current.total, 1) * 100} aria-label={data.title}/><p>{current.completed + " / " + current.total + " \u4e2a\u4efb\u52a1\u5df2\u4fdd\u5b58"}</p><p>{current.current.reason || (current.current.driver === "running" ? "AI \u8c03\u7528\u6b63\u5728\u6267\u884c" : current.current.driver === "queued" ? "\u7b49\u5f85\u8c03\u5ea6" : "\u6b63\u5728\u6838\u5bf9\u4efb\u52a1\u72b6\u6001")}</p></> : null}
@@ -31,7 +34,7 @@ export function ProductionProgress({ detailed = false }) {
         {data.files.map((file) => <Button key={file.format} disabled={blocked} onClick={() => download(file)}><Icon name="download" size="sm"/>{file.format.toUpperCase()}</Button>)}
         {!detailed ? <Button variant="ghost" onClick={() => session.runtime.openAssistant?.()}>{"\u67e5\u770b\u8be6\u7ec6\u8fdb\u5c55"}</Button> : null}
       </div>
-    </>}
+    </>
     {session.productionError ? <p role="alert">{session.productionError}</p> : null}
   </Card>;
 }

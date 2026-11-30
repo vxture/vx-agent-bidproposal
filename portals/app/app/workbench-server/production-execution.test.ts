@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { productionScenario, productionSeed, productionCommand, productionCall, driveProduction, productionText } from "../../test-support/production-scenario";
@@ -51,7 +52,7 @@ test("Pause at a real checkpoint survives restart without paid work; explicit re
     assert.equal(done.run!.state, "completed");
     const finalTasks = (await service.runtime.listTaskInstances(pid)).map((task) => task.id);
     assert.ok(tasks.every((id) => finalTasks.includes(id)), "Saved task identities remain available after continuation");
-  } finally { service.close(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+  } finally { service.close(); await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 test("Missing enterprise evidence waits honestly and never starts writing", async () => {
   const root = mkdtempSync(join(tmpdir(), "bid-production-gap-"));
@@ -124,4 +125,30 @@ test("A suspended writing task stops actual execution, survives restart, then re
     assert.deepEqual(retained, service.jobs.list(pid, "bidproposal").filter((job) => retained.some(([id]) => id === job.id)).map((job) => [job.id, job.steps.map((step) => step.taskInstanceId)]));
     assert.equal(service.jobs.get(pid, "bidproposal", writing.id)!.steps[0]!.previousTasks?.length, 1);
   } finally { service.close(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+});
+
+test("A suspended analysis batch uses exact child recovery from the whole-production retry", async () => {
+  const root = mkdtempSync(join(tmpdir(), "bid-production-analysis-retry-"));
+  let restored = false;
+  const service = syntheticRuntime(root, { manuscript: true,
+    layout: async () => ({ docx: Buffer.from("PK control-flow"), pdf: Buffer.from("%PDF- control-flow"), pages: 3, engine: "synthetic" }),
+    transform: (request, output) => {
+      if (!restored && request.capability === "requirement_analysis") throw runtimeFailure(new DOMException("Synthetic analysis outage", "TimeoutError"));
+      return productionText(request, output);
+    },
+  });
+  try {
+    const pid = await productionSeed(service); await productionCommand(service, pid, "start");
+    const held = await driveProduction(service, pid, (view) => ["error", "waiting"].includes(view.run.state));
+    assert.equal(held.run!.phase, "analysis"); assert.equal(held.run!.state, "error");
+    const analysis = service.jobs.list(pid, "bidproposal").find((job) => job.steps.some((step) => step.taskId === "analyze_tender_batch"))!;
+    const count = (await service.runtime.listTaskInstances(pid)).length;
+    await assert.rejects(productionCommand(service, pid, "resume"), { code: "TENDER_RECOVERY_REQUIRED" });
+    assert.equal((await service.runtime.listTaskInstances(pid)).length, count);
+    restored = true; await productionCommand(service, pid, "retry");
+    const done = await driveProduction(service, pid);
+    assert.equal(done.run!.state, "completed"); assert.equal(done.files.length, 2);
+    assert.equal(service.jobs.get(pid, "bidproposal", analysis.id)!.steps[0]!.attempt, 1);
+    assert.equal(service.jobs.list(pid, "bidproposal").filter((job) => job.steps.some((step) => step.taskId === "analyze_tender_batch")).length, 1);
+  } finally { service.close(); await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });

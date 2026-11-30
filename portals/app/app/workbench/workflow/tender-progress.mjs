@@ -29,6 +29,41 @@ export const extractionFlags = {
   "sparse-text-needs-review": "\u53ef\u8bfb\u6587\u5b57\u8f83\u5c11",
   "unmapped-characters": "\u5b58\u5728\u65e0\u6cd5\u8bc6\u522b\u7684\u5b57\u7b26",
 };
+/** Footer and assistant share one action derived from actual failure evidence. */
+export function tenderRequests(data) {
+  const open = (data?.run?.issues || []).filter((issue) => issue.state === "open");
+  const recovery = new Map();
+  for (const issue of open) {
+    if (!["failure", "timeout"].includes(issue.type) || !issue.jobId) continue;
+    const prior = recovery.get(issue.jobId);
+    if (!prior || issue.type === "timeout" || prior.code === "TASK_SUSPENDED" && issue.type === "failure") recovery.set(issue.jobId, issue);
+  }
+  return open.filter((issue) => !["failure", "timeout"].includes(issue.type) || !issue.jobId || recovery.get(issue.jobId) === issue);
+}
+export function canStartProduction(session) {
+  return session.production && !session.production.run &&
+    [session.tender?.run, session.planning?.run, session.manuscript?.run].every((run) => !run || ["completed", "cancelled"].includes(run.state));
+}
+export function activeProductionAction(session) {
+  const run = session.production?.run;
+  if (!run || ["completed", "cancelled"].includes(run.state)) return null;
+  if (run.state === "running") return { action: "pause", label: "\u6682\u505c\u81ea\u52a8\u7f16\u5236" };
+  if (run.state === "paused") return { action: "resume", label: "\u7ee7\u7eed\u81ea\u52a8\u7f16\u5236" };
+  return { action: "inspect", label: "\u5904\u7406\u5f85\u529e" };
+}
+export function tenderPrimaryAction(data) {
+  const run = data?.run, progress = tenderProgress(data);
+  if (!run || ["completed", "cancelled"].includes(run.state)) return { action: "start", label: "\u4ea4\u7ed9\u5c0f\u745c\u81ea\u52a8\u5904\u7406" };
+  if (progress?.timeout) return { action: "inspect", label: "\u67e5\u770b\u8d85\u65f6\u4efb\u52a1" };
+  const issues = tenderRequests(data);
+  const failure = issues.find((issue) => issue.type === "failure" && issue.jobId && issue.choices?.includes("retry-job"));
+  const current = progress?.current;
+  if (failure && !["running", "queued"].includes(current?.driver)) return { action: "recover", label: "\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21", issueId: failure.id };
+  if (failure || ["suspended", "failed", "cancelled"].includes(current?.taskState)) return { action: "inspect", label: "\u67e5\u770b\u6545\u969c\u4efb\u52a1" };
+  if (run.state === "running") return { action: "pause", label: "\u6682\u505c" };
+  if (run.state !== "paused" && issues.length) return { action: "inspect", label: "\u5904\u7406\u5f85\u529e" };
+  return { action: "resume", label: "\u7ee7\u7eed\u81ea\u52a8\u5904\u7406" };
+}
 export function tenderProgress(data) {
   const run = data?.run;
   if (!run) return null;
@@ -93,6 +128,6 @@ export function tenderProgress(data) {
       : run.phase === "relationships" && relations?.total ? { ...relations, label: "\u4e2a\u6761\u6b3e\u6838\u5bf9\u6279\u6b21\u5df2\u5b8c\u6210" }
       : run.phase === "reading" ? { completed: read, total: files.length, label: "\u4efd\u539f\u6587\u5df2\u8bfb\u53d6" }
       : { completed: verified, total: files.length, label: "\u4efd\u4f9d\u636e\u5df2\u5b8c\u6210\u6838\u9a8c" },
-    issues: (run.issues || []).filter((i) => i.state === "open").length,
+    issues: tenderRequests(data).length,
   };
 }

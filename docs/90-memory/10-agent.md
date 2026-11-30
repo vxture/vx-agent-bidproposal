@@ -1,5 +1,44 @@
 # Agent entry point
 
+Current2026-12-01: v0.3.23 is LIVE, PR75 merged to b7e249f4. Protected deploy
+46456230832, image digest9cc5007f9b7cd3a62e3ff98193946a7997acf047cfb91356f31bcfdfcae7e7b9;
+exact-main checks/Sonar and real Linux Writer checks passed. Earlier draft and
+v0.3.22 statements below are historical. Release evidence is batch330s21/340s8.
+
+Active repair on codex/tender-resume-recovery: owner reports Continue runs briefly
+then returns to waiting. Confirmed generic resume skips failed jobs; paused
+explicit retry also failed to restart the goal and clear duplicate incidents.
+Shared primary action now chooses recovery/inspect/ordinary resume from actual
+evidence; generic resume refuses failure, revision-bound explicit retry preserves
+completed tasks and resumes the same job. Old paused records project missing
+incidents read-only. Unstarted production authorization card removed; fresh
+whole-flow start remains in existing action area. No new release authorized.
+Design30 and batch330s22 hold the scope. No source/adoption/config/credential
+change or automatic paid/live retry. Do not spawn agents or change other repos.
+
+Failure diagnosis is separate: default executionGateway wraps pinned RP/C2
+authorization plus actual Atlas turn. Persist only safe plane/code/status/request
+UUID in private encrypted task documents, clear before each new turn; surface
+Chinese classification in progress, never raw errors/tokens/source/URLs. Actual
+HTTP recovery tests now use this same gateway composition, not an injected turn
+that bypasses retention/authorization. Browser still unavailable on2026-12-01;
+the actual live fifth-batch original error is UNKNOWN. Static v0.2.7 comparison
+shows Atlas client unchanged and only brand wording in turn.ts; do not infer
+the entire desktop/Web identity paths are identical. Actual Next DOM recovery
+passes; synthetic upstream never counts as live AI/business or pixel acceptance.
+
+Local verification: full586(433app+146models+7desktop) passes, then final18
+production/UI cases including one new whole-production analysis retry pass.
+That case first failed the old waiting/error classification; explicit retry now
+uses the same child decision and reaches both synthetic download endpoints.
+Final application types and reproducible unsigned desktop package pass. Initial
+parallel run had Windows synchronous cleanup EPERM and expected stale-revision
+test race; asynchronous bounded cleanup and same-intent refresh fixed fixtures,
+without relaxing product409. Focused19 and subsequent full suite pass. Latest
+code is not deployed; do not claim the actual live cause or AI quality is known.
+
+Historical checkpoints follow; newest release/authorization above takes priority.
+
 Current2026-11-30: batch340 extends draftPR75 to owner-authorized automatic
 production through real DOCX/PDF and shared fixed-version DOCX previews. No live
 goal resume or publication. Read340 before continuing. Existing controllers,

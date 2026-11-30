@@ -17,7 +17,7 @@ import {
   checked,
 } from "@bidproposal/workbench/models";
 import { inspectWorkflow } from "@bidproposal/workbench/workflow-status";
-import { tenderMessage } from "./tender-progress.mjs";
+import { tenderMessage, tenderPrimaryAction } from "./tender-progress.mjs";
 
 /** The persistent version layout owns these sessions; React owns every DOM node. */
 export class WritingWorkspaceSession {
@@ -243,6 +243,12 @@ export class WritingWorkspaceSession {
     }
   }
   async tenderCommand(action, input = {}) {
+    if (action === "inspect") { this.runtime.openAssistant?.(); return; }
+    if (action === "recover") {
+      const primary = tenderPrimaryAction(this.tender);
+      if (primary.action !== "recover") { this.runtime.openAssistant?.(); return; }
+      return this.tenderCommand("decision", { issueId: primary.issueId, choice: "retry-job", note: "\u7528\u6237\u660e\u786e\u70b9\u51fb\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21\uff1b\u4fdd\u7559\u5df2\u5b8c\u6210\u7ed3\u679c" });
+    }
     if (this.snapshot.busy) return;
     if (this.snapshot.dirty) {
       this.emit({
@@ -267,6 +273,7 @@ export class WritingWorkspaceSession {
         if (response.status === 409) {
           this.tenderPending = null;
           await this.loadTender();
+          if (["TENDER_RECOVERY_REQUIRED", "TASK_STILL_SETTLING"].includes(response.error?.code)) throw Error(response.error.message);
           throw Error("\u8fdb\u5ea6\u5df2\u66f4\u65b0\uff0c\u5df2\u5237\u65b0\u5de5\u4f5c\u72b6\u6001\u3002\u4f60\u586b\u5199\u7684\u5185\u5bb9\u5df2\u4fdd\u7559\uff0c\u8bf7\u6838\u5bf9\u540e\u91cd\u65b0\u63d0\u4ea4");
         }
         this.tender = checked(response);

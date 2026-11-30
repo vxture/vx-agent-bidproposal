@@ -27,7 +27,7 @@ import {
 } from "../sources/source-reference";
 import { workflowContextFacts } from "./context-facts.mjs";
 import { TenderProgress } from "./tender-progress.jsx";
-import { extractionFlags, tenderMessage } from "./tender-progress.mjs";
+import { extractionFlags, tenderMessage, tenderPrimaryAction, tenderRequests, canStartProduction, activeProductionAction, tenderProgress } from "./tender-progress.mjs";
 
 const words = {
   start: "\u5f00\u59cb\u81ea\u52a8\u5904\u7406",
@@ -97,26 +97,22 @@ const openAssistant = () =>
 export function TenderControls({ session, compact = false }) {
   const run = session.tender?.run,
     busy = session.snapshot.busy;
-  const timedOut = !["cancelled", "completed"].includes(run?.state) && run?.issues?.some((issue) => issue.type === "timeout" && issue.state === "open");
-  const actions =
-    !run || ["completed", "cancelled"].includes(run.state)
-      ? ["start"]
-      : timedOut ? [] : run.state === "running"
-        ? ["pause"]
-        : ["resume"];
+  const primary = tenderPrimaryAction(session.tender);
+  const wholeFlow = canStartProduction(session);
+  const actions = [primary.action];
+  if (activeProductionAction(session)) return null;
   return (
     <div className="jadera-tender-controls">
-      {timedOut ? <Button size="xl" variant="secondary" onClick={openAssistant}>{"\u67e5\u770b\u8d85\u65f6\u4efb\u52a1"}</Button> : null}
       {actions.map((action) => (
         <Button
           key={action}
           size="xl"
           variant={action === "pause" ? "secondary" : "default"}
           disabled={busy}
-          onClick={() => session.tenderCommand(action)}
+          onClick={() => wholeFlow ? session.productionCommand("start") : session.tenderCommand(action)}
         >
           <Icon name={action === "pause" ? "pause" : "sparkle"} size="sm" />
-          {label(action)}
+          {wholeFlow ? "\u81ea\u52a8\u7f16\u5236\u5230\u6210\u679c" : primary.label}
         </Button>
       ))}
       {!compact && run && !["completed", "cancelled"].includes(run.state) ? (
@@ -149,6 +145,15 @@ function RequestCard({ issue, session }) {
   useEffect(() => {
     if (!issue.choices.includes(choice)) setChoice(issue.choices[0] || "");
   }, [issue.choices, choice]);
+  if (issue.jobId && ["failure", "timeout"].includes(issue.type) && issue.choices.includes("retry-job")) {
+    const stopping = issue.type === "timeout" && tenderProgress(session.tender)?.stateKey === "stopping";
+    return <Card className="jadera-tender-request" data-issue={issue.id}>
+      <div className="jadera-tender-request-heading"><Icon name="warning" size="sm"/><strong>{issue.title}</strong></div>
+      <p>{tenderMessage(issue.detail)}</p>
+      <p>{"\u4ec5\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21\uff0c\u53ef\u80fd\u4ea7\u751f\u6a21\u578b\u7528\u91cf\uff1b\u5df2\u4fdd\u5b58\u7ed3\u679c\u4fdd\u7559"}</p>
+      <Button size="xl" disabled={session.snapshot.busy || stopping} onClick={() => session.tenderCommand("decision", { issueId: issue.id, choice: "retry-job", note: "\u7528\u6237\u660e\u786e\u70b9\u51fb\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21\uff1b\u4fdd\u7559\u5df2\u5b8c\u6210\u7ed3\u679c" })}>{stopping ? "\u7b49\u5f85\u4e0a\u4e00\u6279\u505c\u6b62" : "\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21"}</Button>
+    </Card>;
+  }
   return (
     <Card className="jadera-tender-request" data-issue={issue.id}>
       <div className="jadera-tender-request-heading">
@@ -238,7 +243,7 @@ export function TenderAssistant() {
   if (!context?.session.tender) return null;
   const session = context.session,
     run = session.tender.run,
-    issues = run?.issues.filter((i) => i.state === "open") || [];
+    issues = tenderRequests(session.tender);
   return (
     <section
       className="jadera-tender-assistant"

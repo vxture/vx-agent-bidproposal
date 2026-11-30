@@ -65,7 +65,7 @@ for(const recovery of ['timeout','manual-pause'])test(`a suspended Harness task 
     }
     const job=state.progress.files[0].analysis;
     assert.equal(job.current.taskState,'suspended',JSON.stringify(state.progress));
-    assert.equal(state.run.state,'running');assert.equal(job.state,'running');
+    assert.equal(state.run.state,'waiting');assert.equal(job.state,'running');
     assert.equal(job.current.driver,'idle');assert.equal(job.completed,0);assert.equal(job.current.batch,1);
     assert.ok(job.current.updatedAt);assert.ok(calls>1,'the existing bounded kernel retry ran');
     assert.doesNotMatch(JSON.stringify(state.progress),/Private upstream|transport details/);
