@@ -77,3 +77,19 @@ test("a pending real turn reports authorization then calling, and a fresh turn h
   await gateway.turn(request);
   assert.notEqual(traces[0]!.id, traces[3]!.id);
 });
+
+test("gateway retains the observed route and payload count without inferring the selected model", async () => {
+  const traces: import("./execution-trace").ExecutionTrace[] = [];
+  const gateway = executionGateway({ principal: () => principal, diagnostic() {}, trace: (_r, value) => traces.push(value) }, {
+    authorize: async () => tenderAccess.caller,
+    resolver: () => ({ mode: "atlas", turn: async (_input, _capability, _caller, observe) => {
+      observe?.({ phase: "requesting", requestId: "12345678-1234-4234-8234-123456789abc", attempt: 1, endpointCode: "chat/extract", requestBytes: 25903 });
+      return { kind: "content", content: "private result" };
+    } }),
+  });
+  await gateway.turn(request);
+  assert.equal(traces.at(-1)!.capability, "requirement_analysis");
+  assert.equal(traces.at(-1)!.endpointCode, "chat/extract");
+  assert.equal(traces.at(-1)!.requestBytes, 25903);
+  assert.doesNotMatch(JSON.stringify(traces), /private result|deepseek|subjectToken/);
+});

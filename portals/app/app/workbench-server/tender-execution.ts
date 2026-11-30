@@ -7,7 +7,7 @@ import { protectStructuredMatrix } from "@bidproposal/workbench/tender-structure
 import { pendingCheckpoint } from "@vxture/ruyin-core";
 import type { BidRuntime } from "./service";
 import { taskFailureKey } from "./execution-failure";
-import { taskTraceKey } from "./execution-trace";
+import { taskTraceKey, taskStopKey, type TaskStopReason } from "./execution-trace";
 import { versionConfiguration } from "./proposal-configuration";
 import { WorkbenchError, samePrincipal, type Principal } from "./identity";
 import { tenderTaskProgress } from "./tender-task-progress";
@@ -101,7 +101,7 @@ export class TenderWorkflows {
       activity: async (job: Parameters<typeof tenderTaskProgress>[0]) => tenderTaskProgress(
         job, await service.runtime.listTaskInstances(pid), service.tasks,
       )?.current,
-      stopJob: (jobId: string) => this.stopForRetry(pid, jobId),
+      stopJob: (jobId: string) => this.stopForRetry(pid, jobId, "inactivity_timeout"),
       checkpoint: async (
         issue: { taskId: string; jobId: string },
         approve: boolean,
@@ -255,11 +255,11 @@ export class TenderWorkflows {
       const job = this.service.jobs.get(pid, PRODUCT, id);
       if (!job || ["completed", "cancelled"].includes(job.state) || !job.steps.every((step) => allowed.includes(step.taskId))) continue;
       const current = job.steps.find((step) => step.state !== "done"), task = tasks.find((task) => task.id === current?.taskInstanceId);
-      if (task && ["created", "selecting", "executing", "verifying", "finalizing", "suspended"].includes(task.state)) await this.stopForRetry(pid, id);
+      if (task && ["created", "selecting", "executing", "verifying", "finalizing", "suspended"].includes(task.state)) await this.stopForRetry(pid, id, "startup_paused");
       else if (!job.paused && job.state !== "error") await this.service.jobs.control(pid, PRODUCT, id, "pause");
     }
   }
-  private async stopForRetry(pid: string, id: string) {
+  private async stopForRetry(pid: string, id: string, reason: TaskStopReason) {
     let job = this.service.jobs.get(pid, PRODUCT, id);
     if (!job) throw new WorkbenchError(404, "JOB_NOT_FOUND", "Job unavailable");
     if (["completed", "cancelled"].includes(job.state)) return job;
@@ -269,7 +269,7 @@ export class TenderWorkflows {
     if (step?.taskInstanceId) {
       const task = (await this.service.runtime.listTaskInstances(pid)).find((task) => task.id === step.taskInstanceId);
       if (task && !["completed", "failed", "cancelled"].includes(task.state))
-        await this.service.tasks.cancel(pid, task.id);
+        await this.service.stopTask(pid, task.id, reason);
     }
     // Public tick observes a cancelled task as job error; retry never accepts cancelled jobs.
     await this.service.jobs.tick(pid, PRODUCT, id);
@@ -285,7 +285,7 @@ export class TenderWorkflows {
     if (task && (this.service.tasks.isRunning(task.id) || this.service.tasks.isQueued(task.id) ||
         task.state !== "suspended" && !["completed", "failed", "cancelled"].includes(task.state)))
       throw new WorkbenchError(409, "TASK_STILL_SETTLING", "\u4e0a\u4e00\u6279\u4ecd\u5728\u505c\u6b62\u6216\u7b49\u5f85\u786e\u8ba4\uff0c\u8bf7\u5148\u67e5\u770b\u4efb\u52a1\u8bb0\u5f55");
-    const settled = await this.stopForRetry(pid, id);
+    const settled = await this.stopForRetry(pid, id, "explicit_retry");
     if (settled.state === "completed") return settled;
     if (settled.state === "error") return this.service.jobs.control(pid, PRODUCT, id, "retry");
     if (settled.state === "paused" && !settled.cancelRequested) {
@@ -304,8 +304,9 @@ export class TenderWorkflows {
     const tasks = (await this.service.runtime.listTaskInstances(pid)).map((task) => {
       const saved = this.document(pid, taskFailureKey(task.id));
       const trace = this.document(pid, taskTraceKey(task.id));
+      const stop = this.document(pid, taskStopKey(task.id));
       return { ...task, ...(saved ? { executionFailure: JSON.parse(saved.markdown) } : {}),
-        ...(trace ? { executionTrace: JSON.parse(trace.markdown) } : {}) };
+        ...(trace ? { executionTrace: JSON.parse(trace.markdown) } : {}), ...(stop ? { executionStop: JSON.parse(stop.markdown) } : {}) };
     });
     const summarize = (job: (typeof jobs)[number] | undefined) => tenderTaskProgress(job, tasks, this.service.tasks);
     return {
@@ -445,14 +446,14 @@ export class TenderWorkflows {
           const job = this.service.jobs.get(project.id, PRODUCT, id), step = job?.steps.find((step) => step.state !== "done");
           const task = tasks.find((task) => task.id === step?.taskInstanceId);
           if (task && ["created", "selecting", "executing", "verifying", "finalizing", "suspended"].includes(task.state))
-            await this.stopForRetry(project.id, id);
+            await this.stopForRetry(project.id, id, run.issues?.some((issue) => issue.type === "timeout" && issue.state === "open" && issue.jobId === id) ? "inactivity_timeout" : "startup_paused");
         }
       }
       for (const issue of run.issues || []) {
         if (issue.type !== "timeout" || issue.state !== "open") continue;
         const job = this.service.jobs.get(project.id, PRODUCT, issue.jobId);
         if (!job || ["completed", "cancelled"].includes(job.state)) continue;
-        await this.stopForRetry(project.id, job.id);
+        await this.stopForRetry(project.id, job.id, "inactivity_timeout");
       }
     }
   }

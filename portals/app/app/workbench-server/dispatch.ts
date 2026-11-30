@@ -985,7 +985,7 @@ async function tasksRequest(context: ProjectRequest): Promise<Response> {
         return json(task, 202);
       }
       if (rest[2] === "cancel")
-        return json(await service.tasks.cancel(pid, rest[1]), 202);
+        return json(await service.stopTask(pid, rest[1], "user_cancel"), 202);
       if (rest[2] === "decision") {
         const task = (await service.runtime.listTaskInstances(pid)).find(
           (t) => t.id === rest[1],

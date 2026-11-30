@@ -329,3 +329,51 @@ It also exposed progress selection confusing source-verification jobs with
 extraction jobs: both reference the same analysis manifest. Select extraction
 progress only from jobs containing analyze_tender_batch steps; verification keeps
 its own review job. Advancing review must not reset the saved extraction count.
+
+## Live timeout diagnosis (2026-12-01)
+
+Owner supplied the actual retried fifth task ti_5e6270d941134646b71408460836c389:
+turn bf681665 started02:38:43, later turn f8741c2f started02:40:14 and failed
+02:41:45 after90.1s with CALL_TIMEOUT. Owner did not stop it. This proves a real
+retry and client timeout; it does not prove a permission denial or the remote
+provider's cause. Product authorization succeeded before calling; Atlas token
+exchange, request/response and decoding are still folded into that one phase.
+The last call duration alone does not identify the later automatic cancellation.
+
+Add observation at the existing Atlas adapter boundaries: token exchange,
+request sent, response headers received, plus safe generated request UUID and
+actual HTTP status. Propagate this through the existing TurnResolver diagnostic
+callback without changing public routes or model protocol. Preserve UUID/phase
+when a transport or body-read timeout is thrown. Keep the90s call/10s exchange
+limits and existing retry contract; do not extend timeouts or lower batch size
+without actual upstream evidence. Observer failures never affect execution.
+
+Record safe task stop reason and time at existing product-owned cancellation
+paths so automatic inactivity/production failure can be distinguished from an
+explicit retry or restart pause. Do not change those stop rules or infer old
+stop reasons. Expose these safe fields through existing progress/detail only.
+Inspecting a running task opens task history without invoking the verification
+review event, which accepts only pending verification checkpoints. Real business
+review retains that separate event and its checkpoint validation.
+
+## Route and payload correlation (2026-12-01)
+
+The owner verified DeepSeek routes and supplied the operator view showing
+chat/default and chat/extract primary deepseek-v4-flash. Treat that as routing
+evidence; do not keep asking for the same configuration or silently change it.
+The owner now authorizes systematic diagnosis, repair, testing and publication
+while away. Preserve protected release gates and the original project/results.
+
+Retain the actual capability, effective endpointCode and UTF-8 request byte count
+in the existing private execution trace. This distinguishes extraction from its
+independent verification, catches a deployment endpoint override, and measures
+the actual serialized request without logging material. Validate symbolic IDs
+and nonnegative safe integers before projection. Missing old fields stay absent.
+No prompts, tokens, response bodies, endpoint URLs or identity data enter the
+trace. Observations do not change the request, retry, timeout or job activity.
+
+Check the real local HTTP boundary for one bounded extraction snapshot per call,
+matching exactly the saved step context, rather than assuming a healthy simple
+model probe establishes the real batch works. Keep initial 24,000-byte batch
+budgets and completed batches. Actual live AI completion remains an independent
+gate; public liveness and synthetic recovery cannot satisfy it.

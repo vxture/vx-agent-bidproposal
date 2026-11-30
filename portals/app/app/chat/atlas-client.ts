@@ -141,6 +141,21 @@ export const DEFAULT_ENDPOINT_CODE = "chat/default";
 const CALL_TIMEOUT_MS = 90_000;
 const PROBE_TIMEOUT_MS = 10_000;
 
+export type AtlasCallPhase = "exchanging" | "requesting" | "receiving";
+export type AtlasCallObservation = { phase: AtlasCallPhase; requestId: string; attempt: number; status?: number; endpointCode?: string; requestBytes?: number };
+export type AtlasCallObserver = (event: AtlasCallObservation) => void;
+/** Typed correlation only; no provider prose, URL or request body. */
+export class AtlasTransportError extends Error {
+  readonly retryable = true;
+  readonly plane: "identity" | "atlas";
+  readonly code: string;
+  constructor(readonly requestId: string, readonly phase: AtlasCallPhase, aborted = false) {
+    super("The AI transport did not complete within its bounded request");
+    this.plane = phase === "exchanging" ? "identity" : "atlas";
+    this.code = phase === "exchanging" ? aborted ? "TOKEN_EXCHANGE_ABORTED" : "TOKEN_EXCHANGE_TIMEOUT" : aborted ? "CALL_ABORTED" : "CALL_TIMEOUT";
+  }
+}
+
 interface ChatCompletionResponse {
   id: string;
   modelCode: string;
@@ -172,26 +187,31 @@ async function atlasFetch(
   path: string,
   build: (minted: S2SToken) => RequestInit,
   timeoutMs: number,
+  observe?: (phase: AtlasCallPhase, attempt: number, status?: number) => void,
 ): Promise<Response> {
   const url = assertInternalTarget(`${cfg.baseUrl.replace(/\/$/, "")}${path}`);
-  const send = async (): Promise<Response> => {
+  const send = async (attempt: number): Promise<Response> => {
+    observe?.("exchanging", attempt);
     const minted = await mintS2S(ATLAS_AUDIENCE, identity);
     const init = build(minted);
-    return fetch(url, {
+    observe?.("requesting", attempt);
+    const response = await fetch(url, {
       ...init,
       headers: { ...(init.headers ?? {}), authorization: `Bearer ${minted.token}`, accept: "application/json" },
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),
     });
+    observe?.("receiving", attempt, response.status);
+    return response;
   };
 
-  const res = await send();
+  const res = await send(1);
   // A 401 on a token we believed was valid means the cached one is stale (or was
   // revoked). Drop it and try once with a fresh mint before surfacing the error.
   if (res.status !== 401) return res;
   invalidateS2SToken(ATLAS_AUDIENCE, identity);
-  return send();
+  return send(2);
 }
 
 export interface ChatCallOptions {
@@ -207,6 +227,7 @@ export interface ChatCallOptions {
   endpointCode?: string;
   tools?: AtlasTool[];
   toolChoice?: AtlasToolChoice;
+  observe?: AtlasCallObserver;
 }
 
 export async function fetchChatCompletion(
@@ -219,7 +240,13 @@ export async function fetchChatCompletion(
   // Also Atlas's C3 idempotency key, and the only way to correlate this call in
   // its request log - so it is generated here rather than left to the server.
   const requestId = randomUUID();
-
+  let phase: AtlasCallPhase = "exchanging";
+  let requestBytes: number | undefined;
+  const observe = (next: AtlasCallPhase, attempt: number, status?: number) => {
+    phase = next;
+    try { opts.observe?.({ phase, requestId, attempt, endpointCode, ...(requestBytes !== undefined ? { requestBytes } : {}), ...(status ? { status } : {}) }); } catch { /* Observation never changes a call. */ }
+  };
+  try {
   const res = await atlasFetch(
     cfg,
     identity,
@@ -241,10 +268,7 @@ export async function fetchChatCompletion(
           "[atlas] minted token carries no workspace_id: quota will be skipped and usage recorded against no workspace",
         );
       }
-      return {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
+      const body = JSON.stringify({
           endpointCode,
           messages,
           ...(opts.tools?.length ? { tools: opts.tools } : {}),
@@ -252,10 +276,16 @@ export async function fetchChatCompletion(
           ...(tenantId ? { tenantId } : {}),
           taskId: opts.taskId,
           requestId,
-        }),
+        });
+      requestBytes = Buffer.byteLength(body, "utf8");
+      return {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
       };
     },
     CALL_TIMEOUT_MS,
+    observe,
   );
   if (!res.ok) await throwAtlasError(res);
   const raw = (await res.json()) as ChatCompletionResponse;
@@ -290,6 +320,11 @@ export async function fetchChatCompletion(
     finishReason: raw.finishReason,
     requestId: raw.id ?? requestId,
   };
+  } catch (error) {
+    if (error instanceof DOMException && ["TimeoutError", "AbortError"].includes(error.name))
+      throw new AtlasTransportError(requestId, phase, error.name === "AbortError");
+    throw error;
+  }
 }
 
 export interface AtlasModel {

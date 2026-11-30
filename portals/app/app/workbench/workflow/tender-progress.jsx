@@ -39,7 +39,7 @@ export function TenderProgress({ session, detailed = false }) {
           {detailed ? <TaskDiagnostics key={progress.current.taskInstanceId} current={progress.current} /> : null}
         </div> : null}
         {progress.timeout?.timeout?.batch ? <p>{"\u8d85\u65f6\u53d1\u751f\u5728\u7b2c " + progress.timeout.timeout.batch + " \u6279\uff0c\u540e\u7eed\u6279\u6b21\u4fdd\u6301\u6682\u505c"}</p> : null}
-        {inspectTask ? <Button variant="secondary" onClick={() => session.runtime.review(inspectTask)}>{"\u67e5\u770b\u5f53\u524d\u4efb\u52a1"}</Button> : null}
+        {inspectTask ? <Button variant="secondary" onClick={() => session.runtime.inspectTask?.(inspectTask)}>{"\u67e5\u770b\u5f53\u524d\u4efb\u52a1"}</Button> : null}
         <ol className="jadera-tender-progress-flow" aria-label={"\u89e3\u8bfb\u6267\u884c\u6d41\u7a0b"}>
           {progress.steps.map((step, index) => <li key={step.id} data-state={step.state} aria-current={step.state === "current" ? "step" : undefined}><span>{step.state === "done" ? <Icon name="check" size="xs" /> : index + 1}</span><div><strong>{step.title}</strong><p>{step.detail}</p></div></li>)}
         </ol>

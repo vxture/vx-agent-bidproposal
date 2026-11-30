@@ -8,7 +8,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { TransientError } from "@vxture/ruyin-core";
-import { AtlasError } from "../chat/atlas-client";
+import { AtlasError, AtlasTransportError } from "../chat/atlas-client";
 import { S2STokenError } from "../lib/s2s-token";
 import { WorkbenchError } from "./identity";
 import { executionDiagnostic, runtimeFailure } from "./runtime-errors";
@@ -47,4 +47,18 @@ test("direct server execution preserves parking for transient failures without r
     new Error("invalid output"),
   ])
     assert.equal(runtimeFailure(error), error);
+});
+
+test("actual transport timeouts retain UUID and identity-versus-Atlas classification through suspension", () => {
+  const requestId = "12345678-1234-4234-8234-123456789abc";
+  for (const phase of ["exchanging", "requesting", "receiving"] as const) {
+    const error = new AtlasTransportError(requestId, phase), diagnostic = executionDiagnostic(error);
+    assert.equal(diagnostic.plane, phase === "exchanging" ? "identity" : "atlas");
+    assert.equal(diagnostic.code, phase === "exchanging" ? "TOKEN_EXCHANGE_TIMEOUT" : "CALL_TIMEOUT");
+    assert.equal(diagnostic.requestId, requestId); assert.equal(diagnostic.status, undefined, "never invent a gateway HTTP response");
+    const suspended = runtimeFailure(error) as Error;
+    assert.ok(suspended instanceof TransientError); assert.ok(suspended.message.includes(requestId));
+  }
+  assert.equal(executionDiagnostic(new AtlasTransportError(requestId, "exchanging", true)).code, "TOKEN_EXCHANGE_ABORTED");
+  assert.equal(executionDiagnostic(new AtlasTransportError(requestId, "requesting", true)).code, "CALL_ABORTED");
 });

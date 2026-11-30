@@ -1,5 +1,15 @@
 # 70-workplan - Build plan and batch tracker
 
+Current2026-12-01: v0.3.24 LIVE at5ed0c53f, PR76 merged; protected deployment
+46484670336,591 checks/tests plus actual Writer acceptance passed. See330s25-26
+and published release notes. New real fifth-batch evidence is CALL_TIMEOUT90.1s
+after restart, not a permission refusal. Follow-up330s26 separates Atlas phases,
+records stop causes and fixes task inspection versus verification review.
+Owner now authorizes systematic diagnosis/repair/publication while away;
+330s27 adds effective route/capability/payload correlation and real local HTTP
+batch bounds. Actual upstream success remains separate. Earlier unreleased
+PR76 text is historical.
+
 Current2026-12-01: PR75 is merged and v0.3.23 is live at b7e249f4. Batch330s21
 and340s8 record protected deployment and actual Writer evidence. Earlier draft
 and v0.3.22 status paragraphs below are historical.

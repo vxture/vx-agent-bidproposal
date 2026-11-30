@@ -1,6 +1,8 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { AtlasError, fetchChatCompletion, getAtlasClientConfig } from "./atlas-client";
+import { AtlasError, AtlasTransportError, fetchChatCompletion, getAtlasClientConfig, type AtlasCallObservation } from "./atlas-client";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { resetS2STokenCache } from "../lib/s2s-token";
 
 // These pin the parts of the Atlas contract that fail QUIETLY rather than
@@ -204,4 +206,66 @@ test("a 401 re-mints once and retries rather than replaying a stale token", asyn
   assert.equal(out.message.content, "hello");
   assert.equal(atlasCalls, 2, "one retry, not more");
   assert.equal(mints, 2, "the cached token was dropped and re-minted");
+});
+
+test("token-exchange timeout remains distinct from an Atlas request and retains its safe request ID", async () => {
+  const events: AtlasCallObservation[] = [];
+  globalThis.fetch = (async () => { throw new DOMException("Private endpoint/token", "TimeoutError"); }) as typeof fetch;
+  await assert.rejects(fetchChatCompletion(getAtlasClientConfig()!, IDENTITY, MESSAGES, { taskId: TASK_ID, observe: event => events.push(event) }),
+    (error: unknown) => error instanceof AtlasTransportError && error.plane === "identity" && error.code === "TOKEN_EXCHANGE_TIMEOUT" && error.requestId === events[0]!.requestId);
+  assert.deepEqual(events.map(event => event.phase), ["exchanging"]);
+  assert.doesNotMatch(JSON.stringify(events), /Private|token|http/);
+});
+
+for (const partialBody of [false, true]) test(`real HTTP ${partialBody ? "response body" : "response header"} timeout retains Atlas phase and UUID`, async (t) => {
+  const events: AtlasCallObservation[] = [];
+  let receivedId = "", mintCount = 0;
+  const server = createServer(async (req, res) => {
+    const chunks = []; for await (const chunk of req) chunks.push(Buffer.from(chunk));
+    if (req.url === "/oidc/token") {
+      mintCount++; res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ access_token: jwtWith({ tenant_id: TENANT, workspace_id: "workspace-under-test" }), expires_in: 300 })); return;
+    }
+    receivedId = JSON.parse(Buffer.concat(chunks).toString()).requestId;
+    if (partialBody) { res.writeHead(200, { "content-type": "application/json" }); res.flushHeaders(); res.write('{"message":'); }
+    // Intentionally no reply; use the real fetch cancellation and body reader.
+  });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  const base = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
+  const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, "timeout", (ms: number) => realTimeout(ms === 90000 ? 100 : ms));
+  process.env.OIDC_ISSUER = base; globalThis.fetch = realFetch;
+  try {
+    await assert.rejects(fetchChatCompletion({ baseUrl: base }, IDENTITY, MESSAGES, { taskId: TASK_ID, observe: event => events.push(event) }),
+      (error: unknown) => error instanceof AtlasTransportError && error.plane === "atlas" && error.code === "CALL_TIMEOUT" &&
+        error.requestId === receivedId && error.phase === (partialBody ? "receiving" : "requesting"));
+    assert.equal(mintCount, 1); assert.ok(receivedId);
+    assert.deepEqual(events.map(event => event.phase), partialBody ? ["exchanging", "requesting", "receiving"] : ["exchanging", "requesting"]);
+    if (partialBody) assert.equal(events.at(-1)!.status, 200);
+  } finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
+});
+
+test("effective route and UTF-8 payload bytes describe the request actually sent", async () => {
+  const events: AtlasCallObservation[] = [];
+  const calls = stub(OK_RESPONSE);
+  await fetchChatCompletion({ baseUrl: "http://worker-02:3100", endpointCode: "chat/cheap" }, IDENTITY,
+    [{ role: "user", content: "\u8bf7\u6838\u5bf9\u62db\u6807\u539f\u6587" }],
+    { taskId: TASK_ID, endpointCode: "chat/extract", observe: event => events.push(event) });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]!.body.endpointCode, "chat/extract");
+  assert.ok(events.every(event => event.endpointCode === "chat/extract"));
+  assert.equal(events[0]!.requestBytes, undefined, "no payload has been serialized at token exchange");
+  const actualBytes = Buffer.byteLength(JSON.stringify(calls[0]!.body), "utf8");
+  assert.ok(actualBytes > JSON.stringify(calls[0]!.body).length, "count UTF-8 bytes rather than characters");
+  assert.ok(events.filter(event => event.phase !== "exchanging").every(event => event.requestBytes === actualBytes));
+  assert.doesNotMatch(JSON.stringify(events), /\u8bf7\u6838\u5bf9|user-access-token|s3cret/);
+});
+
+test("permission rejection returns its actual status and is never confused with timeout", async () => {
+  const events: AtlasCallObservation[] = [];
+  const calls = stub({ code: "NOT_ENTITLED", message: "Private permission detail", retryable: false }, 403);
+  await assert.rejects(fetchChatCompletion(getAtlasClientConfig()!, IDENTITY, MESSAGES, { taskId: TASK_ID, observe: event => { events.push(event); throw Error("observer failed"); } }),
+    (error: unknown) => error instanceof AtlasError && error.status === 403 && error.envelope.code === "NOT_ENTITLED" && !error.retryable);
+  assert.equal(calls.length, 1); assert.equal(events.at(-1)!.status, 403);
+  assert.deepEqual(events.map(event => event.phase), ["exchanging", "requesting", "receiving"]);
 });

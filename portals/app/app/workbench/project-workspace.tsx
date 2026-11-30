@@ -30,6 +30,7 @@ import {
 } from "@bidproposal/shared/presentation";
 import { SOURCE_OPEN } from "./sources/source-reference";
 import { VersionMaterials } from "./version-materials";
+import { TASK_INSPECT_EVENT } from "./workflow/task-inspection.mjs";
 export function ProjectWorkspace({
   api,
   id,
@@ -71,6 +72,7 @@ export function ProjectWorkspace({
     [operationError, setOperationError] = useState("");
   const [renaming, setRenaming] = useState(false);
   const [refreshRevision, setRefreshRevision] = useState(0);
+  const [inspectedTask, setInspectedTask] = useState("");
   usePageRefresh(() => setRefreshRevision((value) => value + 1));
   useRefreshGuard(operationBusy || renaming);
   const region = useContainerWidth();
@@ -81,10 +83,22 @@ export function ProjectWorkspace({
   );
   useEffect(() => {
     setContextOpen(false);
+    setInspectedTask("");
+  }, [id]);
+  useEffect(() => {
+    const show = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      if (detail?.projectId !== id || !/^[A-Za-z0-9_-]{1,100}$/.test(detail.taskInstanceId || "")) return;
+      setInspectedTask(detail.taskInstanceId); setRightTab("tasks"); setContextOpen(true);
+      setRefreshRevision((value) => value + 1);
+    };
+    window.addEventListener(TASK_INSPECT_EVENT, show);
+    return () => window.removeEventListener(TASK_INSPECT_EVENT, show);
   }, [id]);
   useEffect(() => {
     const show = (event: Event) => {
       if ((event as CustomEvent).detail?.projectId !== id) return;
+      setInspectedTask("");
       setContextOpen(true);
       setRightTab("tasks");
     };
@@ -325,7 +339,9 @@ export function ProjectWorkspace({
           />
           <div className="jadera-context-body">
             <div hidden={rightTab !== "tasks"}>
+              {inspectedTask ? <p className="mb-md break-all text-body-sm text-muted-foreground" data-inspected-task={inspectedTask}>{"\u5f53\u524d\u4efb\u52a1\uff1a" + inspectedTask}</p> : null}
               <ProjectPanel
+                key={id + ":tasks:" + refreshRevision}
                 api={api}
                 id={id}
                 tab="tasks"

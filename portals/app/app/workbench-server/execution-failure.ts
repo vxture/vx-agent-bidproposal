@@ -20,6 +20,8 @@ export function safeTaskFailure(task: Pick<TaskInstanceRecord, "error" | "suspen
         ? "\u672c\u6279\u4efb\u52a1\u7684\u6210\u5458\u6216\u5de5\u4f5c\u533a\u8eab\u4efd\u4e0d\u5339\u914d\uff0c\u8bf7\u6838\u5bf9\u539f\u6388\u6743\u8303\u56f4"
         : ["INCOMPLETE_COMPLETION", "INVALID_COMPLETION", "EMPTY_COMPLETION"].includes(code)
           ? "AI \u8fd4\u56de\u7684\u5185\u5bb9\u4e0d\u5b8c\u6574\u6216\u683c\u5f0f\u65e0\u6548\uff0c\u672c\u6279\u672a\u91c7\u7eb3"
+          : ["TOKEN_EXCHANGE_TIMEOUT", "TOKEN_EXCHANGE_ABORTED"].includes(code)
+            ? "\u6362\u53d6 AI \u670d\u52a1\u4ee4\u724c\u8d85\u65f6\u6216\u8fde\u63a5\u4e2d\u65ad\uff0c\u672c\u6b21\u5c1a\u672a\u53d1\u9001\u6a21\u578b\u8bf7\u6c42"
           : ["CALL_TIMEOUT", "CALL_ABORTED"].includes(code)
             ? "\u672c\u6279 AI \u8c03\u7528\u8d85\u65f6\u6216\u8fde\u63a5\u4e2d\u65ad\uff0c\u672a\u83b7\u5f97\u53ef\u91c7\u7eb3\u7ed3\u679c"
             : code === "RATE_LIMITED" ? "AI \u670d\u52a1\u9650\u6d41\uff0c\u8bf7\u7a0d\u540e\u660e\u786e\u91cd\u8bd5"

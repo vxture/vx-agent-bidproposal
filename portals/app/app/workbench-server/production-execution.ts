@@ -201,7 +201,8 @@ export class ProductionWorkflows {
       await this.service.jobs.control(pid, PRODUCT, job.id, "pause");
       for (const step of job.steps) {
         const task = tasks.find((item) => item.id === step.taskInstanceId);
-        if (task && ["created", "selecting", "executing", "verifying", "finalizing", "suspended"].includes(task.state)) await this.service.tasks.cancel(pid, task.id);
+        if (task && ["created", "selecting", "executing", "verifying", "finalizing", "suspended"].includes(task.state))
+          await this.service.stopTask(pid, task.id, run.state === "error" ? "production_failure" : run.state === "paused" ? "production_pause" : "production_cancel");
       }
       await this.service.jobs.tick(pid, PRODUCT, job.id);
     }
