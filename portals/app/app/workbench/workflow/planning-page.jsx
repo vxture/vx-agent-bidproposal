@@ -26,6 +26,7 @@ import {
 import { budgetOutline, chapterBudget, planningReport } from "@bidproposal/workbench/models";
 import { useWritingWorkspace } from "./provider";
 import { TenderAssistant } from "./tender-page";
+import { ManuscriptAssistant } from "./manuscript-assistant";
 const openAssistant = () => window.dispatchEvent(new Event("jadera:open-assistant"));
 const states = {
   running: "\u6b63\u5728\u89c4\u5212",
@@ -59,6 +60,8 @@ export async function startPlanning(session) {
 export function WorkflowAssistant() {
   const context = useWritingWorkspace();
   if (!context) return null;
+  if (context.session.manuscript && (["chapters","review","export"].includes(context.session.active) ||
+    ["running","waiting","error"].includes(context.session.manuscript.run?.state))) return <ManuscriptAssistant />;
   if (
     context.session.active === "planning" ||
     context.session.planning?.run?.pendingWrite ||

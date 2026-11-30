@@ -368,7 +368,7 @@ export class EvidenceSession {
     if (!r.ok && r.status === 404) return null;
     return checked(r);
   }
-  async load() {
+  async load({readOnly=false}={}) {
     this.selection = checked(await this.bridge.request('GET', '/library-selection'));
     await this.matrix.load();
     const decisions = await this.doc('bid_evidence_decisions');
@@ -389,9 +389,9 @@ export class EvidenceSession {
         this[key] = JSON.parse(d.markdown);
       }
     }
-    return this.sync();
+    return this.sync({readOnly});
   }
-  async sync() {
+  async sync({readOnly=false}={}) {
     this.errors = [];
     this.facts = [];
     this.results = [];
@@ -400,7 +400,8 @@ export class EvidenceSession {
       [this.matchPlan, this.match, parseMatches, 'results'],
     ]) {
       if (!plan) continue;
-      await request.sync();
+      await request.sync({readOnly});
+      if(!request.job) {this.errors.push({phase:target,message:'Saved evidence job unavailable'});continue;}
       for (const step of request.job.steps) {
         if (step.state !== 'done') continue;
         const batch = plan.batches.find((b) => b.id === step.id);

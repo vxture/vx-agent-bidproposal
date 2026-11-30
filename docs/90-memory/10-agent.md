@@ -1,5 +1,10 @@
 # Agent entry point
 
+Current authorization2026-11-30: owner approved W4-W6 continuous implementation,
+testing, protected release and online verification using Qinling phase4.
+Batch320 supersedes the historical do-not-start/do-not-publish notes below.
+Keep the existing product checkout and all business data; no subagents requested.
+
 W3 implementation checkpoint2026-11-30: batch310/code in this checkout. Durable
 planning goal reuses existing jobs and true human outline checkpoints; Xiaoyu
 owns actions/decisions, center shows outline/candidate/budgets/coverage/impact.

@@ -43,6 +43,7 @@ export class WritingWorkspaceSession {
     this.active = "analysis";
     this.tender = null;
     this.planning = null;
+    this.manuscript = null;
   }
   subscribe = (listener) => {
     this.listeners.add(listener);
@@ -50,7 +51,11 @@ export class WritingWorkspaceSession {
   };
   getSnapshot = () => this.snapshot;
   emit(patch = {}) {
-    this.snapshot = { ...this.snapshot, ...patch, revision: this.snapshot.revision + 1 };
+    this.snapshot = {
+      ...this.snapshot,
+      ...patch,
+      revision: this.snapshot.revision + 1,
+    };
     for (const fn of this.listeners) fn();
   }
   changed() {
@@ -73,6 +78,63 @@ export class WritingWorkspaceSession {
     await this.refreshStatus();
     await this.loadTender();
     await this.loadPlanning();
+    await this.loadManuscript();
+  }
+  async loadManuscript() {
+    try {
+      const response = await this.runtime.request(
+        "GET",
+        "/manuscript-execution",
+      );
+      if (response.status === 404) return;
+      const value = checked(response),
+        key = JSON.stringify(value);
+      if (key !== this.manuscriptKey) {
+        this.manuscript = value;
+        this.manuscriptKey = key;
+        this.emit();
+      }
+      this.manuscriptError = "";
+    } catch (error) {
+      this.manuscriptError = error.message;
+    }
+  }
+  async sendManuscript(action, input = {}) {
+    const body = { revision: this.manuscript?.revision || 0, action, ...input };
+    const key = JSON.stringify({ action, ...input });
+    if (this.manuscriptPending?.key !== key)
+      this.manuscriptPending = {
+        key,
+        body: { ...body, requestId: crypto.randomUUID() },
+      };
+    this.manuscript = checked(
+      await this.runtime.request("POST", "/manuscript-execution", {
+        ...this.manuscriptPending.body,
+      }),
+    );
+    this.manuscriptPending = null;
+    if (action === "render") delete this.selection.delivery;
+    await this.loadManuscript();
+  }
+  async manuscriptCommand(action, input = {}) {
+    if (this.snapshot.dirty) {
+      this.emit({ notice: "Save or cancel current edits first" });
+      return;
+    }
+    await this.perform(async () => {
+      if (action === "retry-command") {
+        this.manuscript = checked(
+          await this.runtime.request(
+            "POST",
+            "/manuscript-execution",
+            this.manuscript.run.pendingCommand.input,
+          ),
+        );
+        await this.loadManuscript();
+      } else await this.sendManuscript(action, input);
+      if (["chapters", "review", "export"].includes(this.active))
+        await this.load();
+    });
   }
   async loadPlanning() {
     try {
@@ -96,8 +158,14 @@ export class WritingWorkspaceSession {
     }
   }
   async planningCommand(action, input = {}) {
-    if (this.snapshot.dirty && !["save-outline", "discard-outline"].includes(action)) {
-      this.emit({ notice: "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u76ee\u5f55\u4fee\u6539" });
+    if (
+      this.snapshot.dirty &&
+      !["save-outline", "discard-outline"].includes(action)
+    ) {
+      this.emit({
+        notice:
+          "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u76ee\u5f55\u4fee\u6539",
+      });
       return;
     }
     if (action === "discard-outline") {
@@ -130,7 +198,11 @@ export class WritingWorkspaceSession {
       const response = await this.runtime.request("GET", "/tender-execution");
       if (response.status === 404) return;
       const value = checked(response);
-      const key = JSON.stringify([value.revision, value.matrixRevision, value.basis]);
+      const key = JSON.stringify([
+        value.revision,
+        value.matrixRevision,
+        value.basis,
+      ]);
       if (key !== this.tenderKey) {
         this.tender = value;
         this.tenderKey = key;
@@ -143,11 +215,17 @@ export class WritingWorkspaceSession {
   }
   async tenderCommand(action, input = {}) {
     if (this.snapshot.dirty) {
-      this.emit({ notice: "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u5f53\u524d\u4fee\u6539" });
+      this.emit({
+        notice:
+          "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u5f53\u524d\u4fee\u6539",
+      });
       return;
     }
     await this.perform(async () => {
-      const path = action === "decision" ? "/tender-execution/decision" : "/tender-execution";
+      const path =
+        action === "decision"
+          ? "/tender-execution/decision"
+          : "/tender-execution";
       this.tender = checked(
         await this.runtime.request("POST", path, {
           requestId: crypto.randomUUID(),
@@ -183,7 +261,9 @@ export class WritingWorkspaceSession {
     if (this.snapshot.dirty || this.snapshot.busy) return;
     this.active = stage;
     this.requestedStage = stage;
-    return this.perform(() => this.load(stage), { loading: !this.models[stage] });
+    return this.perform(() => this.load(stage), {
+      loading: !this.models[stage],
+    });
   }
   async perform(fn, { loading = false } = {}) {
     // Serialize explicit actions and reads without silently replaying mutations.
@@ -200,7 +280,9 @@ export class WritingWorkspaceSession {
   }
   async load(stage = this.active) {
     if (this.snapshot.dirty)
-      throw Error("\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u5f53\u524d\u4fee\u6539");
+      throw Error(
+        "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u5f53\u524d\u4fee\u6539",
+      );
     const r = this.runtime;
     if (stage === "planning" && this.planning) {
       await this.loadPlanning();
@@ -239,7 +321,14 @@ export class WritingWorkspaceSession {
         await clarification.load();
         await clarification.check(verification, candidates);
       }
-      this.models.analysis = { reading, batch, results, verification, candidates, clarification };
+      this.models.analysis = {
+        reading,
+        batch,
+        results,
+        verification,
+        candidates,
+        clarification,
+      };
     } else if (stage === "requirements") {
       const matrix = new Requirements(r);
       await matrix.load();
@@ -249,7 +338,12 @@ export class WritingWorkspaceSession {
         plan = new PlanSession(r),
         candidate = new PlanCandidate(r),
         request = new BackgroundRequest(r, "bid_plan_request");
-      await Promise.all([matrix.load(), plan.load(), candidate.load(), request.load()]);
+      await Promise.all([
+        matrix.load(),
+        plan.load(),
+        candidate.load(),
+        request.load(),
+      ]);
       if (request.value && !request.value.applied) {
         if (request.value.reviewMode === "business")
           await syncBusinessPlan(request, plan, candidate, matrix);
@@ -257,13 +351,19 @@ export class WritingWorkspaceSession {
           const job = await request.sync();
           if (job.steps[0]?.state === "done") {
             const result = await request.result(job.steps[0]);
-            if (!result?.verified) throw Error("Planning result did not pass verification");
+            if (!result?.verified)
+              throw Error("Planning result did not pass verification");
             if (
               plan.revision !==
-              request.value.spec.sources.find((s) => s.id === "bid_plan")?.revision
+              request.value.spec.sources.find((s) => s.id === "bid_plan")
+                ?.revision
             )
               throw Error("Plan changed; saved result retained");
-            await candidate.stage(result.content.proposal_generation, plan, matrix);
+            await candidate.stage(
+              result.content.proposal_generation,
+              plan,
+              matrix,
+            );
             request.value.applied = true;
             await request.save();
           }
@@ -278,7 +378,7 @@ export class WritingWorkspaceSession {
       let sourceError = "";
       try {
         await writer.sources();
-        if (writer.value?.jobId) await writer.step();
+        if (!this.manuscript && writer.value?.jobId) await writer.step();
       } catch (error) {
         sourceError = error.message;
       }
@@ -288,11 +388,26 @@ export class WritingWorkspaceSession {
       this.instructionRevision = notes?.revision || 0;
     } else if (stage === "review") {
       const review = new ReviewSession(r);
-      await review.load();
+      await review.load({ readOnly: !!this.manuscript });
       this.models.review = { review };
     } else if (stage === "export") {
       const delivery = new DeliverySession(r);
-      await delivery.load();
+      delivery.selected = this.selection.delivery || null;
+      await delivery.load({ readOnly: !!this.manuscript });
+      if (this.manuscript) {
+        try {
+          this.deliveryReadiness = checked(
+            await r.request(
+              "GET",
+              "/delivery-readiness" +
+                (delivery.selected ? "/" + delivery.selected : ""),
+            ),
+          );
+        } catch (e) {
+          this.deliveryReadinessError = e.message;
+          this.deliveryReadiness = null;
+        }
+      }
       this.models.export = { delivery };
     }
     this.loadedStage = stage;
@@ -309,32 +424,53 @@ export class WritingWorkspaceSession {
       ...(m?.delivery?.jobs || []),
     ];
     return (
-      jobs.some((j) => j && ["queued", "running", "waiting"].includes(j.state)) ||
+      jobs.some(
+        (j) => j && ["queued", "running", "waiting"].includes(j.state),
+      ) ||
       (this.active === "analysis" &&
-        m?.reading?.jobs.some((j) => ["queued", "running"].includes(j.state))) ||
+        m?.reading?.jobs.some((j) =>
+          ["queued", "running"].includes(j.state),
+        )) ||
       (m?.writer?.value &&
         ((!m.writer.value.paused && !m.writer.complete) ||
           m.writer.value.items.some(
             (i) =>
-              ["running", "submitting"].includes(i.state) || i.reviewTaskId || i.reviewAccepted,
+              ["running", "submitting"].includes(i.state) ||
+              i.reviewTaskId ||
+              i.reviewAccepted,
           )))
     );
   }
   async tick() {
     if (this.snapshot.dirty || this.snapshot.busy) return;
-    const before = this.tenderKey + "|" + this.planningKey;
+    const before =
+      this.tenderKey + "|" + this.planningKey + "|" + this.manuscriptKey;
     await this.loadTender();
     await this.loadPlanning();
-    if (before !== this.tenderKey + "|" + this.planningKey) await this.refreshStatus();
+    await this.loadManuscript();
+    if (
+      before !==
+      this.tenderKey + "|" + this.planningKey + "|" + this.manuscriptKey
+    ) {
+      await this.refreshStatus();
+      if (
+        ["chapters", "review", "export"].includes(this.active) &&
+        !this.snapshot.dirty &&
+        !this.snapshot.busy
+      )
+        await this.load();
+    }
     const evidenceActive = [
       this.models.evidence?.extract.job,
       this.models.evidence?.match.job,
-    ].some((job) => job && ["queued", "running", "waiting"].includes(job.state));
+    ].some(
+      (job) => job && ["queued", "running", "waiting"].includes(job.state),
+    );
     if (!this.hasActiveWork() && !evidenceActive) return;
     await this.perform(async () => {
       if (evidenceActive) await this.loadEvidence();
       if (this.active === "chapters") {
-        await this.models.chapters.writer.step();
+        if (!this.manuscript) await this.models.chapters.writer.step();
         await this.load("chapters");
       } else await this.load();
     });
@@ -354,7 +490,10 @@ export class WritingWorkspaceSession {
         "rewrite-evidence",
       ].includes(name)
     ) {
-      this.emit({ notice: "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u5f53\u524d\u4fee\u6539" });
+      this.emit({
+        notice:
+          "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u5f53\u524d\u4fee\u6539",
+      });
       return;
     }
     return this.perform(async () => {
@@ -380,17 +519,25 @@ export class WritingWorkspaceSession {
           this.selection.reading = args[0];
         }
         if (name === "analyze") {
-          const source = reading.jobs.find((j) => j.id === this.selection.reading);
+          const source = reading.jobs.find(
+            (j) => j.id === this.selection.reading,
+          );
           if (!source || source.state !== "completed")
-            throw Error("\u8bf7\u5148\u8bfb\u53d6\u5e76\u4fdd\u5b58\u539f\u6587");
-          if (batch.job && !["completed", "error", "cancelled"].includes(batch.job.state))
+            throw Error(
+              "\u8bf7\u5148\u8bfb\u53d6\u5e76\u4fdd\u5b58\u539f\u6587",
+            );
+          if (
+            batch.job &&
+            !["completed", "error", "cancelled"].includes(batch.job.state)
+          )
             throw Error("\u5f53\u524d\u5df2\u6709\u89e3\u8bfb\u4efb\u52a1");
           const units = [];
           for (let start = 0; start < source.units; start += 3)
             units.push(
               ...(await Promise.all(
-                Array.from({ length: Math.min(3, source.units - start) }, (_, i) =>
-                  reading.unit(source.id, start + i),
+                Array.from(
+                  { length: Math.min(3, source.units - start) },
+                  (_, i) => reading.unit(source.id, start + i),
                 ),
               )),
             );
@@ -405,14 +552,21 @@ export class WritingWorkspaceSession {
             m.results.some((result) => result.error) ||
             m.results.length !== batch.plan.batches.length
           )
-            throw Error("\u8bf7\u5148\u5b8c\u6210\u6240\u6709\u89e3\u8bfb\u6279\u6b21");
-          const source = batch.job.sources.find((s) => s.id.startsWith("bid_analysis_manifest_"));
+            throw Error(
+              "\u8bf7\u5148\u5b8c\u6210\u6240\u6709\u89e3\u8bfb\u6279\u6b21",
+            );
+          const source = batch.job.sources.find((s) =>
+            s.id.startsWith("bid_analysis_manifest_"),
+          );
           await verification.start(args[0], source);
         }
-        if (name === "verification-control") await verification.request.control(args[0]);
-        if (name === "source-decision") await verification.decide(args[0], args[1]);
+        if (name === "verification-control")
+          await verification.request.control(args[0]);
+        if (name === "source-decision")
+          await verification.decide(args[0], args[1]);
         if (name === "clarify") await m.clarification.start(verification);
-        if (name === "clarification-control") await m.clarification.control(args[0]);
+        if (name === "clarification-control")
+          await m.clarification.control(args[0]);
         if (name === "adopt-requirements") {
           const rows = await verification.adoptable(),
             matrix = new Requirements(r);
@@ -470,7 +624,10 @@ export class WritingWorkspaceSession {
                 {
                   id: "outline",
                   taskId: "plan_outline",
-                  context: { id: "bid_plan_context", markdown: JSON.stringify(context) },
+                  context: {
+                    id: "bid_plan_context",
+                    markdown: JSON.stringify(context),
+                  },
                 },
               ],
             },
@@ -481,7 +638,8 @@ export class WritingWorkspaceSession {
         }
         if (name === "confirm") {
           if (candidate.value?.review) {
-            if (candidate.value.review.invalid) throw Error("Candidate is no longer valid");
+            if (candidate.value.review.invalid)
+              throw Error("Candidate is no longer valid");
             r.review(candidate.value.review.taskInstanceId);
             return;
           }
@@ -491,7 +649,9 @@ export class WritingWorkspaceSession {
             const files = checked(await r.request("GET", "/files")).items;
             if (
               !files.some(
-                (f) => f.id === plan.value.template.id && f.hash === plan.value.template.hash,
+                (f) =>
+                  f.id === plan.value.template.id &&
+                  f.hash === plan.value.template.hash,
               )
             )
               throw Error("Selected template unavailable");
@@ -528,26 +688,57 @@ export class WritingWorkspaceSession {
           this.noteEdit = null;
           this.emit({ dirty: false });
         }
-        if (name === "start") {
-          await writer.start();
-          await this.history.mark("chapters");
-          await writer.step();
-        }
-        if (name === "pause") await writer.pause();
-        if (name === "reset") await writer.reset();
-        if (name === "rewrite" || name === "rewrite-evidence") {
-          if (name === "rewrite") await writer.rewrite(args[0], args[1]);
-          else await writer.rewriteWithEvidence(args[0], args[1]);
-          await this.history.mark("chapters");
-          await writer.step();
-        }
-        if (name === "accept") await writer.accept(args[0]);
-        if (name === "discard-candidate") await writer.discard(args[0]);
-        if (name === "retry") await writer.retry(args[0]);
-        if (name === "save-text") {
-          await writer.saveHumanChapter(args[0], args[1], args[2]);
-          this.edit = null;
-          this.emit({ dirty: false });
+        if (this.manuscript) {
+          if (name === "start") await this.sendManuscript("start-writing");
+          if (name === "pause") await this.sendManuscript("pause");
+          if (name === "reset")
+            await this.sendManuscript("update-chapters", {
+              chapterIds: writer.plan.value.outline.map((c) => c.id),
+            });
+          if (name === "rewrite" || name === "rewrite-evidence")
+            await this.sendManuscript("rewrite", {
+              chapterId: args[0],
+              instruction:
+                args[1] ||
+                "Update this chapter using current adopted evidence; preserve correct content.",
+            });
+          if (name === "accept")
+            await this.sendManuscript("accept", { chapterId: args[0] });
+          if (name === "discard-candidate")
+            await this.sendManuscript("reject", { chapterId: args[0] });
+          if (name === "retry")
+            await this.sendManuscript("retry", { chapterId: args[0] });
+          if (name === "save-text") {
+            await this.sendManuscript("save-chapter", {
+              chapterId: args[0],
+              baseBody: args[1],
+              body: args[2],
+            });
+            this.edit = null;
+            this.emit({ dirty: false });
+          }
+        } else {
+          if (name === "start") {
+            await writer.start();
+            await this.history.mark("chapters");
+            await writer.step();
+          }
+          if (name === "pause") await writer.pause();
+          if (name === "reset") await writer.reset();
+          if (name === "rewrite" || name === "rewrite-evidence") {
+            if (name === "rewrite") await writer.rewrite(args[0], args[1]);
+            else await writer.rewriteWithEvidence(args[0], args[1]);
+            await this.history.mark("chapters");
+            await writer.step();
+          }
+          if (name === "accept") await writer.accept(args[0]);
+          if (name === "discard-candidate") await writer.discard(args[0]);
+          if (name === "retry") await writer.retry(args[0]);
+          if (name === "save-text") {
+            await writer.saveHumanChapter(args[0], args[1], args[2]);
+            this.edit = null;
+            this.emit({ dirty: false });
+          }
         }
         if (name === "discard") {
           this.edit = null;
@@ -559,7 +750,21 @@ export class WritingWorkspaceSession {
           if (time) await this.history.mark("chapters", true, false, time);
         }
       }
-      if (stage === "review") {
+      if (stage === "review" && this.manuscript) {
+        if (name === "start") await this.sendManuscript("start-review");
+        if (name === "control") await this.sendManuscript(args[0]);
+        if (name === "decide")
+          await this.sendManuscript("decide-finding", {
+            findingId: args[0],
+            decision: args[1],
+          });
+        if (name === "rewrite")
+          await this.sendManuscript("revise-finding", {
+            findingId:
+              args[1] ||
+              m.review.findings.find((f) => f.chapterId === args[0])?.id,
+          });
+      } else if (stage === "review") {
         if (name === "start") {
           await m.review.start(args[0] || "");
           await this.history.mark("review", false, true);
@@ -578,12 +783,24 @@ export class WritingWorkspaceSession {
       }
       if (stage === "export") {
         if (name === "create") {
-          await m.delivery.create();
-          await this.history.mark("export", false, true, m.delivery.job.createdAt);
+          if (this.manuscript) await this.sendManuscript("render");
+          else await m.delivery.create();
+          if (m.delivery.job)
+            await this.history.mark(
+              "export",
+              false,
+              true,
+              m.delivery.job.createdAt,
+            );
         }
         if (name === "select") {
+          this.selection.delivery = args[0];
           m.delivery.selected = args[0];
-          await m.delivery.sync();
+          await m.delivery.sync({ readOnly: !!this.manuscript });
+          if (this.manuscript)
+            this.deliveryReadiness = checked(
+              await r.request("GET", "/delivery-readiness/" + args[0]),
+            );
           this.emit();
           return;
         }
@@ -599,7 +816,10 @@ export class WritingWorkspaceSession {
   }
   async evidenceAction(name, ...args) {
     if (this.snapshot.dirty) {
-      this.emit({ notice: "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u5f53\u524d\u4fee\u6539" });
+      this.emit({
+        notice:
+          "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u5f53\u524d\u4fee\u6539",
+      });
       return;
     }
     return this.perform(async () => {

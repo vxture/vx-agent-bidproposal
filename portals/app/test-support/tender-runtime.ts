@@ -2,7 +2,10 @@
 import { BidRuntime } from "../app/workbench-server/service";
 import { runtimeContract } from "../app/workbench-server/contract";
 import { EMPTY_ENTITLEMENT } from "../app/entitlement/types";
-import type { WorkbenchAccess, Principal } from "../app/workbench-server/identity";
+import type {
+  WorkbenchAccess,
+  Principal,
+} from "../app/workbench-server/identity";
 export const tenderPrincipal: Principal = {
   sub: "w2-review",
   sessionId: "local-w2-session",
@@ -28,7 +31,17 @@ export const tenderAccess: WorkbenchAccess = {
     quota_pools: [],
   },
 };
-export function syntheticRuntime(root: string, { conflict = false, flags = [] as string[] } = {}) {
+export function syntheticRuntime(
+  root: string,
+  {
+    conflict = false,
+    flags = [] as string[],
+    manuscript = false,
+    layout = undefined as
+      | ConstructorParameters<typeof BidRuntime>[0]["layout"]
+      | undefined,
+  } = {},
+) {
   return new BidRuntime({
     root,
     masterHex: "ac".repeat(32),
@@ -49,34 +62,102 @@ export function syntheticRuntime(root: string, { conflict = false, flags = [] as
         flags,
       });
     },
-    layout: async () => {
-      throw Error("This isolated acceptance runtime does not render documents");
-    },
+    layout:
+      layout ||
+      (async () => {
+        throw Error(
+          "This isolated acceptance runtime does not render documents",
+        );
+      }),
     gateway: {
       turn: async (request) => {
-        if (request.capability.startsWith("verify:")) return { kind: "verdict", passed: true };
-        const context = request.context.find((item) => item.origin.kind === "connector");
+        if (request.capability.startsWith("verify:"))
+          return { kind: "verdict", passed: true };
+        const context = request.context.find(
+          (item) => item.origin.kind === "connector",
+        );
         const input = JSON.parse((context?.content as { text: string }).text);
         let result;
-        if (input.requirements && input.configuration)
+        if (manuscript && input.chapterId && input.chapter) {
+          const markdown =
+            "## " +
+            (input.section?.title || input.chapter.title) +
+            "\n\n" +
+            "Proposed implementation: monitor for 24 hours, assign an on-call role, record checks and verify the result against the tender. " +
+            (input.instruction
+              ? "The revised response addresses the recorded review finding."
+              : "");
+          result =
+            input.draftRevision !== undefined
+              ? {
+                  requestId: input.requestId,
+                  chapterId: input.chapterId,
+                  draftRevision: input.draftRevision,
+                  requirementsRevision: input.requirementsRevision,
+                  planRevision: input.planRevision,
+                  summary: "Current manuscript checked against pinned evidence",
+                  evidenceDigest: input.enterpriseAudit.digest,
+                  coverage: input.requirements.map((r: { id: string }) => ({
+                    requirementId: r.id,
+                    status: "covered",
+                    quote: "24 hours",
+                  })),
+                  findings: input.chapter.markdown.includes("NEEDS_REVISION")
+                    ? [
+                        {
+                          severity: "warning",
+                          category: "quality",
+                          title: "Clarify the implementation",
+                          detail:
+                            "The current text lacks an actionable verification step",
+                          quote: "NEEDS_REVISION",
+                          requirementIds: input.requirements.map(
+                            (r: { id: string }) => r.id,
+                          ),
+                          suggestion: "Add a measurable verification step",
+                          evidenceIds: [],
+                          relatedChapterIds: [],
+                        },
+                      ]
+                    : [],
+                }
+              : {
+                  requestId: input.requestId,
+                  chapterId: input.chapterId,
+                  planRevision: input.planRevision,
+                  requirementsRevision: input.requirementsRevision,
+                  markdown,
+                  summary: "Bounded section completed",
+                  materialGaps: [],
+                  coveredRequirementIds: input.chapter.requirementIds,
+                  evidenceDigest: input.enterpriseEvidence.digest,
+                  usedEvidence: [],
+                };
+        } else if (input.requirements && input.configuration)
           result = {
             requirementsRevision: input.requirementsRevision,
             summary: "Source-based outline with allocated section budgets",
-            chapters: input.requirements.map((r: { id: string; text: string }, i: number) => ({
-              ...(input.existingChapters?.find(
-                (c: { requirementIds: string[] }) =>
-                  c.requirementIds.length === 1 && c.requirementIds[0] === r.id,
-              )?.id
-                ? {
-                    id: input.existingChapters.find(
-                      (c: { requirementIds: string[] }) => c.requirementIds[0] === r.id,
-                    ).id,
-                  }
-                : {}),
-              title: /[\u4e00-\u9fff]/.test(r.text) ? r.text.slice(0, 40) : "Response " + (i + 1),
-              purpose: r.text,
-              requirementIds: [r.id],
-            })),
+            chapters: input.requirements.map(
+              (r: { id: string; text: string }, i: number) => ({
+                ...(input.existingChapters?.find(
+                  (c: { requirementIds: string[] }) =>
+                    c.requirementIds.length === 1 &&
+                    c.requirementIds[0] === r.id,
+                )?.id
+                  ? {
+                      id: input.existingChapters.find(
+                        (c: { requirementIds: string[] }) =>
+                          c.requirementIds[0] === r.id,
+                      ).id,
+                    }
+                  : {}),
+                title: /[\u4e00-\u9fff]/.test(r.text)
+                  ? r.text.slice(0, 40)
+                  : "Response " + (i + 1),
+                purpose: r.text,
+                requirementIds: [r.id],
+              }),
+            ),
           };
         if (input.runId && input.segments)
           result = {
@@ -84,7 +165,9 @@ export function syntheticRuntime(root: string, { conflict = false, flags = [] as
             readingId: input.readingId,
             sourceHash: input.sourceHash,
             batchId: input.batchId,
-            processedSegmentIds: input.segments.map((s: { id: string }) => s.id),
+            processedSegmentIds: input.segments.map(
+              (s: { id: string }) => s.id,
+            ),
             requirements: input.segments
               .filter((s: { text?: string }) => s.text?.trim())
               .map((s: { id: string; text: string }) => ({

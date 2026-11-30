@@ -41,10 +41,11 @@ export class BackgroundRequest {
     await this.save();
     return this.sync();
   }
-  async sync() {
+  async sync({ readOnly = false } = {}) {
     if (!this.value) return null;
     const spec = this.value.spec;
     let r = await this.bridge.request('GET', '/jobs/' + spec.id);
+    if (r.status === 404 && readOnly) return null;
     if (r.status === 404) r = await this.bridge.request('POST', '/jobs', spec);
     this.job = checked(r);
     return this.job;

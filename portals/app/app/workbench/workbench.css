@@ -364,6 +364,10 @@
 .jadera-tender-assistant-heading,.jadera-tender-request-heading { display:flex; align-items:center; gap:var(--space-sm); }
 .jadera-tender-assistant-heading svg { color:var(--primary-text); flex:none; }
 .jadera-tender-assistant > p { margin:0; color:var(--muted-foreground); line-height:1.7; }
+.jadera-manuscript-decision { display:flex; flex-direction:column; gap:var(--space-md); padding:var(--space-lg); border:1px solid var(--border); border-radius:var(--radius-lg); background:var(--card); }
+.jadera-manuscript-decision p { margin:0; line-height:1.7; }
+.jadera-delivery-checks { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:var(--space-sm); margin-block:var(--space-lg); }
+.jadera-delivery-checks > button { justify-content:space-between; min-height:40px; padding-inline:var(--space-md); }
 .jadera-tender-requests { display:flex; flex-direction:column; gap:var(--space-md); }
 .jadera-tender-request { padding:var(--space-lg); gap:var(--space-sm); min-width:0; }
 .jadera-tender-request p { margin:0; line-height:1.65; overflow-wrap:anywhere; }

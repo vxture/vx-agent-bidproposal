@@ -93,8 +93,8 @@ export async function inspectWorkflow(runtime) {
     const job = await audit.sync();
     review.stale = audit.stale || !chapters.valid;
     review.reportReady = job?.state === 'completed' && job.steps.length > 0 && audit.reports.length === job.steps.length && !audit.reports.some((r) => r.error);
-    review.count = audit.findings.filter((f) => audit.decisions[f.id]?.state !== 'dismissed').length;
-    review.valid = review.reportReady && !review.stale && review.count === 0;
+    review.count = audit.openFindings.length + audit.readiness.uncovered.length;
+    review.valid = review.reportReady && !review.stale && audit.readiness.passed;
   });
   review.state = review.stale || (review.reportReady && review.count) ? 'blocked' : review.valid ? 'complete' : reviewValue ? 'active' : 'pending';
   review.reason = review.stale ? '\u6b63\u6587\u6216\u4f9d\u636e\u5df2\u53d8\u5316\uff0c\u62a5\u544a\u9700\u66f4\u65b0' : review.reportReady ? (review.count ? '\u62a5\u544a\u5df2\u751f\u6210\uff0c\u95ee\u9898\u5f85\u5904\u7406' : '\u62a5\u544a\u6709\u6548\uff0c\u65e0\u5f85\u5904\u7406\u95ee\u9898') : '\u5ba1\u6838\u62a5\u544a\u5f85\u751f\u6210';

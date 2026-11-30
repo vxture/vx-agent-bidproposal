@@ -19,7 +19,11 @@ import {
   TableCell,
   Textarea,
 } from "@vxture/design-system";
-import { WorkflowStage, MarkdownViewer, PdfViewer } from "@bidproposal/shared/presentation";
+import {
+  WorkflowStage,
+  MarkdownViewer,
+  PdfViewer,
+} from "@bidproposal/shared/presentation";
 import { useWritingWorkspace } from "./provider";
 import { writingPath } from "./routes";
 import { useRouter } from "next/navigation";
@@ -53,7 +57,8 @@ const stateLabel = {
 export function Field({ label, children }) {
   const id = useId();
   const control =
-    React.isValidElement(children) && [Input, Textarea, NativeSelect].includes(children.type);
+    React.isValidElement(children) &&
+    [Input, Textarea, NativeSelect].includes(children.type);
   return (
     <div className="jadera-writing-field">
       <Label htmlFor={control ? id : undefined}>{label}</Label>
@@ -64,9 +69,14 @@ export function Field({ label, children }) {
 export function Block({ title, action, children }) {
   return (
     <Card
-      className={"jadera-writing-block" + (!title && action ? " jadera-writing-block-summary" : "")}
+      className={
+        "jadera-writing-block" +
+        (!title && action ? " jadera-writing-block-summary" : "")
+      }
     >
-      {title ? <SectionHeader title={title} divider={false} action={action} /> : null}
+      {title ? (
+        <SectionHeader title={title} divider={false} action={action} />
+      ) : null}
       <div>{children}</div>
       {!title && action ? action : null}
     </Card>
@@ -78,7 +88,8 @@ function Job({ job, onReview }) {
     <div className="jadera-writing-job">
       <Badge variant="secondary">{stateLabel[job.state] || job.state}</Badge>
       <span>
-        {job.steps?.filter((s) => s.state === "done").length || 0}/{job.steps?.length || 0}
+        {job.steps?.filter((s) => s.state === "done").length || 0}/
+        {job.steps?.length || 0}
       </span>
       {job.error && <span role="alert">{job.error}</span>}
       {job.steps
@@ -97,8 +108,14 @@ function Job({ job, onReview }) {
   );
 }
 function JobControls({ job, onControl, busy }) {
-  if (!job || job.state === "completed" || job.state === "cancelled") return null;
-  const kinds = job.state === "error" ? ["retry"] : job.state === "paused" ? ["resume"] : ["pause"];
+  if (!job || job.state === "completed" || job.state === "cancelled")
+    return null;
+  const kinds =
+    job.state === "error"
+      ? ["retry"]
+      : job.state === "paused"
+        ? ["resume"]
+        : ["pause"];
   return (
     <div className="jadera-writing-inline">
       {kinds.map((kind) => (
@@ -109,7 +126,13 @@ function JobControls({ job, onControl, busy }) {
           disabled={busy}
           onClick={() => onControl(kind)}
         >
-          {{ pause: "\u6682\u505c", resume: "\u7ee7\u7eed", retry: "\u91cd\u8bd5" }[kind]}
+          {
+            {
+              pause: "\u6682\u505c",
+              resume: "\u7ee7\u7eed",
+              retry: "\u91cd\u8bd5",
+            }[kind]
+          }
         </Button>
       ))}
     </div>
@@ -160,7 +183,9 @@ function ReadingUnit({ model, readingId, index }) {
                 {table.rows.map((row, j) => (
                   <TableRow key={j}>
                     {row.map((cell, k) => (
-                      <TableCell key={k}>{cell ?? "\u5408\u5e76\u4f4d\u7f6e"}</TableCell>
+                      <TableCell key={k}>
+                        {cell ?? "\u5408\u5e76\u4f4d\u7f6e"}
+                      </TableCell>
                     ))}
                   </TableRow>
                 ))}
@@ -190,7 +215,8 @@ function ReadingUnit({ model, readingId, index }) {
   );
 }
 function Analysis({ session, model }) {
-  const { reading, batch, verification, candidates, results, clarification } = model;
+  const { reading, batch, verification, candidates, results, clarification } =
+    model;
   const [file, setFile] = useState(reading.files[0]?.id || ""),
     [view, setView] = useState(false),
     [scope, setScope] = useState(""),
@@ -200,7 +226,9 @@ function Analysis({ session, model }) {
     [candidateQuote, setCandidateQuote] = useState(""),
     [candidateScope, setCandidateScope] = useState("target"),
     [disposition, setDisposition] = useState("resolved");
-  const selectedReading = reading.jobs.find((j) => j.id === session.selection.reading);
+  const selectedReading = reading.jobs.find(
+    (j) => j.id === session.selection.reading,
+  );
   const action = (name, ...args) => session.action(name, ...args);
   const pick = (row) => {
     setSelected(row);
@@ -215,7 +243,10 @@ function Analysis({ session, model }) {
       <Block title={"\u62db\u6807\u539f\u6587"}>
         <div className="jadera-writing-fields">
           <Field label={"\u62db\u6807\u8d44\u6599"}>
-            <NativeSelect value={file} onChange={(e) => setFile(e.target.value)}>
+            <NativeSelect
+              value={file}
+              onChange={(e) => setFile(e.target.value)}
+            >
               <option value="">{"\u9009\u62e9\u539f\u4ef6"}</option>
               {reading.files.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -285,7 +316,9 @@ function Analysis({ session, model }) {
         </div>
         {results.map((result) => (
           <p key={result.batchId}>
-            {result.batchId + " \u00b7 " + (result.error || "\u5df2\u4fdd\u5b58")}
+            {result.batchId +
+              " \u00b7 " +
+              (result.error || "\u5df2\u4fdd\u5b58")}
           </p>
         ))}
       </Block>
@@ -313,7 +346,10 @@ function Analysis({ session, model }) {
               {"\u63a5\u5165\u5df2\u6838\u9a8c\u9700\u6c42"}
             </Button>
           </div>
-          <Job job={verification.request.job} onReview={session.runtime.review} />
+          <Job
+            job={verification.request.job}
+            onReview={session.runtime.review}
+          />
           <JobControls
             job={verification.request.job}
             busy={session.snapshot.busy}
@@ -328,7 +364,9 @@ function Analysis({ session, model }) {
                 onClick={() => pick(row)}
               >
                 <span>{row.text}</span>
-                <Badge variant="secondary">{stateLabel[row.status] || row.status}</Badge>
+                <Badge variant="secondary">
+                  {stateLabel[row.status] || row.status}
+                </Badge>
               </Button>
             ))}
           </div>
@@ -348,7 +386,10 @@ function Analysis({ session, model }) {
             </Button>
           }
         >
-          <Job job={clarification.request.job} onReview={session.runtime.review} />
+          <Job
+            job={clarification.request.job}
+            onReview={session.runtime.review}
+          />
           <JobControls
             job={clarification.request.job}
             busy={session.snapshot.busy}
@@ -356,7 +397,9 @@ function Analysis({ session, model }) {
           />
           {clarification.stale ? (
             <p role="status">
-              {"\u4f9d\u636e\u5df2\u53d8\u66f4\uff0c\u5f53\u524d\u4e3a\u5386\u53f2\u8349\u7a3f"}
+              {
+                "\u4f9d\u636e\u5df2\u53d8\u66f4\uff0c\u5f53\u524d\u4e3a\u5386\u53f2\u8349\u7a3f"
+              }
             </p>
           ) : null}
           {clarification.errors.map((error, i) => (
@@ -421,7 +464,10 @@ function Analysis({ session, model }) {
         {selected ? (
           <>
             <Field label={"\u9700\u6c42\u5185\u5bb9"}>
-              <Textarea value={candidateText} onChange={(e) => setCandidateText(e.target.value)} />
+              <Textarea
+                value={candidateText}
+                onChange={(e) => setCandidateText(e.target.value)}
+              />
             </Field>
             <Field label={"\u4f9d\u636e\u539f\u6587"}>
               <Textarea
@@ -441,16 +487,29 @@ function Analysis({ session, model }) {
               </NativeSelect>
             </Field>
             <Field label={"\u590d\u6838\u8bf4\u660e"}>
-              <Textarea maxLength={1600} value={note} onChange={(e) => setNote(e.target.value)} />
+              <Textarea
+                maxLength={1600}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
             </Field>
             <Field label={"\u5904\u7f6e\u7ed3\u8bba"}>
-              <NativeSelect value={disposition} onChange={(e) => setDisposition(e.target.value)}>
+              <NativeSelect
+                value={disposition}
+                onChange={(e) => setDisposition(e.target.value)}
+              >
                 <option value="resolved">{"\u5df2\u89e3\u51b3"}</option>
-                <option value="clarification">{"\u9700\u4e66\u9762\u6f84\u6e05"}</option>
+                <option value="clarification">
+                  {"\u9700\u4e66\u9762\u6f84\u6e05"}
+                </option>
                 <option value="recorded">{"\u4fdd\u7559\u7591\u70b9"}</option>
               </NativeSelect>
             </Field>
-            <ReadingUnit model={reading} readingId={batch.plan.readingId} index={selected.unit} />
+            <ReadingUnit
+              model={reading}
+              readingId={batch.plan.readingId}
+              index={selected.unit}
+            />
           </>
         ) : null}
       </Drawer>
@@ -467,7 +526,8 @@ function RequirementsPanel({ session, model }) {
   const selected = matrix.rows.find((row) => row.id === selectedId),
     rows = matrix.rows.filter(
       (row) =>
-        (filter === "all" || (filter === "pending" ? !row.confirmed : row.category === filter)) &&
+        (filter === "all" ||
+          (filter === "pending" ? !row.confirmed : row.category === filter)) &&
         [row.text, row.quote, row.location].join(" ").includes(search),
     );
   const edit = (key, value) => {
@@ -538,7 +598,10 @@ function RequirementsPanel({ session, model }) {
                     : "\u5f85\u786e\u8ba4"}
               </TableCell>
               <TableCell>
-                <Button variant="secondary" onClick={() => setSelectedId(row.id)}>
+                <Button
+                  variant="secondary"
+                  onClick={() => setSelectedId(row.id)}
+                >
                   {"\u67e5\u770b"}
                 </Button>
               </TableCell>
@@ -547,7 +610,11 @@ function RequirementsPanel({ session, model }) {
         </TableBody>
       </Table>
       <div className="jadera-writing-inline">
-        <Button variant="secondary" disabled={!page} onClick={() => setPage(page - 1)}>
+        <Button
+          variant="secondary"
+          disabled={!page}
+          onClick={() => setPage(page - 1)}
+        >
           {"\u4e0a\u4e00\u9875"}
         </Button>
         <span>
@@ -616,8 +683,12 @@ function RequirementsPanel({ session, model }) {
                 <Button
                   size="xl"
                   variant="secondary"
-                  disabled={session.snapshot.busy || reviewNote.trim().length < 4}
-                  onClick={() => session.action("manual-review", selected.id, reviewNote)}
+                  disabled={
+                    session.snapshot.busy || reviewNote.trim().length < 4
+                  }
+                  onClick={() =>
+                    session.action("manual-review", selected.id, reviewNote)
+                  }
                 >
                   {"\u4fdd\u5b58\u6765\u6e90\u590d\u6838"}
                 </Button>
@@ -644,7 +715,11 @@ function Planning({ session, model }) {
     <>
       <Block
         action={
-          <Button size="xl" variant="secondary" onClick={() => session.runtime.configure()}>
+          <Button
+            size="xl"
+            variant="secondary"
+            onClick={() => session.runtime.configure()}
+          >
             {"\u7f16\u8f91\u7248\u672c\u914d\u7f6e"}
           </Button>
         }
@@ -687,7 +762,9 @@ function Planning({ session, model }) {
                   {i + 1 + ". " + row.title}
                 </Button>
                 <div className="jadera-writing-inline">
-                  <span>{row.requirementIds.length + " \u9879\u9700\u6c42"}</span>
+                  <span>
+                    {row.requirementIds.length + " \u9879\u9700\u6c42"}
+                  </span>
                   <Button
                     variant="ghost"
                     disabled={!i}
@@ -723,7 +800,10 @@ function Planning({ session, model }) {
               ))}
             </ol>
           ) : (
-            <EmptyState icon="tree-structure" title={"\u6682\u65e0\u5019\u9009\u76ee\u5f55"} />
+            <EmptyState
+              icon="tree-structure"
+              title={"\u6682\u65e0\u5019\u9009\u76ee\u5f55"}
+            />
           )}
         </Block>
       </div>
@@ -803,8 +883,10 @@ function ChapterEditor({ value, onChange }) {
     void import("@bidproposal/workbench/editor")
       .then(({ createChapterEditor }) => {
         if (!disposed)
-          instance.current = createChapterEditor(element.current, value, (text) =>
-            change.current(text),
+          instance.current = createChapterEditor(
+            element.current,
+            value,
+            (text) => change.current(text),
           );
       })
       .catch((error) => {
@@ -863,7 +945,9 @@ function Chapters({ session, model }) {
     [history, setHistory] = useState(null),
     [evidence, setEvidence] = useState(null);
   const rows = writer.value?.items || writer.plan?.value.outline || [],
-    currentId = rows.some((row) => row.id === selected) ? selected : rows[0]?.id,
+    currentId = rows.some((row) => row.id === selected)
+      ? selected
+      : rows[0]?.id,
     item = writer.value?.items.find((row) => row.id === currentId),
     chapter = writer.draft?.chapters.find((row) => row.id === currentId),
     edit = session.edit?.chapterId === currentId ? session.edit : null,
@@ -878,12 +962,14 @@ function Chapters({ session, model }) {
   const choose = (id) => {
     if (session.snapshot.dirty) {
       session.emit({
-        notice: "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u6b63\u6587\u4fee\u6539",
+        notice:
+          "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u6b63\u6587\u4fee\u6539",
       });
       return;
     }
     setSelected(id);
     session.selection.chapter = id;
+    session.emit();
     setHistory(null);
     setEvidence(null);
   };
@@ -891,7 +977,10 @@ function Chapters({ session, model }) {
     <>
       {sourceError ? <p role="status">{sourceError}</p> : null}
       <div className="jadera-writing-editor-layout">
-        <nav aria-label={"\u7ae0\u8282\u76ee\u5f55"} className="jadera-writing-chapters">
+        <nav
+          aria-label={"\u7ae0\u8282\u76ee\u5f55"}
+          className="jadera-writing-chapters"
+        >
           {rows.map((row, i) => (
             <Button
               key={row.id}
@@ -912,9 +1001,17 @@ function Chapters({ session, model }) {
                 <Button
                   size="xl"
                   variant="secondary"
-                  disabled={!chapter || !item || !!sourceError}
+                  disabled={
+                    !chapter ||
+                    (!item && !session.manuscript) ||
+                    session.snapshot.busy
+                  }
                   onClick={() => {
-                    session.edit = { chapterId: currentId, base: chapter.body, text: chapter.body };
+                    session.edit = {
+                      chapterId: currentId,
+                      base: chapter.body,
+                      text: chapter.body,
+                    };
                     session.changed();
                   }}
                 >
@@ -927,10 +1024,15 @@ function Chapters({ session, model }) {
                   onClick={() => {
                     const quote = window.getSelection()?.toString();
                     if (!quote?.trim()) {
-                      session.emit({ notice: "\u8bf7\u5148\u9009\u4e2d\u6b63\u6587\u6587\u5b57" });
+                      session.emit({
+                        notice:
+                          "\u8bf7\u5148\u9009\u4e2d\u6b63\u6587\u6587\u5b57",
+                      });
                       return;
                     }
-                    setInstruction("\u8bf7\u4fee\u6539\uff1a\n" + quote.slice(0, 3000));
+                    setInstruction(
+                      "\u8bf7\u4fee\u6539\uff1a\n" + quote.slice(0, 3000),
+                    );
                     setDetail(true);
                   }}
                 >
@@ -942,7 +1044,12 @@ function Chapters({ session, model }) {
                 <Button
                   size="xl"
                   onClick={async () => {
-                    await session.action("save-text", currentId, edit.base, edit.text);
+                    await session.action(
+                      "save-text",
+                      currentId,
+                      edit.base,
+                      edit.text,
+                    );
                     if (!session.snapshot.dirty) {
                       session.edit = null;
                       session.emit();
@@ -973,10 +1080,51 @@ function Chapters({ session, model }) {
               }}
             />
           ) : chapter ? (
-            <MarkdownViewer text={history?.body ?? chapter.body} />
+            <>
+              {history ? (
+                <div className="jadera-writing-inline">
+                  <Badge variant="secondary">
+                    {"\u5386\u53f2\u6b63\u6587"}
+                  </Badge>
+                  <Button
+                    variant="secondary"
+                    disabled={session.snapshot.busy}
+                    onClick={() =>
+                      session.manuscriptCommand("restore-chapter", {
+                        chapterId: currentId,
+                        historyId: history.id,
+                        baseBody: chapter.body,
+                      })
+                    }
+                  >
+                    {"\u6062\u590d\u6b64\u7a3f"}
+                  </Button>
+                </div>
+              ) : null}
+              <MarkdownViewer text={history?.body ?? chapter.body} />
+            </>
           ) : (
-            <EmptyState icon="edit" title={"\u5c1a\u65e0\u5df2\u4fdd\u5b58\u6b63\u6587"} />
+            <EmptyState
+              icon="edit"
+              title={"\u5c1a\u65e0\u5df2\u4fdd\u5b58\u6b63\u6587"}
+            />
           )}
+          {item?.checkpoints?.map((section) => (
+            <Block key={section.taskId} title={section.title}>
+              <Badge variant="secondary">
+                {"\u5f85\u786e\u8ba4\u5206\u8282"}
+              </Badge>
+              <MarkdownViewer text={section.candidate.markdown} />
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  window.dispatchEvent(new Event("jadera:open-assistant"))
+                }
+              >
+                {"\u5728\u5c0f\u745c\u4e2d\u786e\u8ba4"}
+              </Button>
+            </Block>
+          ))}
           {item?.candidate ? (
             <Block title={"\u5019\u9009\u7a3f"}>
               <MarkdownViewer text={item.candidate.markdown} />
@@ -984,9 +1132,15 @@ function Chapters({ session, model }) {
                 <Button
                   size="xl"
                   disabled={!!sourceError}
-                  onClick={() => session.action("accept", currentId)}
+                  onClick={() =>
+                    session.manuscript
+                      ? window.dispatchEvent(new Event("jadera:open-assistant"))
+                      : session.action("accept", currentId)
+                  }
                 >
-                  {"\u786e\u8ba4\u91c7\u7eb3"}
+                  {session.manuscript
+                    ? "\u5728\u5c0f\u745c\u4e2d\u786e\u8ba4"
+                    : "\u786e\u8ba4\u91c7\u7eb3"}
                 </Button>
                 <Button
                   size="xl"
@@ -999,7 +1153,11 @@ function Chapters({ session, model }) {
             </Block>
           ) : null}
           <div className="jadera-writing-inline">
-            <Button size="xl" variant="secondary" onClick={() => setDetail(true)}>
+            <Button
+              size="xl"
+              variant="secondary"
+              onClick={() => setDetail(true)}
+            >
               {"\u672c\u7ae0\u4efb\u52a1\u4e0e\u4f9d\u636e"}
             </Button>
             <NativeSelect
@@ -1011,7 +1169,11 @@ function Chapters({ session, model }) {
                   return;
                 }
                 const doc = await session.optional(e.target.value);
-                if (doc) setHistory({ ...JSON.parse(doc.markdown), id: e.target.value });
+                if (doc)
+                  setHistory({
+                    ...JSON.parse(doc.markdown),
+                    id: e.target.value,
+                  });
               }}
             >
               <option value="">{"\u5f53\u524d\u6b63\u6587"}</option>
@@ -1036,7 +1198,9 @@ function Chapters({ session, model }) {
               size="xl"
               variant="secondary"
               disabled={session.snapshot.busy || !session.noteEdit}
-              onClick={() => session.action("save-instruction", currentId, instruction)}
+              onClick={() =>
+                session.action("save-instruction", currentId, instruction)
+              }
             >
               {t.save}
             </Button>
@@ -1061,7 +1225,9 @@ function Chapters({ session, model }) {
               size="xl"
               variant="secondary"
               disabled={!!sourceError || session.snapshot.busy || !currentId}
-              onClick={() => session.action("rewrite-evidence", currentId, instruction)}
+              onClick={() =>
+                session.action("rewrite-evidence", currentId, instruction)
+              }
             >
               {"\u6309\u6700\u65b0\u4f9d\u636e\u91cd\u5199"}
             </Button>
@@ -1077,7 +1243,10 @@ function Chapters({ session, model }) {
         </Field>
         {item?.error ? <p role="alert">{item.error}</p> : null}
         {item?.reviewTaskId ? (
-          <Button size="xl" onClick={() => session.runtime.review(item.reviewTaskId)}>
+          <Button
+            size="xl"
+            onClick={() => session.runtime.review(item.reviewTaskId)}
+          >
             {"\u5904\u7406\u5019\u9009\u786e\u8ba4"}
           </Button>
         ) : null}
@@ -1110,11 +1279,33 @@ function Chapters({ session, model }) {
 }
 function Review({ session, model }) {
   const { review } = model;
-  const [selected, setSelected] = useState(""),
-    [note, setNote] = useState("");
+  const [selected, setSelected] = useState(session.selection.finding || ""),
+    [note, setNote] = useState(""),
+    [severity, setSeverity] = useState("all");
   const finding = review.findings.find((row) => row.id === selected);
   return (
     <>
+      <div className="jadera-writing-inline">
+        <Badge variant="secondary">
+          {review.stale
+            ? "\u5386\u53f2\u62a5\u544a"
+            : review.readiness.passed
+              ? "\u5f53\u524d\u590d\u6838\u901a\u8fc7"
+              : review.readiness.ready
+                ? "\u62a5\u544a\u5df2\u751f\u6210\uff0c\u95ee\u9898\u5f85\u5904\u7406"
+                : "\u5ba1\u6838\u672a\u5b8c\u6210"}
+        </Badge>
+        <NativeSelect
+          aria-label={"\u95ee\u9898\u7b49\u7ea7"}
+          value={severity}
+          onChange={(e) => setSeverity(e.target.value)}
+        >
+          <option value="all">{"\u5168\u90e8\u95ee\u9898"}</option>
+          <option value="blocker">{"\u5173\u952e\u95ee\u9898"}</option>
+          <option value="warning">{"\u5efa\u8bae\u4fee\u6b63"}</option>
+          <option value="info">{"\u63d0\u793a"}</option>
+        </NativeSelect>
+      </div>
       <Job job={review.request.job} onReview={session.runtime.review} />
       <JobControls
         job={review.request.job}
@@ -1128,31 +1319,45 @@ function Review({ session, model }) {
               <h3>{report.title}</h3>
               <p>{report.error || report.summary}</p>
               <div className="jadera-writing-list">
-                {report.findings.map((row) => (
-                  <Button
-                    key={row.id}
-                    variant="ghost"
-                    className="jadera-writing-list-item"
-                    onClick={() => {
-                      setSelected(row.id);
-                      setNote(review.decisions[row.id]?.note || "");
-                    }}
-                  >
-                    <span>{row.title}</span>
-                    <Badge variant="secondary">
-                      {review.decisions[row.id]?.state === "dismissed"
-                        ? "\u5df2\u8bb0\u5f55"
-                        : row.severity === "blocker"
-                          ? "\u5173\u952e\u95ee\u9898"
-                          : "\u5f85\u5904\u7406"}
-                    </Badge>
-                  </Button>
-                ))}
+                {report.findings
+                  .filter(
+                    (row) => severity === "all" || row.severity === severity,
+                  )
+                  .sort(
+                    (a, b) =>
+                      ({ blocker: 0, warning: 1, info: 2 })[a.severity] -
+                      { blocker: 0, warning: 1, info: 2 }[b.severity],
+                  )
+                  .map((row) => (
+                    <Button
+                      key={row.id}
+                      variant="ghost"
+                      className="jadera-writing-list-item"
+                      onClick={() => {
+                        setSelected(row.id);
+                        session.selection.finding = row.id;
+                        session.selection.chapter = row.chapterId;
+                        setNote(review.decisions[row.id]?.note || "");
+                      }}
+                    >
+                      <span>{row.title}</span>
+                      <Badge variant="secondary">
+                        {review.decisions[row.id]?.state === "dismissed"
+                          ? "\u5df2\u8bb0\u5f55"
+                          : row.severity === "blocker"
+                            ? "\u5173\u952e\u95ee\u9898"
+                            : "\u5f85\u5904\u7406"}
+                      </Badge>
+                    </Button>
+                  ))}
               </div>
             </section>
           ))
         ) : (
-          <EmptyState icon="clipboard" title={"\u5c1a\u65e0\u5ba1\u6838\u62a5\u544a"} />
+          <EmptyState
+            icon="clipboard"
+            title={"\u5c1a\u65e0\u5ba1\u6838\u62a5\u544a"}
+          />
         )}
       </Block>
       <Drawer
@@ -1167,7 +1372,16 @@ function Review({ session, model }) {
               <Button
                 size="xl"
                 disabled={review.stale || session.snapshot.busy}
-                onClick={() => session.action("rewrite", finding.chapterId)}
+                onClick={async () => {
+                  session.selection.finding = finding.id;
+                  session.selection.chapter = finding.chapterId;
+                  await session.action(
+                    "rewrite",
+                    finding.chapterId,
+                    finding.id,
+                  );
+                  window.dispatchEvent(new Event("jadera:open-assistant"));
+                }}
               >
                 {"\u751f\u6210\u672c\u7ae0\u4fee\u8ba2"}
               </Button>
@@ -1175,7 +1389,12 @@ function Review({ session, model }) {
                 size="xl"
                 variant="secondary"
                 disabled={review.stale || session.snapshot.busy}
-                onClick={() => session.action("decide", finding.id, { state: "dismissed", note })}
+                onClick={() =>
+                  session.action("decide", finding.id, {
+                    state: "dismissed",
+                    note,
+                  })
+                }
               >
                 {"\u8bb0\u5f55\u5904\u7406\u8bf4\u660e"}
               </Button>
@@ -1183,7 +1402,9 @@ function Review({ session, model }) {
                 size="xl"
                 variant="secondary"
                 disabled={review.stale || session.snapshot.busy}
-                onClick={() => session.action("decide", finding.id, { state: "open", note })}
+                onClick={() =>
+                  session.action("decide", finding.id, { state: "open", note })
+                }
               >
                 {"\u91cd\u65b0\u6253\u5f00"}
               </Button>
@@ -1195,9 +1416,25 @@ function Review({ session, model }) {
           <>
             <p>{finding.detail}</p>
             <blockquote>{finding.quote}</blockquote>
+            <p>{"\u9700\u6c42\u5173\u8054 " + finding.requirementIds.length}</p>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                session.selection.chapter = finding.chapterId;
+                window.dispatchEvent(
+                  new Event("jadera:before-navigate", { cancelable: true }),
+                ) && session.runtime.navigate?.("chapters");
+              }}
+            >
+              {"\u5b9a\u4f4d\u7ae0\u8282"}
+            </Button>
             <p>{finding.suggestion}</p>
             <Field label={"\u5904\u7406\u8bf4\u660e"}>
-              <Textarea maxLength={1600} value={note} onChange={(e) => setNote(e.target.value)} />
+              <Textarea
+                maxLength={1600}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
             </Field>
             {review.decisions[finding.id]?.history?.map((entry, i) => (
               <p key={i}>{entry.at + " \u00b7 " + entry.note}</p>
@@ -1223,7 +1460,9 @@ function Delivery({ session, model }) {
       .file("pdf")
       .then((file) => {
         if (active) {
-          objectUrl = URL.createObjectURL(new Blob([file.bytes], { type: "application/pdf" }));
+          objectUrl = URL.createObjectURL(
+            new Blob([file.bytes], { type: "application/pdf" }),
+          );
           setUrl(objectUrl);
         }
       })
@@ -1241,7 +1480,8 @@ function Delivery({ session, model }) {
         "POST",
         "/renders/" + job.id + "/downloads/" + format,
       );
-      if (!reply.ok) throw Error(reply.error?.message || "Download unavailable");
+      if (!reply.ok)
+        throw Error(reply.error?.message || "Download unavailable");
       const ticket = reply.body;
       const link = document.createElement("a");
       link.href = session.runtime.downloadUrl(ticket.path);
@@ -1255,11 +1495,25 @@ function Delivery({ session, model }) {
     }
   };
   const warnings = delivery.manifest?.warnings || delivery.warnings;
+  const checkLabels = {
+    configuration: "\u6210\u679c\u914d\u7f6e",
+    requirements: "\u9700\u6c42\u786e\u8ba4",
+    outline: "\u76ee\u5f55\u786e\u8ba4",
+    chapters: "\u7ae0\u8282\u6b63\u6587",
+    candidates: "\u4efb\u52a1\u4e0e\u5019\u9009",
+    materials: "\u4f01\u4e1a\u8d44\u6599",
+    review: "\u5f53\u524d\u5ba1\u6838",
+    layout: "\u5f53\u524d\u6392\u7248",
+  };
   return (
     <>
       <Block
         action={
-          <Button size="xl" variant="secondary" onClick={() => session.runtime.configure()}>
+          <Button
+            size="xl"
+            variant="secondary"
+            onClick={() => session.runtime.configure()}
+          >
             {"\u7f16\u8f91\u6210\u679c\u914d\u7f6e"}
           </Button>
         }
@@ -1302,6 +1556,43 @@ function Delivery({ session, model }) {
         ))}
       </div>
       <Block title={"\u4ea4\u4ed8\u524d\u68c0\u67e5"}>
+        {session.deliveryReadiness ? (
+          <>
+            <Badge variant="secondary">
+              {session.deliveryReadiness.confirmationCurrent
+                ? "\u5df2\u786e\u8ba4\u4ea4\u4ed8"
+                : session.deliveryReadiness.ready
+                  ? "\u68c0\u67e5\u901a\u8fc7\uff0c\u5f85\u786e\u8ba4\u4ea4\u4ed8"
+                  : "\u8349\u7a3f"}
+            </Badge>
+            <div className="jadera-delivery-checks">
+              {session.deliveryReadiness.checks.map((check) => (
+                <Button
+                  key={check.id}
+                  variant="ghost"
+                  onClick={() => session.runtime.navigate?.(check.stage)}
+                >
+                  <span>{checkLabels[check.id]}</span>
+                  <Badge variant="secondary">
+                    {check.ok ? "\u5df2\u5c31\u7eea" : "\u5f85\u5904\u7406"}
+                  </Badge>
+                </Button>
+              ))}
+            </div>
+            {session.deliveryReadiness.confirmation ? (
+              <p>
+                {(session.deliveryReadiness.confirmationCurrent
+                  ? "\u786e\u8ba4\u4e8e "
+                  : "\u5386\u53f2\u786e\u8ba4 ") +
+                  new Date(
+                    session.deliveryReadiness.confirmation.at,
+                  ).toLocaleString("zh-CN") +
+                  " \u00b7 " +
+                  session.deliveryReadiness.confirmation.note}
+              </p>
+            ) : null}
+          </>
+        ) : null}
         {warnings.map((warning, i) => (
           <p key={i}>{warning}</p>
         ))}
@@ -1312,11 +1603,13 @@ function Delivery({ session, model }) {
             }
           </p>
         ) : null}
-        <p>
-          {
-            "\u6210\u679c\u4e3a\u5f85\u6838\u9a8c\u8349\u7a3f\uff1b\u5bfc\u51fa\u4e0d\u4ee3\u8868\u5ba1\u6838\u95ee\u9898\u5df2\u89e3\u51b3\u3002"
-          }
-        </p>
+        {!session.deliveryReadiness?.confirmationCurrent ? (
+          <p>
+            {
+              "\u6210\u679c\u4e3a\u5f85\u6838\u9a8c\u8349\u7a3f\uff1b\u5bfc\u51fa\u4e0d\u4ee3\u8868\u5ba1\u6838\u95ee\u9898\u5df2\u89e3\u51b3\u3002"
+            }
+          </p>
+        ) : null}
       </Block>
       <div className="jadera-writing-pdf">
         {url ? (
@@ -1374,13 +1667,17 @@ function Evidence({ session, open, onClose }) {
           <JobControls
             job={evidence.extract.job}
             busy={session.snapshot.busy}
-            onControl={(kind) => session.evidenceAction("control", "extract", kind)}
+            onControl={(kind) =>
+              session.evidenceAction("control", "extract", kind)
+            }
           />
           <Job job={evidence.match.job} onReview={session.runtime.review} />
           <JobControls
             job={evidence.match.job}
             busy={session.snapshot.busy}
-            onControl={(kind) => session.evidenceAction("control", "match", kind)}
+            onControl={(kind) =>
+              session.evidenceAction("control", "match", kind)
+            }
           />
           <Textarea
             aria-label={"\u4f9d\u636e\u5904\u7406\u8bf4\u660e"}
@@ -1393,7 +1690,10 @@ function Evidence({ session, open, onClose }) {
             </p>
           ))}
           {evidence.facts.map((fact) => (
-            <Block key={fact.id} title={fact.subject + " \u00b7 " + fact.attribute}>
+            <Block
+              key={fact.id}
+              title={fact.subject + " \u00b7 " + fact.attribute}
+            >
               <p>{fact.effectiveValue || fact.value}</p>
               <blockquote>{fact.quote}</blockquote>
               {fact.flags.map((flag) => (
@@ -1405,7 +1705,10 @@ function Evidence({ session, open, onClose }) {
                 <Button
                   size="xl"
                   onClick={() =>
-                    session.evidenceAction("decide", [fact.id], { action: "adopt", note })
+                    session.evidenceAction("decide", [fact.id], {
+                      action: "adopt",
+                      note,
+                    })
                   }
                 >
                   {"\u91c7\u7eb3"}
@@ -1414,7 +1717,10 @@ function Evidence({ session, open, onClose }) {
                   size="xl"
                   variant="secondary"
                   onClick={() =>
-                    session.evidenceAction("decide", [fact.id], { action: "exclude", note })
+                    session.evidenceAction("decide", [fact.id], {
+                      action: "exclude",
+                      note,
+                    })
                   }
                 >
                   {"\u6392\u9664"}
@@ -1433,11 +1739,23 @@ function controlsFor(stage, session) {
   const dirty = session.snapshot.dirty,
     busy = session.snapshot.busy,
     m = session.models[stage];
-  const actions = [{ id: "refresh", label: t.refresh, disabled: busy || dirty, primary: false }];
+  const actions = [
+    {
+      id: "refresh",
+      label: t.refresh,
+      disabled: busy || dirty,
+      primary: false,
+    },
+  ];
   if (stage === "planning" && session.planning) {
     if (dirty) {
       actions.push(
-        { id: "planning-save", label: "\u4fdd\u5b58\u76ee\u5f55", disabled: busy, primary: true },
+        {
+          id: "planning-save",
+          label: "\u4fdd\u5b58\u76ee\u5f55",
+          disabled: busy,
+          primary: true,
+        },
         {
           id: "planning-discard",
           label: "\u53d6\u6d88\u4fee\u6539",
@@ -1481,10 +1799,24 @@ function controlsFor(stage, session) {
     });
     return actions;
   }
+  if (
+    session.manuscript &&
+    ["chapters", "review", "export"].includes(stage) &&
+    !dirty
+  ) {
+    actions.push({
+      id: "manuscript-assistant",
+      label: "\u4ea4\u7ed9\u5c0f\u745c",
+      primary: true,
+      disabled: busy,
+    });
+    return actions;
+  }
   if (!m) return actions;
   const add = (id, label, disabled = false, primary = false) =>
     actions.push({ id, label, disabled: disabled || busy, primary });
-  if (stage === "analysis") add("analyze", "\u5f00\u59cb\u667a\u80fd\u89e3\u8bfb", false, true);
+  if (stage === "analysis")
+    add("analyze", "\u5f00\u59cb\u667a\u80fd\u89e3\u8bfb", false, true);
   if (stage === "requirements") {
     add("confirm", "\u786e\u8ba4\u5168\u90e8", !m.matrix.rows.length, true);
     add("save", t.save, !dirty);
@@ -1500,11 +1832,16 @@ function controlsFor(stage, session) {
   }
   if (stage === "chapters") {
     add("start", "\u5f00\u59cb\u5206\u7ae0\u7f16\u5199", dirty, true);
-    add("pause", "\u6682\u505c\u540e\u7eed\u7ae0\u8282", dirty || !m.writer.value);
+    add(
+      "pause",
+      "\u6682\u505c\u540e\u7eed\u7ae0\u8282",
+      dirty || !m.writer.value,
+    );
     add("reset", "\u91cd\u5efa\u7f16\u5199\u6279\u6b21", dirty);
   }
   if (stage === "review") add("start", "\u5f00\u59cb\u5ba1\u6838", false, true);
-  if (stage === "export") add("create", "\u5408\u7a3f\u5e76\u6392\u7248", false, true);
+  if (stage === "export")
+    add("create", "\u5408\u7a3f\u5e76\u6392\u7248", false, true);
   return actions;
 }
 export function WritingStagePage({ stage }) {
@@ -1515,7 +1852,8 @@ export function WritingStagePage({ stage }) {
     snapshot = context?.snapshot;
   useEffect(() => {
     if (!session || !context.ready || snapshot.dirty) return;
-    if (!snapshot.busy && session.requestedStage !== stage) void session.activate(stage);
+    if (!snapshot.busy && session.requestedStage !== stage)
+      void session.activate(stage);
   }, [stage, session, context?.ready, snapshot?.busy, snapshot?.dirty]);
   if (!context) return null;
   const { rootId, versionId, ready, failure } = context,
@@ -1535,7 +1873,7 @@ export function WritingStagePage({ stage }) {
     unsaved: snapshot.dirty,
   };
   const action = (id) =>
-    id === "planning-assistant"
+    ["planning-assistant", "manuscript-assistant"].includes(id)
       ? window.dispatchEvent(new Event("jadera:open-assistant"))
       : id === "planning-save"
         ? session.planningCommand("save-outline", {
@@ -1561,12 +1899,20 @@ export function WritingStagePage({ stage }) {
                       ...(stage === "chapters" && session.noteEdit
                         ? [session.noteEdit.chapterId, session.noteEdit.text]
                         : stage === "chapters" && session.edit
-                          ? [session.edit.chapterId, session.edit.base, session.edit.text]
+                          ? [
+                              session.edit.chapterId,
+                              session.edit.base,
+                              session.edit.text,
+                            ]
                           : []),
                     )
                   : session.action(id);
   const navigate = (id) => {
-    if (window.dispatchEvent(new Event("jadera:before-navigate", { cancelable: true })))
+    if (
+      window.dispatchEvent(
+        new Event("jadera:before-navigate", { cancelable: true }),
+      )
+    )
       router.push(writingPath(rootId, versionId, id));
   };
   const Component = {
@@ -1594,14 +1940,18 @@ export function WritingStagePage({ stage }) {
             </Button>
           </div>
         ) : !ready || snapshot.loading ? (
-          <p role="status">{"\u6b63\u5728\u8bfb\u53d6\u672c\u7248\u5185\u5bb9\u2026"}</p>
+          <p role="status">
+            {"\u6b63\u5728\u8bfb\u53d6\u672c\u7248\u5185\u5bb9\u2026"}
+          </p>
         ) : null}
         {snapshot.error ? (
           <p role="alert" className="jadera-writing-feedback">
             {snapshot.error}
           </p>
         ) : null}
-        {session.historyError ? <p role="status">{session.historyError}</p> : null}
+        {session.historyError ? (
+          <p role="status">{session.historyError}</p>
+        ) : null}
         {snapshot.notice ? (
           <p role="status" className="jadera-writing-feedback">
             {snapshot.notice}
@@ -1610,23 +1960,35 @@ export function WritingStagePage({ stage }) {
         {blockedByDraft ? (
           <Button
             size="xl"
-            onClick={() => router.push(writingPath(rootId, versionId, session.dirtyStage))}
+            onClick={() =>
+              router.push(writingPath(rootId, versionId, session.dirtyStage))
+            }
           >
             {"\u8fd4\u56de\u672a\u4fdd\u5b58\u7684\u4fee\u6539"}
           </Button>
         ) : ready && stage === "planning" && session.planning ? (
           <PlanningPage />
-        ) : ready && session.tender && ["analysis", "requirements"].includes(stage) ? (
+        ) : ready &&
+          session.tender &&
+          ["analysis", "requirements"].includes(stage) ? (
           <TenderPage stage={stage} />
         ) : ready && model ? (
           <Component session={session} model={model} />
         ) : null}
         {ready ? (
-          <Button size="xl" variant="secondary" onClick={() => setEvidenceOpen(true)}>
+          <Button
+            size="xl"
+            variant="secondary"
+            onClick={() => setEvidenceOpen(true)}
+          >
             {"\u4f01\u4e1a\u8d44\u6599\u4e0e\u4f9d\u636e"}
           </Button>
         ) : null}
-        <Evidence session={session} open={evidenceOpen} onClose={() => setEvidenceOpen(false)} />
+        <Evidence
+          session={session}
+          open={evidenceOpen}
+          onClose={() => setEvidenceOpen(false)}
+        />
       </div>
     </WorkflowStage>
   );

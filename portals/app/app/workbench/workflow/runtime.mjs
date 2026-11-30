@@ -1,9 +1,10 @@
 /** Same-document authenticated adapter. No browser-window or renderer protocol. */
-export function workflowRuntime(versionId, { fetcher, review, configure }) {
+export function workflowRuntime(versionId, { fetcher, review, configure, navigate = undefined }) {
   if (!/^(?:prj_[a-f0-9]{32}|[a-f0-9-]{36})$/i.test(versionId)) throw Error("Invalid version");
   return {
     review,
     configure,
+    navigate,
     async request(method, path, body) {
       if (
         !["GET", "POST", "PUT", "DELETE"].includes(method) ||

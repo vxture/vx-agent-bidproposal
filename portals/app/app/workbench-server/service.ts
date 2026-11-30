@@ -54,6 +54,8 @@ import { runtimeFailure } from "./runtime-errors";
 import { StorageAccounting } from "./storage-accounting";
 import { AssistantSessions } from "./assistant";
 import { TenderWorkflows } from "./tender-execution";
+import {ManuscriptWorkflows} from './manuscript-execution';
+import {manuscriptIntent} from '@bidproposal/workbench/manuscript';
 import {PlanningWorkflows} from './planning-execution';
 import {planningIntent} from '@bidproposal/workbench/planning';
 import { tenderIntent } from '@bidproposal/workbench/tender-intent';
@@ -97,6 +99,7 @@ export class BidRuntime {
   readonly assistant: AssistantSessions;
   readonly tender: TenderWorkflows;
   readonly planning: PlanningWorkflows;
+  readonly manuscript: ManuscriptWorkflows;
   readonly compilations: CompilationVersions;
   readonly documents: JobDocuments;
   private readonly accounting: StorageAccounting;
@@ -431,6 +434,14 @@ export class BidRuntime {
           });
           const execution=this.documents.get(projectId,'bidproposal','bid_tender_execution');
           if(execution){const run=JSON.parse(execution.markdown);context.push({type:'workflow',name:'Current W2 execution',content:{state:run.state,phase:run.phase,summary:run.summary,pending:run.issues.filter((issue:{state:string})=>issue.state==='open').map((issue:{id:string;title:string;detail:string})=>({id:issue.id,title:issue.title,detail:issue.detail}))},origin:{kind:'caller' as const}});}
+          if(this.documents.get(projectId,'bidproposal','bid_manuscript_execution')) {
+            const manuscript=await this.manuscript.view(projectId);
+            context.push({type:'workflow',name:'Current manuscript, review and delivery goal',content:{
+              state:manuscript.run?.state,phase:manuscript.run?.phase,error:manuscript.run?.error,
+              chapters:manuscript.writing.map((chapter:{title:string;state:string;sectionDone?:number;sectionTotal?:number;materialGaps:string[];checkpoints:unknown[]})=>({title:chapter.title,state:chapter.state,sectionsDone:chapter.sectionDone,sections:chapter.sectionTotal,gaps:chapter.materialGaps,pendingDecisions:chapter.checkpoints.length})),
+              review:{ready:manuscript.review.ready,stale:manuscript.review.stale,unresolved:manuscript.review.open,blockers:manuscript.review.blockers,passed:manuscript.review.passed},
+            },origin:{kind:'caller' as const}});
+          }
           const planning=this.documents.get(projectId,'bidproposal','bid_planning_execution');
           if(planning){
             const view=await this.planning.view(projectId),run=view.run;
@@ -468,6 +479,12 @@ export class BidRuntime {
         return result.content;
       },
       async(message,principal,projectId)=>{
+          const manuscriptAction=manuscriptIntent(message);
+          if(manuscriptAction&&projectId)return this.projectMutation(projectId,async()=>{
+            const view=await this.manuscript.view(projectId);
+            await this.manuscript.command(projectId,{action:manuscriptAction,revision:view.revision,requestId:randomUUID()},principal);
+            return '\u6307\u4ee4\u5df2\u8bb0\u5f55\uff0c\u5b9e\u9645\u4efb\u52a1\u4e0e\u5f85\u786e\u8ba4\u4e8b\u9879\u4f1a\u5728\u5c0f\u745c\u9762\u677f\u66f4\u65b0\u3002';
+          });
           const planningAction=planningIntent(message);
           if(planningAction&&projectId)return this.projectMutation(projectId,async()=>{
             const current=await this.planning.view(projectId);
@@ -484,6 +501,7 @@ export class BidRuntime {
     );
     this.tender = new TenderWorkflows(this, options.contract);
     this.planning = new PlanningWorkflows(this);
+    this.manuscript = new ManuscriptWorkflows(this);
     this.ready = this.recover();
   }
 
@@ -585,6 +603,7 @@ export class BidRuntime {
     await this.jobs.recoverAll();
     await this.tender.recover();
     await this.planning.recover();
+    await this.manuscript.recover();
     await this.observeStorage();
   }
   async run<T>(
@@ -1346,6 +1365,7 @@ export class BidRuntime {
       );
     if(key==='bid_requirements')await this.tender.guardMatrix(id,body.markdown);
     this.planning.guardDocument(id,key);
+    this.manuscript.guardDocument(id,key);
     const value = this.documents.put(
       id,
       "bidproposal",
@@ -1438,6 +1458,7 @@ export class BidRuntime {
     this.closed = true;
     this.tender.close();
     this.planning.close();
+    this.manuscript.close();
     this.accounting.close();
     this.jobs.close();
     this.readings.close();

@@ -4,7 +4,9 @@ export function workflowContextFacts(section, session) {
   const run = data?.run;
   const requests =
     (run?.issues.filter((issue) => issue.state === "open").length || 0) +
-    (session?.planning?.run?.state === "waiting" || session?.planning?.run?.pendingWrite ? 1 : 0);
+    (session?.planning?.run?.state === "waiting" || session?.planning?.run?.pendingWrite ? 1 : 0) +
+    (session?.manuscript?.writing?.reduce((n,c)=>n+(c.checkpoints?.length||0)+(c.reviewTaskId?1:0),0)||0) +
+    (session?.manuscript?.run?.pendingCommand?1:0);
   const facts = { requests, metric: "", state: undefined };
   const current = session?.snapshot.status?.items.find((item) => item.id === section);
   if (current?.stale || current?.unavailable) return facts;

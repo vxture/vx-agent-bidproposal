@@ -11,6 +11,7 @@ import { WritingSession, parseChapter } from './writing.mjs';
 import { PlanSession } from './plan.mjs';
 import { Requirements } from './requirements.mjs';
 import { DraftSession } from './draft.mjs';
+import { budgetOutline } from './planning-details.mjs';
 
 async function fixture() {
   const docs = new Map(),
@@ -256,4 +257,46 @@ test('another window cannot overwrite the writing queue or start a second model 
   await first.step();
   await assert.rejects(stale.step());
   assert.equal(f.tasks.length, 1);
+});
+test('section failure retry reuses exact contexts and completed results; a newer human draft blocks final adoption',async()=>{
+  const f=await fixture();
+  f.plan.value.pages=40;f.plan.value.outline=budgetOutline(f.plan.value.outline,40);
+  f.plan.approve(f.matrix);await f.plan.save();
+  const jobs=new Map();let posts=0;
+  const bridge={request:async(method,path,body)=>{
+    if(path==='/jobs'&&method==='POST'){
+      posts++;const job={...structuredClone(body),state:'running',steps:body.steps.map(s=>({...s,state:'pending'}))};
+      jobs.set(body.id,job);return{ok:true,body:structuredClone(job)};
+    }
+    if(path.startsWith('/jobs/')){
+      const job=jobs.get(path.split('/')[2]);if(!job)return{ok:false,status:404};
+      if(path.endsWith('/control')){
+        assert.equal(body.action,'retry');assert.equal(job.steps[0].state,'done');
+        job.state='running';job.steps[1].state='pending';
+      }
+      return{ok:true,body:structuredClone(job)};
+    }
+    return f.bridge.request(method,path,body);
+  }};
+  let w=new WritingSession(bridge);w.backgroundEnabled=true;w.sectionExecutionEnabled=true;
+  await w.start();await w.step();
+  const job=jobs.get(w.value.jobId),contexts=job.steps.map(s=>s.context.markdown);
+  const finish=(step,index)=>{
+    const input=JSON.parse(step.context.markdown);
+    step.state='done';step.resultDocument='result_'+index;
+    f.docs.set('/documents/'+step.resultDocument,{revision:1,markdown:JSON.stringify({verified:true,content:{proposal_generation:JSON.stringify({
+      requestId:input.requestId,chapterId:input.chapterId,planRevision:input.planRevision,requirementsRevision:input.requirementsRevision,
+      markdown:'## Section '+index+'\n\nA source-grounded section with roles, measurable checks and verification.',summary:'Section '+index,
+      materialGaps:[],coveredRequirementIds:input.chapter.requirementIds,evidenceDigest:input.enterpriseEvidence.digest,usedEvidence:[],
+    })}})});
+  };
+  finish(job.steps[0],0);job.state='error';job.error='Temporary second-section failure';
+  await w.step();assert.equal(w.value.items[0].state,'error');
+  w=new WritingSession(bridge);w.backgroundEnabled=true;w.sectionExecutionEnabled=true;await w.load();
+  await w.retry(w.value.items[0].id);assert.deepEqual(job.steps.map(s=>s.context.markdown),contexts);assert.equal(posts,1);
+  const draft=new DraftSession(bridge);draft.chapters=[{id:w.value.items[0].id,title:'Monitoring',body:'A newer human draft that must remain unchanged'}];await draft.save();
+  finish(job.steps[1],1);job.state='completed';
+  await assert.rejects(w.step(),/edited/);
+  assert.ok(w.value.items[0].candidate);
+  await draft.load();assert.equal(draft.chapters[0].body,'A newer human draft that must remain unchanged');
 });

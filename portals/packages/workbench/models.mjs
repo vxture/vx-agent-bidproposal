@@ -17,6 +17,7 @@ export { WritingSession } from "./src/writing.mjs";
 export { DraftSession } from "./src/draft.mjs";
 export { ReviewSession } from "./src/review.mjs";
 export { DeliverySession } from "./src/delivery.mjs";
+export { deliveryReadiness } from "./src/delivery-readiness.mjs";
 export { EvidenceSession } from "./src/evidence.mjs";
 export { ClarificationSession } from "./src/clarification.mjs";
 export { WorkflowRecords } from "./src/workflow.mjs";

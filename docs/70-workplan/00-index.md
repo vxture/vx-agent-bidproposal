@@ -7,8 +7,9 @@ W2 implementation checkpoints are recorded in
 [300-w2-tender-requirements-plan.md](300-w2-tender-requirements-plan.md).
 W3 is approved for implementation under
 [310-w3-planning-budget-plan.md](310-w3-planning-budget-plan.md).
-W1/W2 acceptance is not inferred. W4-W6 await approval. No publication approval
-has been given for this program.
+W1/W2 acceptance is not inferred. Owner approved W4-W6 continuous implementation,
+testing, protected publication and Qinling phase4 online verification on2026-11-30.
+Current scope and evidence: [320-w4-w6-writing-delivery-release.md](320-w4-w6-writing-delivery-release.md).
 
 Released v0.3.19: [270-overview-creation-refinements.md](270-overview-creation-refinements.md)
 records the version overview and five-surface layout refinements and verification.

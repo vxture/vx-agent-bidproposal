@@ -13,7 +13,8 @@ import { usePageRefresh, useRefreshGuard } from "@bidproposal/shared/presentatio
 import { productFetch } from "../product-fetch";
 import { workflowRuntime } from "./runtime.mjs";
 import { WritingWorkspaceSession } from "./session.mjs";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { writingPath } from './routes';
 import { retainDraftOnHistoryNavigation } from "./history-guard.mjs";
 const Context = createContext(
   /** @type {{session:WritingWorkspaceSession,snapshot:ReturnType<WritingWorkspaceSession['getSnapshot']>,ready:boolean,failure:string,rootId:string,versionId:string,retry:()=>void}|null} */ (
@@ -29,6 +30,7 @@ export function WritingWorkspaceProvider({
   fetcher = productFetch,
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const navigation = useRef(onNavigate);
   navigation.current = onNavigate;
   const session = useMemo(
@@ -46,6 +48,10 @@ export function WritingWorkspaceProvider({
           configure() {
             if (window.dispatchEvent(new Event("jadera:before-navigate", { cancelable: true })))
               navigation.current("#projects/" + rootId + "/versions/" + versionId + "/edit");
+          },
+          navigate(stage) {
+            if(window.dispatchEvent(new Event('jadera:before-navigate',{cancelable:true})))
+              router.push(writingPath(rootId,versionId,stage));
           },
         }),
       ),
