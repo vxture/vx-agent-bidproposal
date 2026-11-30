@@ -1,5 +1,10 @@
 # 70-workplan - Build plan and batch tracker
 
+Released v0.3.20: [320-w4-w6-writing-delivery-release.md](320-w4-w6-writing-delivery-release.md)
+records W1-W6 publication, exact checks, protected deployment and public online
+verification. Qinling phase4 authenticated business verification remains pending
+because browser access is unavailable; no project data was changed for it.
+
 Writing workflow: [280-writing-workflow-program.md](280-writing-workflow-program.md)
 defines six independently accepted batches. W1 is implemented under owner approval
 and awaits acceptance in [290-w1-workspace-acceptance.md](290-w1-workspace-acceptance.md).
