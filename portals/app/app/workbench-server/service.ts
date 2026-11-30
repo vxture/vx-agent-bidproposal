@@ -68,6 +68,7 @@ import { getTurnResolver, validateTurnRequest } from "../capability/turn";
 import { getBidPlanPolicy } from "../entitlement/bid-plan-policy";
 import type { Entitlement } from "../entitlement/types";
 import { taskFailureKey } from "./execution-failure";
+import { taskTraceKey } from "./execution-trace";
 import { executionGateway } from "./execution-gateway";
 import { StorageAccounting } from "./storage-accounting";
 import { AssistantSessions } from "./assistant";
@@ -239,6 +240,10 @@ export class BidRuntime {
       diagnostic: (request, diagnostic) => {
         const key = taskFailureKey(request.taskId), prior = this.documents.get(request.workspace, "bidproposal", key);
         this.documents.put(request.workspace, "bidproposal", key, JSON.stringify(diagnostic || { cleared: true }), prior?.revision || 0);
+      },
+      trace: (request, trace) => {
+        const key = taskTraceKey(request.taskId), prior = this.documents.get(request.workspace, "bidproposal", key);
+        this.documents.put(request.workspace, "bidproposal", key, JSON.stringify(trace), prior?.revision || 0);
       },
     });
     const branchOffsets = new Map<string, Record<string, number>>();

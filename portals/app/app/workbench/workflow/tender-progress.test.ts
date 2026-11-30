@@ -67,6 +67,7 @@ test("main and Xiaoyu show the actual safe error classification with correlation
     const html = renderToStaticMarkup(createElement(TenderProgress, { session: { tender: data, snapshot: {}, runtime: {} }, detailed }));
     assert.match(html, /AUTH_REQUIRED/); assert.match(html, /HTTP 401/); assert.ok(html.includes(reason));
     assert.equal(html.includes(requestId), detailed); assert.doesNotMatch(html, /animate-spin/);
+    assert.equal(html.includes("data-task-diagnostics"), detailed);
   }
 });
 

@@ -14,6 +14,7 @@ import { executionGateway } from "./execution-gateway";
 import { authorizeExecution } from "./identity";
 import { toAuthUser } from "../auth/lib/claims";
 import { taskFailureKey } from "./execution-failure";
+import { taskTraceKey } from "./execution-trace";
 import { dispatch } from "./dispatch";
 import type { BidRuntime } from "./service";
 
@@ -80,6 +81,10 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
       const key = taskFailureKey(request.taskId), prior = service!.documents.get(request.workspace, "bidproposal", key);
       service!.documents.put(request.workspace, "bidproposal", key, JSON.stringify(value || { cleared: true }), prior?.revision || 0);
     },
+    trace: (request, value) => {
+      const key = taskTraceKey(request.taskId), prior = service!.documents.get(request.workspace, "bidproposal", key);
+      service!.documents.put(request.workspace, "bidproposal", key, JSON.stringify(value), prior?.revision || 0);
+    },
   }, {
     authorize: (pinned) => authorizeExecution(pinned, {
       session: async (_cfg, id) => {
@@ -122,12 +127,16 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
     assert.equal(failures, 3, "the actual bounded provider retry ran before suspension");
     const failure = state.progress.files[0].analysis.current.failure;
     assert.equal(failure.code, "PROVIDER_UNAVAILABLE"); assert.equal(failure.status, 503);
+    const trace = state.progress.files[0].analysis.current.trace;
+    assert.equal(trace.phase, "failed"); assert.deepEqual(trace.events.map((event: { phase: string }) => event.phase), ["authorizing", "calling", "failed"]);
+    assert.ok(trace.elapsedMs >= 0);
+    await assert.rejects(call(["projects", pid, "documents", taskTraceKey(original.steps[4]!.taskInstanceId!)]), /unavailable/);
     assert.match(failure.message, /\u670d\u52a1\u4e0d\u53ef\u7528/);
     const diagnosticKey = taskFailureKey(original.steps[4]!.taskInstanceId!);
     assert.equal(JSON.parse(runtime.documents.get(pid, "bidproposal", diagnosticKey)!.markdown).code, "PROVIDER_UNAVAILABLE");
     await assert.rejects(call(["projects", pid, "documents", diagnosticKey]), /unavailable/);
     const exported = await (await call(["host", "projects", pid, "export"])).text();
-    assert.doesNotMatch(exported, /runtime_auth_execution_failure|synthetic-user-token/);
+    assert.doesNotMatch(exported, /runtime_auth_execution_failure|runtime_auth_execution_trace|synthetic-user-token/);
     assert.deepEqual([...extracted], [["batch-1", 1], ["batch-2", 1], ["batch-3", 1], ["batch-4", 1]]);
     const firstTasks = original.steps.slice(0, 4).map((step) => step.taskInstanceId);
     const firstOutputs = original.steps.slice(0, 4).map((step) => runtime.documents.get(pid, "bidproposal", step.resultDocument!)!.markdown);

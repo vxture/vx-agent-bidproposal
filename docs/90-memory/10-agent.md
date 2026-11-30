@@ -1,5 +1,19 @@
 # Agent entry point
 
+Debug follow-up2026-12-01: owner asks for debugging information and where to view
+it. Same PR76 adds Xiaoyu detailed-progress collapsed Debug information with copy:
+task/batch and actual driver, latest turn UUID, authorization/calling/returned/
+failed, timestamps/duration, safe error/request correlation. Main remains concise.
+Default gateway logs bid-execution lifecycle and retains latest turn in private
+encrypted runtime_auth_execution_trace documents. Duration is not task activity
+and cannot extend timeout; returned is not business acceptance. Legacy no-record
+is explicit. No new route/config/credentials/live retry/publication. Design30
+and batch330s23 register it. PR76 base fb4781a passed CI/Sonar587 and actual Writer;
+this follow-up requires its own exact-head gates. Actual live cause still unknown.
+Local follow-up21 focused+146models, app types and actual Next DOM expand/copy
+pass. Clipboard contains task correlation and honest no-history text, no source;
+the same recovery then reaches requirements. Temporary audit Next server stopped.
+
 Current2026-12-01: v0.3.23 is LIVE, PR75 merged to b7e249f4. Protected deploy
 46456230832, image digest9cc5007f9b7cd3a62e3ff98193946a7997acf047cfb91356f31bcfdfcae7e7b9;
 exact-main checks/Sonar and real Linux Writer checks passed. Earlier draft and

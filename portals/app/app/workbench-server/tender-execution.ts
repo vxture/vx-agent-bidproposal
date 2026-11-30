@@ -7,6 +7,7 @@ import { protectStructuredMatrix } from "@bidproposal/workbench/tender-structure
 import { pendingCheckpoint } from "@vxture/ruyin-core";
 import type { BidRuntime } from "./service";
 import { taskFailureKey } from "./execution-failure";
+import { taskTraceKey } from "./execution-trace";
 import { versionConfiguration } from "./proposal-configuration";
 import { WorkbenchError, samePrincipal, type Principal } from "./identity";
 import { tenderTaskProgress } from "./tender-task-progress";
@@ -302,7 +303,9 @@ export class TenderWorkflows {
     const readings = this.service.readings.list(pid, PRODUCT);
     const tasks = (await this.service.runtime.listTaskInstances(pid)).map((task) => {
       const saved = this.document(pid, taskFailureKey(task.id));
-      return { ...task, ...(saved ? { executionFailure: JSON.parse(saved.markdown) } : {}) };
+      const trace = this.document(pid, taskTraceKey(task.id));
+      return { ...task, ...(saved ? { executionFailure: JSON.parse(saved.markdown) } : {}),
+        ...(trace ? { executionTrace: JSON.parse(trace.markdown) } : {}) };
     });
     const summarize = (job: (typeof jobs)[number] | undefined) => tenderTaskProgress(job, tasks, this.service.tasks);
     return {

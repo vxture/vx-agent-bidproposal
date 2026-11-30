@@ -8,6 +8,7 @@ test("batch inactivity survives repeated polling/restart; actual activity resets
   const watch = watchTenderBatch(null, job, current, at);
   assert.equal(Date.parse(watch.deadlineAt) - at, TENDER_BATCH_TIMEOUT_MS);
   assert.deepEqual(watchTenderBatch(structuredClone(watch), { ...job, updatedAt: new Date(at+599999).toISOString() }, current, at+599999), watch, "job polling is not progress");
+  assert.deepEqual(watchTenderBatch(watch, job, { ...current, trace: { phase: "calling", elapsedMs: 599999 } }, at+599999), watch, "diagnostic duration is never task activity");
   const changed = watchTenderBatch(watch, job, { ...current, outputs: 1, updatedAt: new Date(at+500000).toISOString() }, at+500000);
   assert.equal(Date.parse(changed.deadlineAt), at+500000+TENDER_BATCH_TIMEOUT_MS);
   assert.notEqual(watchTenderBatch(watch, job, { ...current, batch: 6 }, at+500000).signature, watch.signature);

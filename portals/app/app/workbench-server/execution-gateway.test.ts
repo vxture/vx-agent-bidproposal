@@ -47,11 +47,33 @@ test("an actual turn failure is retained safely and cleared before a subsequent 
 test("diagnostic storage failure never replaces the actual execution error or success", async () => {
   let fail = true;
   const error = new AtlasError(502, { code: "INCOMPLETE_COMPLETION", message: "private", retryable: false });
-  const gateway = executionGateway({ principal: () => principal, diagnostic: () => { throw Error("storage failure"); } }, {
+  const gateway = executionGateway({ principal: () => principal, diagnostic: () => { throw Error("storage failure"); }, trace: () => { throw Error("trace storage failure"); } }, {
     authorize: async () => tenderAccess.caller,
     resolver: () => ({ mode: "atlas", turn: async () => { if (fail) throw error; return { kind: "content", content: "completed" }; } }),
   });
   await assert.rejects(gateway.turn(request), (actual) => actual === error);
   fail = false;
   assert.deepEqual(await gateway.turn(request), { kind: "content", content: "completed" });
+});
+
+test("a pending real turn reports authorization then calling, and a fresh turn has a new correlation ID", async () => {
+  let authorize!: (value: typeof tenderAccess.caller) => void;
+  let respond!: (value: { kind: "content"; content: string }) => void;
+  const auth = new Promise<typeof tenderAccess.caller>((resolve) => { authorize = resolve; });
+  const reply = new Promise<{ kind: "content"; content: string }>((resolve) => { respond = resolve; });
+  const traces: import("./execution-trace").ExecutionTrace[] = [];
+  const gateway = executionGateway({ principal: () => principal, diagnostic() {}, trace: (_r, value) => traces.push(value) }, {
+    authorize: () => auth, resolver: () => ({ mode: "atlas", turn: () => reply }),
+  });
+  const pending = gateway.turn(request);
+  assert.deepEqual(traces.map((entry) => entry.phase), ["authorizing"]);
+  authorize(tenderAccess.caller);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(traces.map((entry) => entry.phase), ["authorizing", "calling"]);
+  respond({ kind: "content", content: "private result" }); await pending;
+  assert.deepEqual(traces.map((entry) => entry.phase), ["authorizing", "calling", "returned"]);
+  assert.equal(traces[0]!.events.length, 1); assert.equal(traces[2]!.events.length, 3);
+  assert.ok(traces[2]!.elapsedMs >= 0); assert.doesNotMatch(JSON.stringify(traces), /private|token|session/);
+  await gateway.turn(request);
+  assert.notEqual(traces[0]!.id, traces[3]!.id);
 });
