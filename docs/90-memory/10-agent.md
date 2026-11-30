@@ -1,5 +1,17 @@
 # Agent entry point
 
+Release authorization2026-12-01: owner says continue publication after local
+cancelled-fifth restart acceptance. PR76 may merge/release v0.3.24 after exact
+head/main five checks, Sonar, real Writer image checks and existing production
+reviewer approval. Latest local4052be7 progress-count fix initially could not
+push because GitHub reset/timed out; sync it before merging, never ship52dd5ad
+alone. Fresh running local sample verified old cancelled/new completed fifth,
+original12/12 and confirmed requirements with first4 task IDs AND saved documents
+unchanged. Evidence is local synthetic, not real AI. Keep current checkout and
+existing local sample. No source/adoption/credential/config/DB migration. Online
+acceptance after deployment must distinguish public health from real project
+restart; actual fifth-batch first failure still unknown. Batch330s25.
+
 Restart acceptance2026-12-01: owner prioritizes actual restart; full restart is
 acceptable only if continuation cannot recover. Local synthetic fixture reproduces
 four completed batches plus fifth cancelled task. Explicit retry creates a new
