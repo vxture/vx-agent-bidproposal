@@ -67,8 +67,8 @@ export function SourceReader({
         const text = await file.text();
         if (!stopped) setMarkdown(text);
       } else {
-        objectUrl = URL.createObjectURL(await file.blob());
-        if (!stopped) setUrl(objectUrl);
+        const blob=await file.blob();if(stopped)return;
+        objectUrl = URL.createObjectURL(blob);setUrl(objectUrl);
       }
     })().catch((e) => {
       if (!stopped && !controller.signal.aborted) setError(e.message);

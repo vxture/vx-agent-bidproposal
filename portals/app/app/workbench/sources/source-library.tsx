@@ -8,6 +8,7 @@ import {
   Field,
   FieldLabel,
   Input,
+  DatePicker,
   Textarea,
   NativeSelect,
   Card,
@@ -401,11 +402,7 @@ export function SourceLibrary({
               </Field>
               <Field>
                 <FieldLabel>{"\u53d1\u5e03\u65e5\u671f"}</FieldLabel>
-                <Input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                />
+                <DatePicker value={date?new Date(date+'T00:00:00'):undefined} placeholder={'\u9009\u62e9\u65e5\u671f'} onValueChange={value=>setDate(value?String(value.getFullYear())+'-'+String(value.getMonth()+1).padStart(2,'0')+'-'+String(value.getDate()).padStart(2,'0'):'')}/>
               </Field>
               <Field>
                 <FieldLabel>{"\u9002\u7528\u8303\u56f4"}</FieldLabel>

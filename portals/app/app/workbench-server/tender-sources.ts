@@ -135,6 +135,9 @@ export class TenderSources {
           });
       }
     }
+    // A copied legacy file with missing local role can still resolve to the
+    // already-classified exact original hash elsewhere in this project.
+    for(let i=entries.length-1;i>=0;i--)if(entries[i].role==='unknown'&&entries.some(e=>e.role!=='unknown'&&e.hash===entries[i].hash))entries.splice(i,1);
     const mains = entries.filter((e) => e.role === "tender");
     return {
       schemaVersion: 1,
@@ -210,7 +213,7 @@ export class TenderSources {
           const e = data.entries.find((s) => s.id === id)!;
           return run.files?.some(
             (f: { hash: string; id: string }) =>
-              f.hash === e.hash && f.id === e.fileId,
+              f.hash === e.hash && f.id === e.fileId && JSON.stringify((f as {provenance?:unknown}).provenance||{})===JSON.stringify(adoption.qualifications?.[id]||this.qualification(e)),
           );
         })
       ) {
@@ -878,7 +881,9 @@ export class TenderSources {
             stored = await this.service.storage
               .openFileStore(ownerId)!
               .putBytes(bytes);
-          const file = {
+          const existing=this.service.storage.openHostStore(ownerId)!.getFile(fileId);
+          if(existing&&existing.hash!==hash)fail('Original file identity collision');
+          const file = existing||{
             ...stored,
             id: fileId,
             name: f.name,
