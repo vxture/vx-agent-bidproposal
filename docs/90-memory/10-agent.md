@@ -1,5 +1,16 @@
 # Agent entry point
 
+Live checkpoint2026-11-30: v0.3.21 /5593b882, PR73, protected run46378174396
+published. Exact PR/main five checks and Sonar,2 real Word preview/security tests
+and7 image Writer tests pass. Health/ready,18 entry assets and5 anonymous source
+gates pass; readiness rechecked16:23 Asia/Shanghai. Primary pull timed out, existing
+ACR fallback used the same fd775f95aa03ee23a491cb1366842b7c002ecfb00c2c1a3afe7ce3b1d3afa296
+digest. DB/Redis remained Running; app only Recreated. No migration/config change.
+Owner chose to continue Qinling phase4 acceptance. Browser tool still reports
+unavailable; project not accessed or modified. Batch330s14 has the ordered readonly
+checklist; no token extraction, DB bypass, live replacement/adoption or invented
+acceptance. Older no-publication notes below are historical.
+
 Release authorization2026-11-30: owner explicitly requested publication after
 the final navigation correction. F1-F4 and acceptance refinements in PR73 may
 merge and release as v0.3.21 through exact-main five checks, Sonar and the existing
