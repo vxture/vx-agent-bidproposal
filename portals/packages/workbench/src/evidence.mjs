@@ -369,7 +369,8 @@ export class EvidenceSession {
     return checked(r);
   }
   async load({readOnly=false}={}) {
-    this.selection = checked(await this.bridge.request('GET', '/library-selection'));
+    const selection = checked(await this.bridge.request('GET', '/library-selection'));
+    this.selection = { ...selection, items: selection.items.filter((item) => !String(item.category || '').startsWith('template_')) };
     await this.matrix.load();
     const decisions = await this.doc('bid_evidence_decisions');
     this.decisionRevision = decisions?.revision || 0;
@@ -389,6 +390,9 @@ export class EvidenceSession {
         this[key] = JSON.parse(d.markdown);
       }
     }
+    const empty = await this.doc('bid_evidence_empty');
+    this.emptyExtraction = !this.selection.items.length && empty ? JSON.parse(empty.markdown) : null;
+    if (this.emptyExtraction) this.extractPlan = this.emptyExtraction;
     return this.sync({readOnly});
   }
   async sync({readOnly=false}={}) {
@@ -400,6 +404,7 @@ export class EvidenceSession {
       [this.matchPlan, this.match, parseMatches, 'results'],
     ]) {
       if (!plan) continue;
+      if (target === 'facts' && this.emptyExtraction) continue;
       await request.sync({readOnly});
       if(!request.job) {this.errors.push({phase:target,message:'Saved evidence job unavailable'});continue;}
       for (const step of request.job.steps) {
@@ -450,7 +455,7 @@ export class EvidenceSession {
   }
   get complete() {
     return (
-      this.extract.job?.state === 'completed' &&
+      (this.emptyExtraction || this.extract.job?.state === 'completed') &&
       !this.errors.some((e) => e.phase === 'facts') &&
       !this.extractStale
     );
@@ -503,6 +508,13 @@ export class EvidenceSession {
         '\u8bf7\u5148\u5b8c\u6210\u6216\u53d6\u6d88\u5f53\u524d\u5339\u914d\u4efb\u52a1',
       );
     if (this.complete) return this.extract.job;
+    if (!this.selection.items.length) {
+      const plan = { schema: 1, runId: crypto.randomUUID(), inputDigest: await digest([]), sources: [], batches: [], empty: true, selectionRevision: this.selection.revision };
+      const old = await this.doc('bid_evidence_empty');
+      checked(await this.bridge.request('PUT', '/documents/bid_evidence_empty', { markdown: JSON.stringify(plan), revision: old?.revision || 0 }));
+      this.emptyExtraction = plan; this.extractPlan = plan;
+      return null;
+    }
     const units = new Map();
     for (const source of this.selection.items) {
       const reading = checked(await this.bridge.request('GET', '/readings/' + source.readingId));
@@ -578,7 +590,7 @@ export class EvidenceSession {
           '\u5f02\u5e38\u4e8b\u5b9e\u6216\u4eba\u5de5\u4fee\u8ba2\u9700\u8bb0\u5f55\u5904\u7406\u8bf4\u660e',
         );
       const old = next[id],
-        entry = { action, note: note.trim(), value: value.trim(), at: new Date().toISOString() };
+        entry = { action, note: note.trim(), value: value.trim(), at: new Date().toISOString(), ...(this.bridge.evidenceAuthorization || {}) };
       next[id] = {
         ...entry,
         history: [

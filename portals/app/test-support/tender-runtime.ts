@@ -37,9 +37,16 @@ export function syntheticRuntime(
     conflict = false,
     flags = [] as string[],
     manuscript = false,
+    gateway = undefined as
+      | ConstructorParameters<typeof BidRuntime>[0]["gateway"]
+      | undefined,
+    reader = undefined as
+      | ConstructorParameters<typeof BidRuntime>[0]["reader"]
+      | undefined,
     layout = undefined as
       | ConstructorParameters<typeof BidRuntime>[0]["layout"]
       | undefined,
+    transform = undefined as undefined | ((request: any, result: any) => Promise<any> | any),
   } = {},
 ) {
   return new BidRuntime({
@@ -50,7 +57,7 @@ export function syntheticRuntime(
     layoutCacheVersion: "de".repeat(32),
     storageAccess: async () => tenderAccess.entitlement,
     reportStorage: async (observation) => ({ ...observation, applied: true }),
-    reader: async (bytes, _format, start, unit) => {
+    reader: reader || (async (bytes, _format, start, unit) => {
       start({ engine: { name: "synthetic-reader-v1" }, total: 1 });
       unit({
         index: 0,
@@ -61,7 +68,7 @@ export function syntheticRuntime(
         images: [],
         flags,
       });
-    },
+    }),
     layout:
       layout ||
       (async () => {
@@ -69,10 +76,10 @@ export function syntheticRuntime(
           "This isolated acceptance runtime does not render documents",
         );
       }),
-    gateway: {
+    gateway: gateway || {
       turn: async (request) => {
         if (request.capability.startsWith("verify:"))
-          return { kind: "verdict", passed: true };
+          return transform ? transform(request, { kind: "verdict", passed: true }) : { kind: "verdict", passed: true };
         const context = request.context.find(
           (item) => item.origin.kind === "connector",
         );
@@ -159,7 +166,9 @@ export function syntheticRuntime(
               }),
             ),
           };
-        if (input.runId && input.segments)
+        if (manuscript && input.runId && input.requirements && input.facts)
+          result = { runId: input.runId, inputDigest: input.inputDigest, batchId: input.batchId, recommendations: input.requirements.map((r: { id: string }) => ({ requirementId: r.id, status: "not_required", factIds: [], reason: "Proposed method; no enterprise qualification claim is requested" })) };
+        else if (input.runId && input.segments)
           result = {
             runId: input.runId,
             readingId: input.readingId,
@@ -215,7 +224,8 @@ export function syntheticRuntime(
                 : [],
           };
         else if (!result) throw Error("Unexpected synthetic task input");
-        return { kind: "content", content: JSON.stringify(result) };
+        const output = { kind: "content", content: JSON.stringify(result) } as const;
+        return transform ? transform(request, output) : output;
       },
     },
   });

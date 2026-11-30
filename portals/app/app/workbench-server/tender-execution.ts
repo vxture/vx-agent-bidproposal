@@ -8,6 +8,7 @@ import { pendingCheckpoint } from "@vxture/ruyin-core";
 import type { BidRuntime } from "./service";
 import { versionConfiguration } from "./proposal-configuration";
 import { WorkbenchError, samePrincipal, type Principal } from "./identity";
+import { tenderTaskProgress } from "./tender-task-progress";
 const PRODUCT = "bidproposal",
   AUTH = "runtime_auth_tender_execution";
 type Command = {
@@ -95,6 +96,10 @@ export class TenderWorkflows {
       request: this.transport(pid, principal),
       transient: (error: { status?: number }) =>
         [429, 502, 503, 504].includes(error.status || 0),
+      activity: async (job: Parameters<typeof tenderTaskProgress>[0]) => tenderTaskProgress(
+        job, await service.runtime.listTaskInstances(pid), service.tasks,
+      )?.current,
+      stopJob: (jobId: string) => this.stopForRetry(pid, jobId),
       checkpoint: async (
         issue: { taskId: string; jobId: string },
         approve: boolean,
@@ -210,6 +215,10 @@ export class TenderWorkflows {
                   )
                 : job;
           } else if (method === "POST" && parts[2] === "control" && principal) {
+            if (body?.action === "retry") {
+              value = await this.retryJob(pid, parts[1]!, principal, taskIds);
+              return { ok: true, status: 200, body: value };
+            }
             if (["retry", "resume"].includes(String(body?.action)))
               service.reauthorizeJob(pid, parts[1]!, principal);
             value = await service.jobs.control(
@@ -237,18 +246,61 @@ export class TenderWorkflows {
       }
     };
   }
+  /** Pause dispatch, then stop only the owning task; keep the job retryable. */
+  async stopOwnedJobs(pid: string, ids: string[], allowed: string[]) {
+    const tasks = await this.service.runtime.listTaskInstances(pid);
+    for (const id of new Set(ids)) {
+      const job = this.service.jobs.get(pid, PRODUCT, id);
+      if (!job || ["completed", "cancelled"].includes(job.state) || !job.steps.every((step) => allowed.includes(step.taskId))) continue;
+      const current = job.steps.find((step) => step.state !== "done"), task = tasks.find((task) => task.id === current?.taskInstanceId);
+      if (task && ["created", "selecting", "executing", "verifying", "finalizing", "suspended"].includes(task.state)) await this.stopForRetry(pid, id);
+      else if (!job.paused && job.state !== "error") await this.service.jobs.control(pid, PRODUCT, id, "pause");
+    }
+  }
+  private async stopForRetry(pid: string, id: string) {
+    let job = this.service.jobs.get(pid, PRODUCT, id);
+    if (!job) throw new WorkbenchError(404, "JOB_NOT_FOUND", "Job unavailable");
+    if (["completed", "cancelled"].includes(job.state)) return job;
+    if (job.state !== "error" && !job.paused) await this.service.jobs.control(pid, PRODUCT, id, "pause");
+    job = this.service.jobs.get(pid, PRODUCT, id)!;
+    const step = job.steps.find((step) => step.state !== "done");
+    if (step?.taskInstanceId) {
+      const task = (await this.service.runtime.listTaskInstances(pid)).find((task) => task.id === step.taskInstanceId);
+      if (task && !["completed", "failed", "cancelled"].includes(task.state))
+        await this.service.tasks.cancel(pid, task.id);
+    }
+    // Public tick observes a cancelled task as job error; retry never accepts cancelled jobs.
+    await this.service.jobs.tick(pid, PRODUCT, id);
+    return this.service.jobs.get(pid, PRODUCT, id)!;
+  }
+  private async retryJob(pid: string, id: string, principal: Principal, allowed: string[]) {
+    const job = this.service.jobs.get(pid, PRODUCT, id);
+    if (!job || job.steps.some((step) => !allowed.includes(step.taskId)))
+      throw new WorkbenchError(403, "TENDER_TASK_REQUIRED", "This goal cannot retry an unrelated job");
+    this.service.reauthorizeJob(pid, id, principal);
+    const step = job.steps.find((step) => step.state !== "done");
+    const task = step?.taskInstanceId && (await this.service.runtime.listTaskInstances(pid)).find((task) => task.id === step.taskInstanceId);
+    if (task && (this.service.tasks.isRunning(task.id) || this.service.tasks.isQueued(task.id) ||
+        task.state !== "suspended" && !["completed", "failed", "cancelled"].includes(task.state)))
+      throw new WorkbenchError(409, "TASK_STILL_SETTLING", "\u4e0a\u4e00\u6279\u4ecd\u5728\u505c\u6b62\u6216\u7b49\u5f85\u786e\u8ba4\uff0c\u8bf7\u5148\u67e5\u770b\u4efb\u52a1\u8bb0\u5f55");
+    const settled = await this.stopForRetry(pid, id);
+    if (settled.state === "completed") return settled;
+    if (settled.state === "error") return this.service.jobs.control(pid, PRODUCT, id, "retry");
+    if (settled.state === "paused" && !settled.cancelRequested) {
+      const pending = settled.steps.find((step) => step.state !== "done");
+      if (!pending?.taskInstanceId) return this.service.jobs.control(pid, PRODUCT, id, "resume");
+    }
+    throw new WorkbenchError(409, "TASK_STILL_SETTLING", "\u8be5\u4f5c\u4e1a\u6682\u65f6\u65e0\u6cd5\u91cd\u8bd5\uff0c\u8bf7\u6838\u5bf9\u5b9e\u9645\u505c\u6b62\u72b6\u6001");
+  }
   async view(pid: string) {
     await this.service.checkProject(pid);
     return this.withProgress(pid, await this.controller(pid).view());
   }
-  private withProgress(pid: string, value: Awaited<ReturnType<TenderExecution["view"]>>) {
+  private async withProgress(pid: string, value: Awaited<ReturnType<TenderExecution["view"]>>) {
     const jobs = this.service.jobs.list(pid, PRODUCT);
     const readings = this.service.readings.list(pid, PRODUCT);
-    const summarize = (job: (typeof jobs)[number] | undefined) => job ? {
-      state: job.state,
-      completed: job.steps.filter((step) => step.state === "done").length,
-      total: job.steps.length,
-    } : null;
+    const tasks = await this.service.runtime.listTaskInstances(pid);
+    const summarize = (job: (typeof jobs)[number] | undefined) => tenderTaskProgress(job, tasks, this.service.tasks);
     return {
       ...value,
       progress: {
@@ -274,6 +326,7 @@ export class TenderWorkflows {
     mode = "command",
   ) {
     await this.service.checkProject(pid, true);
+    if (mode === "command") this.service.production.guardChild(pid, input.action);
     const old = this.document(pid, AUTH);
     if (old && !samePrincipal(JSON.parse(old.markdown) as Principal, principal))
       throw new WorkbenchError(
@@ -333,6 +386,7 @@ export class TenderWorkflows {
     timer.unref?.();
     this.timers.set(pid, timer);
   }
+  wake(pid: string) { this.schedule(pid, 100); }
   async advance(pid: string) {
     if (this.closed) return;
     try {
@@ -344,9 +398,7 @@ export class TenderWorkflows {
         if (
           !raw ||
           !run ||
-          ["cancelled", "paused", "failed"].includes(
-            JSON.parse(run.markdown).state,
-          )
+          !this.shouldAdvance(JSON.parse(run.markdown))
         )
           return;
         const principal = JSON.parse(raw.markdown) as Principal;
@@ -358,17 +410,43 @@ export class TenderWorkflows {
       if ((error as WorkbenchError).code === "PROJECT_ARCHIVED") return;
       /* Durable state remains available for authorized continuation. */
     }
+    if (!this.closed) await this.service.production.advance(pid);
     const saved = !this.closed && this.document(pid, TENDER_EXECUTION);
     if (
-      saved &&
-      !["cancelled", "paused", "failed"].includes(
-        JSON.parse(saved.markdown).state,
-      )
+      (saved && this.shouldAdvance(JSON.parse(saved.markdown))) || (!this.closed && this.service.production.active(pid))
     )
       this.schedule(
         pid,
-        JSON.parse(saved.markdown).state === "completed" ? 15000 : 1800,
+        saved && JSON.parse(saved.markdown).state === "completed" && !this.service.production.active(pid) ? 15000 : 1800,
       );
+  }
+  private shouldAdvance(run: { state: string; issues?: { type: string; state: string; stopRequested?: boolean }[] }) {
+    return !["cancelled", "failed"].includes(run.state) && (run.state !== "paused" ||
+      !!run.issues?.some((issue) => issue.type === "timeout" && issue.state === "open" && !issue.stopRequested));
+  }
+  /** Honour durable timeout stops before the generic startup sweep can recover paid work. */
+  async recoverStops() {
+    for (const project of await this.service.runtime.listProjects()) {
+      const raw = this.document(project.id, TENDER_EXECUTION);
+      if (!raw) continue;
+      const run = JSON.parse(raw.markdown) as { state: string; files?: { analysisId?: string; reviewId?: string }[]; relationship?: { id: string }; issues?: { type: string; state: string; jobId: string }[] };
+      if (run.state === "paused") {
+        const ids = new Set([...(run.files || []).flatMap((file) => [file.analysisId, file.reviewId]), run.relationship?.id].filter((id): id is string => !!id));
+        const tasks = await this.service.runtime.listTaskInstances(project.id);
+        for (const id of ids) {
+          const job = this.service.jobs.get(project.id, PRODUCT, id), step = job?.steps.find((step) => step.state !== "done");
+          const task = tasks.find((task) => task.id === step?.taskInstanceId);
+          if (task && ["created", "selecting", "executing", "verifying", "finalizing", "suspended"].includes(task.state))
+            await this.stopForRetry(project.id, id);
+        }
+      }
+      for (const issue of run.issues || []) {
+        if (issue.type !== "timeout" || issue.state !== "open") continue;
+        const job = this.service.jobs.get(project.id, PRODUCT, issue.jobId);
+        if (!job || ["completed", "cancelled"].includes(job.state)) continue;
+        await this.stopForRetry(project.id, job.id);
+      }
+    }
   }
   async recover() {
     for (const project of await this.service.runtime.listProjects())

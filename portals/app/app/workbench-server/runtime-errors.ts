@@ -11,6 +11,22 @@ import { AtlasError } from "../chat/atlas-client";
 import { S2STokenError } from "../lib/s2s-token";
 import { WorkbenchError } from "./identity";
 
+/** Correlation only: upstream prose, URLs and request payloads never enter logs. */
+export function executionDiagnostic(error: unknown) {
+  const plane = error instanceof AtlasError ? "atlas" : error instanceof S2STokenError ? "identity"
+    : error instanceof WorkbenchError ? "access" : "runtime";
+  const code = error instanceof AtlasError ? error.envelope.code
+    : error instanceof S2STokenError || error instanceof WorkbenchError ? error.code
+      : error instanceof DOMException && error.name === "TimeoutError" ? "CALL_TIMEOUT"
+        : error instanceof DOMException && error.name === "AbortError" ? "CALL_ABORTED" : "UNCLASSIFIED";
+  const status = error instanceof AtlasError || error instanceof S2STokenError || error instanceof WorkbenchError ? error.status : undefined;
+  const requestId = error instanceof AtlasError ? error.envelope.requestId : undefined;
+  return { plane, code: typeof code === "string" && /^[A-Za-z][A-Za-z0-9_]{0,79}$/.test(code) ? code : "UNCLASSIFIED",
+    ...(status && Number.isInteger(status) && status >= 100 && status <= 599 ? { status } : {}),
+    ...(typeof requestId === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId) ? { requestId } : {}),
+  };
+}
+
 /** Temporary transport/access failures park and retry; commercial denials do not. */
 export function runtimeFailure(error: unknown): unknown {
   const temporary =
@@ -20,10 +36,13 @@ export function runtimeFailure(error: unknown): unknown {
       (error.status === 429 || error.status >= 500)) ||
     (error instanceof DOMException &&
       ["TimeoutError", "AbortError"].includes(error.name));
-  if (temporary)
+  if (temporary) {
+    const diagnostic = executionDiagnostic(error);
     return new TransientError(
-      "The product execution service is temporarily unavailable",
+      "\u6267\u884c\u670d\u52a1\u6682\u65f6\u4e0d\u53ef\u7528 [" + diagnostic.plane + ":" + diagnostic.code + "]" +
+        (diagnostic.status ? " HTTP " + diagnostic.status : "") + (diagnostic.requestId ? " request " + diagnostic.requestId : ""),
       { cause: error },
     );
+  }
   return error;
 }

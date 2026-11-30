@@ -26,9 +26,10 @@ export class PlanningWorkflows {
     this.service.events.publish({ kind: "project", projectId: pid });
     return row;
   }
-  private controller(pid: string, principal?: Principal) {
+  private controller(pid: string, principal?: Principal, automatic = false) {
     const service = this.service;
     return new PlanningExecution({
+      automatic,
       load: async () => this.document(pid, PLANNING_EXECUTION),
       save: async (markdown: string, revision: number) =>
         this.put(pid, PLANNING_EXECUTION, markdown, revision),
@@ -74,7 +75,12 @@ export class PlanningWorkflows {
         taskId: string;
         approve: boolean;
         by: string;
+        policy?: string;
       }) => {
+        if (decision.policy === "production-v1" && principal && decision.approve) {
+          await service.production.approveTask(pid, decision.taskId, "plan_outline", principal);
+          return;
+        }
         if (!principal || decision.by !== principal.sub)
           throw new WorkbenchError(
             403,
@@ -105,8 +111,14 @@ export class PlanningWorkflows {
     await this.service.checkProject(pid);
     return this.controller(pid).view();
   }
+  async acceptAutomatically(pid: string, principal: Principal) {
+    const view = await this.view(pid);
+    await this.controller(pid, principal, true).command({ requestId: "production-" + view.run.id, revision: view.revision, action: "accept" }, principal);
+    this.schedule(pid, 100);
+  }
   async command(pid: string, input: Command, principal: Principal) {
     await this.service.checkProject(pid, true);
+    this.service.production.guardChild(pid, input.action);
     const auth = this.document(pid, AUTH);
     if (auth && !samePrincipal(JSON.parse(auth.markdown), principal))
       throw new WorkbenchError(
@@ -187,6 +199,12 @@ export class PlanningWorkflows {
   async recover() {
     for (const project of await this.service.runtime.listProjects())
       if (this.document(project.id, PLANNING_EXECUTION)) this.schedule(project.id);
+  }
+  async recoverStops() {
+    for (const project of await this.service.runtime.listProjects()) {
+      const row = this.document(project.id, PLANNING_EXECUTION), run = row && JSON.parse(row.markdown);
+      if (run?.state === "paused" && run.spec?.id) await this.service.tender.stopOwnedJobs(project.id, [run.spec.id], ["plan_outline"]);
+    }
   }
   close() {
     this.closed = true;

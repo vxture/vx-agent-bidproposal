@@ -42,6 +42,24 @@ export function tenderProgress(data) {
   const analyzed = facts.filter((f) => ["verifying", "verified"].includes(f.state) || f.work?.analysis?.state === "completed").length;
   const verified = facts.filter((f) => f.state === "verified").length;
   const analysis = jobCount("analysis"), verification = jobCount("verification"), relations = data.progress?.relationships;
+  const activeJobs = run.phase === "relationships" ? [relations].filter(Boolean)
+    : ["analysis", "verification"].includes(run.phase) ? facts.map((file) => file.work?.[run.phase]).filter(Boolean) : [];
+  const activeJob = activeJobs.find((job) => job.current) || activeJobs.at(-1);
+  const current = activeJob?.current;
+  const timeout = !["cancelled", "completed"].includes(run.state) &&
+    (run.issues || []).find((issue) => issue.type === "timeout" && issue.state === "open");
+  const stopping = !!timeout && (!timeout.stopRequested || !activeJob || !["completed", "error", "cancelled"].includes(activeJob.state) ||
+    (current?.driver === "running" && !["completed", "cancelled", "failed"].includes(current.taskState)));
+  const stopped = run.state === "running" && (current?.reason || ["suspended", "waiting_human", "failed", "cancelled"].includes(current?.taskState) || ["error", "waiting", "paused", "cancelled"].includes(activeJob?.state));
+  const idle = run.state === "running" && current?.driver === "idle" && !["completed", "failed", "cancelled", "waiting_human", "suspended"].includes(current.taskState);
+  let state = tenderStates[run.state] || "\u6b63\u5728\u540c\u6b65\u5de5\u4f5c\u72b6\u6001";
+  if (run.state === "running" && current?.taskState === "suspended") state = "\u5f53\u524d\u4efb\u52a1\u5df2\u6302\u8d77";
+  else if (stopped) state = current?.taskState === "waiting_human" || activeJob?.state === "waiting" ? "\u5f53\u524d\u4efb\u52a1\u7b49\u5f85\u5904\u7406" : "\u5f53\u524d\u6279\u6b21\u5df2\u505c\u6b62";
+  else if (idle) state = "\u6267\u884c\u72b6\u6001\u9700\u8981\u6838\u5bf9";
+  else if (run.state === "running" && current?.driver === "queued") state = "\u5f53\u524d\u4efb\u52a1\u6392\u961f\u4e2d";
+  else if (run.state === "running" && current && current.driver !== "running") state = "\u6b63\u5728\u51c6\u5907\u5f53\u524d\u6279\u6b21";
+  else if (run.state === "running" && !current && ["analysis", "verification", "relationships"].includes(run.phase)) state = activeJob?.state === "completed" ? "\u672c\u9636\u6bb5\u6279\u6b21\u5df2\u4fdd\u5b58\uff0c\u7b49\u5f85\u6838\u9a8c" : "\u5c1a\u672a\u83b7\u53d6\u5f53\u524d\u4efb\u52a1\u8bb0\u5f55";
+  if (timeout) state = stopping ? "\u672c\u6279\u5df2\u8d85\u65f6\uff0c\u6b63\u5728\u5b89\u5168\u505c\u6b62" : "\u672c\u6279\u5df2\u8d85\u65f6\u505c\u6b62";
   const count = (done, total, unit) => done + "/" + total + " " + unit;
   const all = (n) => files.length > 0 && n === files.length;
   const steps = tenderStages.map(([id, title]) => {
@@ -56,7 +74,19 @@ export function tenderProgress(data) {
   });
   return {
     title: tenderStages.find(([id]) => id === run.phase)?.[1] || tenderStates[run.state],
-    state: tenderStates[run.state] || "\u6b63\u5728\u540c\u6b65\u5de5\u4f5c\u72b6\u6001",
+    state,
+    stateKey: timeout ? stopping ? "stopping" : "timed_out" : run.state !== "running" ? run.state
+      : current?.taskState === "suspended" ? "suspended"
+      : stopped ? "waiting"
+      : idle ? "unclaimed"
+      : current?.driver === "queued" ? "queued" : run.phase,
+    current,
+    timeout,
+    watch: run.batchWatch,
+    currentTotal: activeJob?.total,
+    lastCompletedAt: activeJob?.lastCompletedAt,
+    processing: run.state === "running" && !timeout && !stopped && !idle && (current?.driver === "running" || ["basis", "reading"].includes(run.phase)),
+    blocked: !!timeout || !!stopped || !!idle,
     steps, files: facts, verified, total: files.length,
     meter: run.phase === "analysis" && analysis.total ? { ...analysis, label: "\u4e2a\u63d0\u53d6\u6279\u6b21\u5df2\u5b8c\u6210" }
       : run.phase === "verification" && verification.total ? { ...verification, label: "\u4e2a\u539f\u6587\u6838\u9a8c\u6279\u6b21\u5df2\u5b8c\u6210" }

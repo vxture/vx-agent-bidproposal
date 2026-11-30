@@ -329,6 +329,20 @@ test('requirements for proposed methods can need no existing enterprise proof wi
     ),
   );
 });
+test('layout template sample claims never enter enterprise extraction or substitute for proof', async () => {
+  const r = rig(), template = { ...source, id: 'layout-only', category: 'template_business', name: 'Sample.docx' };
+  r.selection({ revision: 1, items: [template] });
+  await new EvidenceSession(r.bridge).startExtraction();
+  assert.equal(r.posts, 0, 'A template-only selection has no enterprise extraction task');
+  const empty = await new EvidenceSession(r.bridge).load();
+  assert.ok(empty.complete);
+  assert.deepEqual(empty.facts, []);
+  r.selection({ revision: 2, items: [source, template] });
+  const session = new EvidenceSession(r.bridge);
+  await session.startExtraction();
+  assert.deepEqual(session.extractPlan.sources.map((s) => s.id), [source.id]);
+  assert.equal(r.posts, 1);
+});
 test('lost admission, page departure and reopening reuse durable jobs and keep adopted facts separate from tender requirements', async () => {
   const r = rig();
   r.lose();

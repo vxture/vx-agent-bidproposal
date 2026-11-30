@@ -1,5 +1,57 @@
 # Agent entry point
 
+Current2026-11-30: batch340 extends draftPR75 to owner-authorized automatic
+production through real DOCX/PDF and shared fixed-version DOCX previews. No live
+goal resume or publication. Read340 before continuing. Existing controllers,
+public Harness checkpoints and task queue are reused; automatic actor/policy
+never masquerades as a human decision. Source/enterprise gaps and failed checks
+stay human. Template sample bodies are excluded from enterprise facts. Paused
+W2/W3/manuscript goals are stopped before startup task recovery. Local569 tests,
+workspace types, unsigned reproducible package and actual Next goal DOM passed;
+936be6b CI/Sonar passed and yielded real6-page default/5-page template outputs,
+original-byte-preserving DOCX preview and inspected pages. Final single-section
+heading/template-exclusion changes require latest-head gates. CI artifact is
+software acceptance with synthetic model/identity, not live AI or business quality.
+Real target remains manually paused on productionv0.3.22; initial batch5 error
+and newly uploaded user template's live preview remain unverified. No merge/tag.
+
+Code investigation2026-11-30: owner prioritizes restoring execution over UI and
+says the earlier chain worked. Confirmed W2 resume merely unpauses jobs and never
+drives suspended tasks. Also corrected this branch's timeout retry: published
+BackgroundJobs.retry accepts error only, not cancelled; prior mock masked it.
+Scoped recovery now pauses dispatch, safely cancels only the current task, ticks
+the same job to error and explicitly retries with preserved completed steps.
+User-paused W2 is respected before startup recovery. No private runner APIs.
+Actual Harness+Atlas HTTP fixtures reproduce89 units/12 batches/4 saved/fifth503
+then suspension, and complete the same12 batches, source review, relations and
+saved/reopened confirmed requirements after explicit suspension/timeout retry.
+First4 task IDs never replay. Upstream/identity are synthetic, not production.
+Found/fixed exact-quote whitespace/CR loss across requirements Markdown reload;
+safe gateway error correlation retains code/status/request UUID, no raw prose.
+Batch330s20 and design30 record scope. PR75 remains draft/unreleased. Real live
+first error remains unknown; preserve owner's manually paused target.
+Final562 local tests(413app+142models+7desktop), types, reproducible unsigned
+native package and actual Next DOM retry-to-completion pass. New failures were
+first reproduced against the old code; failed fixture setup/protocol assumptions
+were corrected, not treated as product findings. No live AI call or publication.
+
+Current task2026-11-30: owner reported real V01 stalled at4/12 and explicitly
+requested automatic timeout abandonment, then manually paused the live goal.
+Keep it paused; no automatic live resume/retry or source decision. Local repair
+on codex/tender-task-liveness projects actual task/runner activity and adds W2
+inactivity10min / queue15min safe cancellation using the existing server tick.
+Human waits and user pauses are exempt. Persist stop intent before cancellation;
+honour it before generic startup task recovery; preserve completed steps and
+require settled explicit retry. Batch330s18-19 and design30 register the work.
+No approval to publish this new repair. Production remains v0.3.22/37e0a21e.
+Actual live fifth-batch cause remains unknown: browser still unavailable and no
+authorized task record obtained. Never turn a reproduced generic-state defect
+or public health into a claim about actual task/model progress.
+Local557 tests, types, reproducible unsigned native package and actual Next DOM
+pass; final18 model/9 UI cases include repeated timeout, pending cancellation and
+explicit settled retry. DOM uses isolated synthetic ports, no real AI or pixel
+acceptance. Keep main/detail/header honest while cancellation settles.
+
 Release approval2026-11-30: owner requested publication of PR74 after the W2
 feedback preview. Release v0.3.22 through exact PR/main checks, Sonar, image Writer
 regression and unchanged production reviewer gate. Earlier not-deployed notes

@@ -11,7 +11,18 @@ import { TransientError } from "@vxture/ruyin-core";
 import { AtlasError } from "../chat/atlas-client";
 import { S2STokenError } from "../lib/s2s-token";
 import { WorkbenchError } from "./identity";
-import { runtimeFailure } from "./runtime-errors";
+import { executionDiagnostic, runtimeFailure } from "./runtime-errors";
+
+test("execution errors retain typed failure correlation without leaking upstream prose or invalid identifiers", () => {
+  const error = new AtlasError(503, { code: "PROVIDER_UNAVAILABLE", message: "https://private.example/?key=secret", retryable: true, requestId: "12345678-1234-4234-8234-123456789abc" });
+  assert.deepEqual(executionDiagnostic(error), { plane: "atlas", code: "PROVIDER_UNAVAILABLE", status: 503, requestId: error.envelope.requestId });
+  const parked = runtimeFailure(error) as Error;
+  assert.ok(parked instanceof TransientError); assert.match(parked.message, /PROVIDER_UNAVAILABLE.*503.*12345678/);
+  assert.doesNotMatch(parked.message, /private|secret|https/);
+  const malicious = new AtlasError(503, { code: "https://private.example", message: "secret", requestId: "https://private.example", retryable: true });
+  assert.deepEqual(executionDiagnostic(malicious), { plane: "atlas", code: "UNCLASSIFIED", status: 503 });
+  assert.equal(executionDiagnostic(new DOMException("Private payload", "TimeoutError")).code, "CALL_TIMEOUT");
+});
 
 test("direct server execution preserves parking for transient failures without retrying commercial or authentication denial", () => {
   for (const error of [

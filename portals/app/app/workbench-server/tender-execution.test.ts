@@ -8,6 +8,7 @@ import {syntheticRuntime,tenderAccess as access,tenderPrincipal as principal} fr
 import {dispatch} from './dispatch';
 import {firstVersion,EMPTY_PROPOSAL} from '@bidproposal/shared/proposal-configuration';
 import type {BidRuntime} from './service';
+import {TransientError} from '@vxture/ruyin-core';
 async function call(service:BidRuntime,path:string[],method='GET',body?:unknown){
   return service.run(access,()=>dispatch(service,access,path,new Request('https://local.test/api/workbench/'+path.join('/'),{method,...(body?{headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})})));
 }
@@ -46,5 +47,51 @@ test('actual runtime executes the W2 goal with one scoped context authorization 
     state=await(await call(service,['projects',pid,'tender-execution'])).json();assert.equal(state.run.id,saved);assert.equal(state.run.state,'completed');
     const other={...access,principal:{...principal,sub:'other-user'}};
     await assert.rejects(service.run(other,()=>service.tender.command(pid,{revision:state.revision,requestId:randomUUID(),action:'resume'},other.principal)),/original member/);
+  }finally{service.close();rmSync(root,{recursive:true,force:true});}
+});
+
+for(const recovery of ['timeout','manual-pause'])test(`a suspended Harness task remains observable and ${recovery} survives restart without model replay`,async()=>{
+  const root=mkdtempSync(join(tmpdir(),'w2-suspended-'));let calls=0;
+  const gateway={turn:async()=>{calls++;throw new TransientError('Private upstream transport details');}};
+  let service=syntheticRuntime(root,{gateway});
+  try{
+    const pid=await proposal(service);
+    let state=await(await call(service,['projects',pid,'tender-execution'])).json();
+    await call(service,['projects',pid,'tender-execution'],'POST',{revision:state.revision,requestId:randomUUID(),action:'start'});
+    for(let i=0;i<350;i++){
+      await service.tender.advance(pid);await new Promise(resolve=>setTimeout(resolve,40));
+      state=await(await call(service,['projects',pid,'tender-execution'])).json();
+      if(state.progress.files[0]?.analysis?.current?.taskState==='suspended')break;
+    }
+    const job=state.progress.files[0].analysis;
+    assert.equal(job.current.taskState,'suspended',JSON.stringify(state.progress));
+    assert.equal(state.run.state,'running');assert.equal(job.state,'running');
+    assert.equal(job.current.driver,'idle');assert.equal(job.completed,0);assert.equal(job.current.batch,1);
+    assert.ok(job.current.updatedAt);assert.ok(calls>1,'the existing bounded kernel retry ran');
+    assert.doesNotMatch(JSON.stringify(state.progress),/Private upstream|transport details/);
+    const instances=await service.runtime.listTaskInstances(pid),count=calls;
+    for(let i=0;i<3;i++){
+      const next=await(await call(service,['projects',pid,'tender-execution'])).json();
+      assert.equal(next.revision,state.revision);assert.deepEqual(next.progress,state.progress);
+    }
+    assert.equal(calls,count,'diagnostic reads do not replay the model call');
+    assert.deepEqual(await service.runtime.listTaskInstances(pid),instances,'diagnostic reads do not change task records');
+    assert.equal(service.jobs.list(pid,'bidproposal').length,1,'no replacement job is created');
+    if(recovery==='timeout'){
+      const stored=service.documents.get(pid,'bidproposal','bid_tender_execution')!,run=JSON.parse(stored.markdown),jobId=service.jobs.list(pid,'bidproposal')[0]!.id;
+      run.state='paused';run.issues.push({id:'interrupted-timeout-stop',type:'timeout',state:'open',jobId,taskId:job.current.taskInstanceId,choices:['retry-job'],stopRequested:false});
+      service.documents.put(pid,'bidproposal','bid_tender_execution',JSON.stringify(run),stored.revision);
+    }else{
+      const current=await(await call(service,['projects',pid,'tender-execution'])).json();
+      await call(service,['projects',pid,'tender-execution'],'POST',{requestId:randomUUID(),revision:current.revision,action:'pause'});
+    }
+    service.close();service=syntheticRuntime(root,{gateway});
+    state=await(await call(service,['projects',pid,'tender-execution'])).json();
+    await service.tender.advance(pid);
+    state=await(await call(service,['projects',pid,'tender-execution'])).json();
+    assert.equal(state.run.state,'paused');assert.equal(state.progress.files[0].analysis.current.taskState,'cancelled');
+    if(recovery==='timeout')assert.equal(state.run.issues.find((i:{id:string})=>i.id==='interrupted-timeout-stop').stopRequested,true);
+    assert.equal(calls,count,'startup honours durable timeout cancellation before task recovery can call the model');
+    assert.equal(service.jobs.list(pid,'bidproposal').length,1);
   }finally{service.close();rmSync(root,{recursive:true,force:true});}
 });

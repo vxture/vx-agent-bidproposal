@@ -99,6 +99,7 @@ export class ManuscriptExecution {
         job: review.request.job,
         stale: review.stale,
         ...review.readiness,
+        findings: review.findings.map(({ id, chapterId, category, severity, title }) => ({ id, chapterId, category, severity, title })),
       },
     };
   }
@@ -259,7 +260,7 @@ export class ManuscriptExecution {
     if (i.action === "resume") {
       if (this.value.phase === "review") {
         const r = await this.review();
-        await r.request.control("resume");
+        await r.request.control(r.request.job?.state === "error" ? "retry" : "resume");
       } else await w.start();
       this.value.state = "running";
     }

@@ -186,6 +186,7 @@ export class ManuscriptWorkflows {
     };
   }
   async command(pid: string, input: Command, principal: Principal) {
+    this.service.production.guardChild(pid, input.action);
     if (
       ["start", "rewrite", "review", "render", "confirm-delivery"].includes(
         String(input.action),
@@ -310,6 +311,17 @@ export class ManuscriptWorkflows {
   async recover() {
     for (const p of await this.service.runtime.listProjects())
       if (this.doc(p.id, MANUSCRIPT_EXECUTION)) this.schedule(p.id);
+  }
+  async recoverStops() {
+    for (const project of await this.service.runtime.listProjects()) {
+      const row = this.doc(project.id, MANUSCRIPT_EXECUTION), run = row && JSON.parse(row.markdown);
+      if (run?.state !== "paused") continue;
+      const ids = ["bid_writing_request", "bid_review"].flatMap((key) => {
+        const doc = this.doc(project.id, key), value = doc && JSON.parse(doc.markdown);
+        return value?.spec?.id ? [value.spec.id as string] : [];
+      });
+      await this.service.tender.stopOwnedJobs(project.id, ids, ["write_chapter", "review_chapter"]);
+    }
   }
   close() {
     this.closed = true;

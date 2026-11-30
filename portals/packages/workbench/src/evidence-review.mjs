@@ -38,6 +38,7 @@ export async function evidenceRevisions(bridge) {
       'bid_evidence_extraction',
       'bid_evidence_matching',
       'bid_evidence_decisions',
+      'bid_evidence_empty',
     ],
     values = await Promise.all(ids.map((id) => optional(bridge, id))),
     writing = await optional(bridge, 'bid_writing'),

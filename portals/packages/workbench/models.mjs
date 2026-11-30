@@ -21,3 +21,4 @@ export { deliveryReadiness } from "./src/delivery-readiness.mjs";
 export { EvidenceSession } from "./src/evidence.mjs";
 export { ClarificationSession } from "./src/clarification.mjs";
 export { WorkflowRecords } from "./src/workflow.mjs";
+export { parseChapter } from "./src/writing.mjs";

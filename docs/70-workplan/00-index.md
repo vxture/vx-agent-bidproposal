@@ -1,5 +1,22 @@
 # 70-workplan - Build plan and batch tracker
 
+Owner authorized full production-chain verification/repair through real DOCX/PDF
+output and adds broken uploaded DOCX template preview. Batch340 records E1-E4;
+combine with PR75 for later release approval. The real existing goal stays paused.
+
+W2 code regression investigation: batch330s20 records a reproduced4/12 suspension
+and real adapter recovery repair, corrected cancelled-job retry assumption and
+lossless exact quote persistence. Actual Harness/Atlas HTTP synthetic chain now
+finishes12/12, source review and reopened confirmed requirements without replaying
+first4 batches. PR75 remains draft, no new release or live goal restart.
+
+Current W2 task-liveness repair: owner reports4/12 stalled, requests automatic
+timeout abandonment and has manually paused the real goal. Batch330 sections18-19
+record v0.3.22 publication and the new actual-task projection plus inactivity10min
+/ queue15min stop policy. Human waits and deliberate pause are exempt; completed
+batches remain, paid replay requires explicit choice. Local repair only, no new
+publication approval; actual fifth-batch cause is still unverified.
+
 W2 live-feedback repair: owner authorized PR74 publication as v0.3.22.
 Batch330 sections16-17 record real progress, Chinese recovery, readable-source
 continuation and remaining human page review. Follow the protected release path;

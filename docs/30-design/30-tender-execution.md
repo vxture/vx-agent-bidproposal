@@ -149,3 +149,102 @@ extraction requests are enriched from their pinned reading when continued; no
 silent issue dismissal, source replacement, OCR invention or automatic human
 acknowledgment. Empty notes do not become fake confirmation; supplying a note
 about missing materials alone does not claim the issue is resolved.
+
+## Live task evidence and stalled presentation (2026-11-30)
+
+Owner reported a long-lived4/12 extraction counter. Diagnose without replaying
+paid work. The generic job can remain running while its task is suspended;
+the saved goal state is not evidence that a model call is currently active.
+
+Extend the same read-only progress projection with current batch number, actual
+task state, existing runner running/queued/idle observation, actual task update
+timestamp and count of recorded capability outputs. Never call poll time an
+activity timestamp. Expose only safe fixed Chinese reasons for suspended/error
+states; no prompt, credentials, provider URL or source content. Show a task's
+suspension, human checkpoint, queue or absent driver before the broad goal label;
+these states must not animate as active model execution. Existing task detail is
+the inspection entry, not a new retry/recovery engine. Reads do not create work,
+rebind identity, resolve a source issue or reset completed batches.
+
+This fixes an observable presentation defect but does not certify the live fifth
+batch's cause until an authorized runtime record is obtained. Existing bounded
+provider retries and kernel suspension remain authoritative. No speculative
+automatic retry, arbitrary timeout cancellation or unsupported task revival.
+
+## Owner-authorized automatic timeout (2026-11-30)
+
+The owner subsequently requested automatic abandonment rather than indefinite
+waiting. This supersedes the preceding no-timeout scope, not the prohibition on
+automatic paid replay. Keep the existing90-second provider call ceiling and
+three bounded transient attempts. Add a product batch watchdog to the existing
+server-driven W2 tick, never a browser timer or second scheduler.
+
+A batch with no observed task state/output/activity change for10minutes requests
+cancellation; a queued batch has a separate15-minute limit. Human checkpoints,
+intentional pauses and completed/failed/cancelled tasks are exempt. Persist the
+observation baseline and rule before stopping; ordinary polling does not advance
+the baseline. Reset it only for a different batch, genuine task activity or an
+explicit user continuation. A process restart retains the deadline. Missing task
+admission is observable preparation, not an indefinitely running model call.
+
+The existing job cancellation API prevents further dispatch and lets an in-flight
+request settle at a safe point. Persist a timeout issue and pause the goal. Retry
+an interrupted cancellation intent through the same server tick after restart;
+never mark an uncertain in-flight request as already cancelled. Main, header and
+Xiaoyu distinguish stopping from stopped, retain every completed batch and output,
+and never apply late results or advance to later stages automatically. Human
+source requests remain untouched. Explicit retry requires a settled job and uses
+the existing failed-step retry, preserving completed steps and request identity.
+Generic resume cannot bypass an unresolved timeout or replay paid work. The UI
+states that retry may incur model usage. No new endpoint, source/schema migration,
+credentials change, private runner method or live project mutation is introduced.
+
+## Code regression investigation and scoped retry (2026-11-30)
+
+Owner prioritizes repairing actual execution, starting from the previously
+working path. Two adapter gaps are confirmed from the published public API:
+generic resume only unpauses a job, not a suspended task; BackgroundJobs.retry
+accepts error jobs only and is a no-op for cancelled jobs. The prior product
+timeout mock incorrectly allowed cancelled-job retry. Correct this before
+publication and pin the actual runtime behavior in integration tests.
+
+For a suspended batch expose an execution-failure request, never a source
+exclusion decision. Explicit retry first pauses the owning job, requests safe
+task cancellation through TaskRunner.cancel, then lets BackgroundJobs.tick
+observe the settled cancelled task as job error. Only then reauthorize and use
+the public retry API, preserving the same job, request binding and completed
+steps. A paused job with no unsettled task can resume its pending steps. Refuse
+retry while a task remains running/queued/nonterminal; do not create replacement
+jobs, rewrite runtime records, call private methods or recover unrelated tasks.
+Timeout stops use this same path. Persisted intent is still honoured before the
+startup recovery sweep. No automatic paid replay or source/human decision.
+
+Verification must traverse the actual Harness, BackgroundJobs and Atlas HTTP
+adapter: twelve extraction batches, first four successful, fifth receives a
+temporary upstream response then suspends, pause/resume offers explicit recovery,
+upstream recovery plus authorized retry completes the original twelve batches
+without replaying the first four. Synthetic upstream validates protocol and
+control flow only; production fifth-batch cause/model quality remain unknown.
+
+The longer HTTP recovery fixture also exposed a second post-extraction failure:
+requirements Markdown trims cell edges on decode and strips carriage returns on
+encode. Exact quotes with leading/trailing whitespace or CRLF consequently fail
+their stored evidence digest after reload, while a just-saved summary can still
+claim confirmation. Preserve boundary whitespace and CR using numeric entities
+in the existing Markdown serialization, with ampersand escaping first and decoding
+last so literal entity text remains literal. Keep the nine-column/schema1 format,
+source checks and immutable originals unchanged. Test exact quote/digest roundtrip
+and confirm reopened requirements through the complete HTTP recovery chain.
+Previously lost whitespace is not guessed or silently rewritten on reads.
+
+Preserve safe failure correlation at the real gateway boundary: typed plane,
+validated error code, HTTP status, retryability and UUID request correlation only.
+Keep these in bounded server failure logs and the transient suspension reason;
+never raw upstream message/cause, prompts, source text, tokens or provider URL.
+This prevents the former generic temporary-error conversion from destroying all
+diagnostic distinction. It cannot reconstruct missing historical live errors.
+
+Startup must also respect an ordinary user-paused W2 goal. Before the generic
+recovery sweep, safely stop its linked interrupted/suspended tasks so a deployment
+cannot silently restart model usage. Preserve human checkpoints (not interrupted)
+and all outputs; the goal stays paused and explicit retry remains available.

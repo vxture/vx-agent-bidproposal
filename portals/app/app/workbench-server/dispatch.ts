@@ -23,6 +23,13 @@ import { WorkbenchError, type WorkbenchAccess } from "./identity";
 
 // --- Explicit request and response boundary -------------------------------
 type Body = Record<string, unknown>;
+function previewResponse(bytes: Buffer, hash: string) {
+  return new Response(Uint8Array.from(bytes), { headers: {
+    "content-type": "application/pdf", "content-disposition": "inline", "cache-control": "private, no-store",
+    "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox",
+    "x-original-sha256": hash, "x-preview-derived": "true",
+  } });
+}
 export async function jsonBody(
   request: Request,
   max = 5 * 1024 * 1024,
@@ -319,12 +326,13 @@ export async function dispatch(
   const allowed = [
     /^planning-execution$/,
     /^manuscript-execution$/,
+    /^production-execution$/,
     /^sources(?:\/(?:impact|src_[a-f0-9]{32})(?:\/(?:file|preview))?)?$/,
     /^delivery-readiness(?:\/[a-f0-9-]{36})?$/,
     /^tender-execution(?:\/(?:decision|requirement))?$/,
     /^(?:project|grants|bindings|tool-policy|context|audit|archive|restore|export|state-request|state|files|library|library-selection|readings|jobs|tasks|renders|compilations|compilation-brief|project-configuration|version-configuration|proposal-overview)$/,
     /^documents\/[A-Za-z0-9_-]{1,80}$/,
-    /^files\/[A-Za-z0-9_-]{1,100}$/,
+    /^files\/[A-Za-z0-9_-]{1,100}(?:\/preview)?$/,
     /^project\/transition$/,
     /^library-selection\/[A-Za-z0-9_-]{1,100}$/,
     /^readings\/[a-f0-9-]{36}(?:\/units\/\d{1,4})?$/,
@@ -451,6 +459,15 @@ const projectHandlers: Record<
       const raw=await jsonBody(request,512*1024);
       if(['render','confirm-delivery'].includes(String(raw.action)))paid(access);
       return json(await service.manuscript.command(pid,{...raw,requestId:text(raw,'requestId'),revision:int(raw,'revision')},access.principal));
+    }
+    return missing();
+  },
+  "production-execution": async ({ service, pid, method, request, access }) => {
+    if (method === "GET") return json(await service.production.view(pid));
+    if (method === "POST") {
+      const raw = await jsonBody(request, 4096);
+      if (["start", "resume", "retry"].includes(String(raw.action))) paid(access);
+      return json(await service.production.command(pid, { action: text(raw, "action"), requestId: text(raw, "requestId"), revision: int(raw, "revision") }, access.principal));
     }
     return missing();
   },
@@ -755,9 +772,15 @@ async function filesRequest(context: ProjectRequest): Promise<Response> {
         201,
       );
     }
-    if (rest.length === 2) {
+    if (rest.length === 2 || (rest.length === 3 && rest[2] === "preview" && method === "GET")) {
       const file = store.getFile(rest[1]!);
       if (!file) return missing();
+      if (rest[2] === "preview") {
+        if (!/\.docx$/i.test(file.name)) return missing();
+        const bytes = Buffer.from(await service.storage.openFileStore(pid)!.read(file.hash));
+        if (createHash("sha256").update(bytes).digest("hex") !== file.hash) throw new WorkbenchError(409, "FILE_CHANGED", "Original hash mismatch");
+        return previewResponse(await sourcePreview(bytes), file.hash);
+      }
       if (method === "GET")
         return new Response(
           Uint8Array.from(
@@ -1065,12 +1088,18 @@ async function library(
   if (path[0] && path.length === 1 && method === "PATCH")
     return json(updateResource(service, path[0], await jsonBody(request), access.principal.sub, access.principal.displayName, access.principal.avatarSrc));
   if (path[0] && path[1] === "versions" && path[2]) {
-    if (path[3] === "file" && method === "GET") {
+    if (["file", "preview"].includes(path[3] || "") && path.length === 4 && method === "GET") {
       const item = service.library.get(scope, path[0]);
       const version = item?.versions.find((entry) => entry.version === Number(path[2]));
       if (!version) return missing();
       const area = service.storage.openLibraryStore(scope.workspaceId, scope.productId);
-      return new Response(Uint8Array.from(await area.files.read(version.hash)), {
+      const bytes = Buffer.from(await area.files.read(version.hash));
+      if (createHash("sha256").update(bytes).digest("hex") !== version.hash) throw new WorkbenchError(409, "FILE_CHANGED", "Original hash mismatch");
+      if (path[3] === "preview") {
+        if (!/\.docx$/i.test(version.name)) return missing();
+        return previewResponse(await sourcePreview(bytes), version.hash);
+      }
+      return new Response(Uint8Array.from(bytes), {
         headers: {
           "content-type": version.mediaType,
           "content-disposition": attachmentDisposition(version.name),
