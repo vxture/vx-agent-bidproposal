@@ -1,5 +1,14 @@
 # Agent entry point
 
+Release authorization2026-11-30: owner explicitly requested publication after
+the final navigation correction. F1-F4 and acceptance refinements in PR73 may
+merge and release as v0.3.21 through exact-main five checks, Sonar and the existing
+production reviewer gate. Earlier no-publication notes below are historical.
+No SQL/config/credential change. Older v0.3.20 images lack immutable-source guards;
+recover with this protected source/image or a checked compatible repair, never
+an unsafe downgrade. Preserve originals and Qinling phase4. Browser acceptance
+remains separate; record exact deployment evidence in the release notes.
+
 Owner link rule2026-11-30: important navigation/item/card/table/action links
 never underline; only prose/explicit inline links may. Workflow identity, state
 and timing share one anchor with whole-item hover/current/focus, using DS selected

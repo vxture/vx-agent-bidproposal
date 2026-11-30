@@ -2,8 +2,8 @@
 
 Owner approved F1-F4 implementation and verification: [330-tender-sources-readonly-plan.md](330-tender-sources-readonly-plan.md).
 Project-owned immutable tender sources, shared reading and version adoption are
-implemented in draft PR73. Automated tests/DOM pass; visual and real-project
-acceptance remain open. Publication requires a separate owner decision.
+implemented in PR73. Automated tests/DOM pass; visual and real-project acceptance
+remain open. Owner authorized publication on2026-11-30; release plan is section13.
 
 Released v0.3.20: [320-w4-w6-writing-delivery-release.md](320-w4-w6-writing-delivery-release.md)
 records W1-W6 publication, exact checks, protected deployment and public online
