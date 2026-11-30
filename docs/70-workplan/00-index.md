@@ -1,5 +1,10 @@
 # 70-workplan - Build plan and batch tracker
 
+W2 live-feedback repair: owner authorized PR74 publication as v0.3.22.
+Batch330 sections16-17 record real progress, Chinese recovery, readable-source
+continuation and remaining human page review. Follow the protected release path;
+real AI quality and visual acceptance are not inferred from checks.
+
 Owner approved F1-F4 implementation and verification: [330-tender-sources-readonly-plan.md](330-tender-sources-readonly-plan.md).
 Released v0.3.21 through PR73: immutable tender sources, shared reading and version
 adoption. Exact PR/main checks, Sonar, protected deployment and public probes pass.

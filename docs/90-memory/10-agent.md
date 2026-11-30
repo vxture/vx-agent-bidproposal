@@ -1,5 +1,13 @@
 # Agent entry point
 
+Release approval2026-11-30: owner requested publication of PR74 after the W2
+feedback preview. Release v0.3.22 through exact PR/main checks, Sonar, image Writer
+regression and unchanged production reviewer gate. Earlier not-deployed notes
+are historical. Existing authorized W2 may resume on deployment; flagged pages
+remain actual human requests, no source/adoption replacement or invented review.
+No SQL/config/credential migration. Record immutable image/deploy/public evidence
+in release notes; real project/model and visual acceptance stay separate.
+
 W2 live-feedback correction2026-11-30: owner clicked the real V01 goal. Screenshot
 shows89 read units, an image/readability request and English stale-revision error.
 Fix prepared: same global Xiaoyu opens on goal commands; main/detail shared real
