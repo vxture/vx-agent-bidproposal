@@ -37,6 +37,11 @@ const words = {
   retry: "\u91cd\u8bd5",
   running: "\u81ea\u52a8\u63a8\u8fdb\u4e2d",
   waiting: "\u7b49\u5f85\u4f60\u8865\u5145",
+  suspended: "\u4efb\u52a1\u5df2\u6302\u8d77",
+  queued: "\u4efb\u52a1\u6392\u961f\u4e2d",
+  unclaimed: "\u6267\u884c\u72b6\u6001\u9700\u6838\u5bf9",
+  stopping: "\u8d85\u65f6\u505c\u6b62\u4e2d",
+  timed_out: "\u5df2\u8d85\u65f6\u505c\u6b62",
   paused: "\u5df2\u6682\u505c",
   completed: "\u9700\u6c42\u5df2\u6574\u7406",
   cancelled: "\u5df2\u53d6\u6d88",
@@ -92,14 +97,16 @@ const openAssistant = () =>
 export function TenderControls({ session, compact = false }) {
   const run = session.tender?.run,
     busy = session.snapshot.busy;
+  const timedOut = !["cancelled", "completed"].includes(run?.state) && run?.issues?.some((issue) => issue.type === "timeout" && issue.state === "open");
   const actions =
     !run || ["completed", "cancelled"].includes(run.state)
       ? ["start"]
-      : run.state === "running"
+      : timedOut ? [] : run.state === "running"
         ? ["pause"]
         : ["resume"];
   return (
     <div className="jadera-tender-controls">
+      {timedOut ? <Button size="xl" variant="secondary" onClick={openAssistant}>{"\u67e5\u770b\u8d85\u65f6\u4efb\u52a1"}</Button> : null}
       {actions.map((action) => (
         <Button
           key={action}
@@ -149,6 +156,7 @@ function RequestCard({ issue, session }) {
         <strong>{issue.title}</strong>
       </div>
       <p>{issue.type === "failure" ? tenderMessage(issue.detail) : issue.detail}</p>
+      {issue.type === "timeout" ? <p>{"\u4e0a\u4e00\u6279\u8bf7\u6c42\u5b89\u5168\u6536\u5c3e\u540e\u624d\u80fd\u91cd\u8bd5\u3002\u4ec5\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21\uff0c\u53ef\u80fd\u4ea7\u751f\u6a21\u578b\u7528\u91cf"}</p> : null}
       {issue.type === "extraction" ? (
         <div className="jadera-tender-extraction-detail">
           <p>{issue.blocking === false
@@ -183,7 +191,7 @@ function RequestCard({ issue, session }) {
       >
         {issue.choices.map((kind) => (
           <option key={kind} value={kind}>
-            {label(kind)}
+            {issue.type === "timeout" && kind === "retry-job" ? "\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21" : label(kind)}
           </option>
         ))}
       </NativeSelect>

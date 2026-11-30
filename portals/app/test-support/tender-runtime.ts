@@ -37,6 +37,9 @@ export function syntheticRuntime(
     conflict = false,
     flags = [] as string[],
     manuscript = false,
+    gateway = undefined as
+      | ConstructorParameters<typeof BidRuntime>[0]["gateway"]
+      | undefined,
     layout = undefined as
       | ConstructorParameters<typeof BidRuntime>[0]["layout"]
       | undefined,
@@ -69,7 +72,7 @@ export function syntheticRuntime(
           "This isolated acceptance runtime does not render documents",
         );
       }),
-    gateway: {
+    gateway: gateway || {
       turn: async (request) => {
         if (request.capability.startsWith("verify:"))
           return { kind: "verdict", passed: true };

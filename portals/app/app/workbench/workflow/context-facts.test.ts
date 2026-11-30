@@ -88,3 +88,12 @@ test("missing, loading or invalidated facts never become a fabricated zero or a 
     assert.equal(workflowContextFacts("analysis", session).metric, "");
   }
 });
+
+test("suspended task evidence overrides the broad running label in the shared header", () => {
+  const data = {
+    run: { state: "running", phase: "analysis", issues: [], files: [{ id: "main", state: "analyzing" }] },
+    progress: { files: [{ fileId: "main", analysis: { state: "running", completed: 4, total: 12, current: { batch: 5, taskState: "suspended", driver: "idle" } } }] },
+    requirements: [],
+  };
+  assert.equal(workflowContextFacts("analysis", { tender: data, snapshot: {}, models: {} }).state, "suspended");
+});

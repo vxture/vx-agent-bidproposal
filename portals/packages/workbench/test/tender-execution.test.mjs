@@ -59,6 +59,68 @@ function fixture({conflict=false,flags=[]}={}) {
 async function start(f){const run=f.create();await run.command({requestId:id(),revision:0,action:'start'},actor);return run;}
 async function drive(f,count=18){for(let i=0;i<count;i++)await f.create().tick();return f.create().view();}
 
+async function stalledFixture() {
+  const f=fixture();f.files.splice(1);await start(f);await drive(f,1);
+  const job=[...f.jobs.values()][0],step=job.steps[0];job.state='running';
+  job.steps=Array.from({length:12},(_,i)=>({...step,id:'batch-'+i,state:i<4?'done':i===4?'running':'pending',taskInstanceId:i===4?'task-five':undefined}));
+  let at=Date.parse('2026-11-30T10:00:00Z'),cancelFailure=false;
+  const activity={batch:5,taskInstanceId:'task-five',taskState:'executing',driver:'running',updatedAt:new Date(at).toISOString(),outputs:0};
+  f.ports.now=()=>at;f.ports.activity=async()=>activity;
+  const request=f.ports.request,controls=[];
+  f.ports.request=async(method,path,body)=>{
+    if(method==='POST'&&path==='/jobs/'+job.id+'/control'){
+      controls.push(body.action);
+      if(body.action==='cancel'){
+        if(cancelFailure){cancelFailure=false;throw Error('Interrupted cancellation');}
+        job.cancelRequested=true;job.state='cancelling';
+      }
+      if(body.action==='retry'){job.state='running';delete job.cancelRequested;}
+      return {ok:true,status:200,body:job};
+    }
+    return request(method,path,body);
+  };
+  await drive(f,1);
+  return {...f,job,activity,controls,elapse:ms=>{at+=ms;},interruptStop:()=>{cancelFailure=true;}};
+}
+
+test('ten minutes without batch activity requests one safe stop, retains four outputs and requires settled explicit retry',async()=>{
+  const f=await stalledFixture(),sources=structuredClone(f.files),outputs=[...f.docs.keys()].filter(k=>k.startsWith('output_'));
+  f.elapse(599999);let state=await drive(f,1);assert.equal(state.run.state,'running');assert.deepEqual(f.controls,[]);
+  f.elapse(1);state=await drive(f,1);assert.equal(state.run.state,'paused');assert.deepEqual(f.controls,['cancel']);
+  const issue=state.run.issues.find(i=>i.type==='timeout');assert.equal(issue.automatic,true);assert.equal(issue.stopRequested,true);
+  assert.equal(f.job.state,'cancelling');assert.equal(f.job.steps.filter(s=>s.state==='done').length,4);
+  assert.deepEqual(f.files,sources);assert.deepEqual([...f.docs.keys()].filter(k=>k.startsWith('output_')),outputs);assert.equal(f.jobs.size,1);
+  await drive(f,3);assert.deepEqual(f.controls,['cancel'],'paused ticks do not replay a cancellation or model job');
+  await assert.rejects(f.create().command({requestId:id(),revision:state.revision,action:'resume'},actor),/\u8d85\u65f6/);
+  const retry={requestId:id(),revision:state.revision,issueId:issue.id,choice:'retry-job',note:'Explicitly retry only unfinished batches'};
+  await assert.rejects(f.create().decide(retry,actor),/\u505c\u6b62\u4e2d/);assert.deepEqual(f.controls,['cancel']);
+  f.job.state='cancelled';await f.create().decide(retry,actor);await f.create().decide(retry,actor);
+  state=await f.create().view();assert.equal(state.run.state,'running');assert.equal(state.run.batchWatch,undefined);
+  assert.deepEqual(f.controls,['cancel','retry']);assert.equal(f.job.steps.filter(s=>s.state==='done').length,4);
+  await drive(f,1);f.elapse(600000);state=await drive(f,1);
+  const second=state.run.issues.find(i=>i.type==='timeout'&&i.state==='open');assert.ok(second);assert.notEqual(second.id,issue.id,'a later timeout is a new unresolved incident');
+  assert.equal(state.run.state,'paused');assert.deepEqual(f.controls,['cancel','retry','cancel']);
+});
+
+test('a persisted timeout stop intent is completed after an interrupted cancellation without paid replay',async()=>{
+  const f=await stalledFixture();f.interruptStop();f.elapse(600000);
+  let state=await drive(f,1);assert.equal(state.run.state,'paused');assert.equal(state.run.issues.find(i=>i.type==='timeout').stopRequested,false);
+  state=await drive(f,1);assert.equal(state.run.issues.find(i=>i.type==='timeout').stopRequested,true);
+  assert.deepEqual(f.controls,['cancel','cancel']);assert.equal(f.jobs.size,1);
+  assert.equal(f.job.steps.filter(s=>s.state==='done').length,4);
+});
+
+test('human checkpoints and user pauses do not consume a batch timeout window',async()=>{
+  const f=await stalledFixture();f.activity.taskState='waiting_human';f.activity.driver='idle';f.job.state='waiting';
+  f.elapse(3600000);let state=await drive(f,1);assert.equal(state.run.batchWatch,undefined);assert.deepEqual(f.controls,[]);
+  f.job.state='running';f.activity.taskState='executing';f.activity.driver='running';state=await drive(f,1);
+  await f.create().command({requestId:id(),revision:state.revision,action:'pause'},actor);
+  f.elapse(3600000);state=await drive(f,1);assert.equal(state.run.state,'paused');assert.equal(state.run.batchWatch,undefined);
+  await f.create().command({requestId:id(),revision:state.revision,action:'resume'},actor);
+  state=await drive(f,1);assert.equal(state.run.state,'running');assert.equal(f.controls.includes('cancel'),false);
+  assert.equal(Date.parse(state.run.batchWatch.deadlineAt)-Date.parse(state.run.batchWatch.unchangedSince),600000);
+});
+
 test('opening the goal is read-only; one authorization drives multiple source files without template contamination',async()=>{
   const f=fixture();assert.equal((await f.create().view()).run,null);assert.equal(f.jobs.size,0);assert.equal(f.docs.size,0);
   await start(f);const state=await drive(f);

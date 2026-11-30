@@ -343,6 +343,9 @@
 .jadera-tender-progress-files { display:flex; flex-direction:column; gap:var(--space-sm); }
 .jadera-tender-progress-files > div { border:1px solid var(--border); border-radius:var(--radius-md); padding:var(--space-md); font-size:var(--body-small-font-size); overflow-wrap:anywhere; }
 .jadera-tender-progress-files strong { font-weight:500; }
+.jadera-tender-task-evidence { display:flex; flex-direction:column; align-items:flex-start; gap:var(--space-xs); padding:var(--space-md); border:1px solid var(--border); border-radius:var(--radius-md); background:var(--card); font-size:var(--body-small-font-size); line-height:1.7; }
+.jadera-tender-task-evidence strong { font-weight:500; }
+.jadera-tender-task-evidence time { font-variant-numeric:tabular-nums; }
 .jadera-tender-progress-files p { color:var(--muted-foreground); line-height:1.7; }
 .jadera-tender-extraction-detail { font-size:var(--body-small-font-size); line-height:1.7; }
 .jadera-tender-extraction-detail ul { max-height:200px; overflow:auto; padding-left:var(--space-lg); margin:var(--space-sm) 0; }

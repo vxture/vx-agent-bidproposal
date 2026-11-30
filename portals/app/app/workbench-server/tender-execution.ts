@@ -8,6 +8,7 @@ import { pendingCheckpoint } from "@vxture/ruyin-core";
 import type { BidRuntime } from "./service";
 import { versionConfiguration } from "./proposal-configuration";
 import { WorkbenchError, samePrincipal, type Principal } from "./identity";
+import { tenderTaskProgress } from "./tender-task-progress";
 const PRODUCT = "bidproposal",
   AUTH = "runtime_auth_tender_execution";
 type Command = {
@@ -95,6 +96,9 @@ export class TenderWorkflows {
       request: this.transport(pid, principal),
       transient: (error: { status?: number }) =>
         [429, 502, 503, 504].includes(error.status || 0),
+      activity: async (job: Parameters<typeof tenderTaskProgress>[0]) => tenderTaskProgress(
+        job, await service.runtime.listTaskInstances(pid), service.tasks,
+      )?.current,
       checkpoint: async (
         issue: { taskId: string; jobId: string },
         approve: boolean,
@@ -241,14 +245,11 @@ export class TenderWorkflows {
     await this.service.checkProject(pid);
     return this.withProgress(pid, await this.controller(pid).view());
   }
-  private withProgress(pid: string, value: Awaited<ReturnType<TenderExecution["view"]>>) {
+  private async withProgress(pid: string, value: Awaited<ReturnType<TenderExecution["view"]>>) {
     const jobs = this.service.jobs.list(pid, PRODUCT);
     const readings = this.service.readings.list(pid, PRODUCT);
-    const summarize = (job: (typeof jobs)[number] | undefined) => job ? {
-      state: job.state,
-      completed: job.steps.filter((step) => step.state === "done").length,
-      total: job.steps.length,
-    } : null;
+    const tasks = await this.service.runtime.listTaskInstances(pid);
+    const summarize = (job: (typeof jobs)[number] | undefined) => tenderTaskProgress(job, tasks, this.service.tasks);
     return {
       ...value,
       progress: {
@@ -344,9 +345,7 @@ export class TenderWorkflows {
         if (
           !raw ||
           !run ||
-          ["cancelled", "paused", "failed"].includes(
-            JSON.parse(run.markdown).state,
-          )
+          !this.shouldAdvance(JSON.parse(run.markdown))
         )
           return;
         const principal = JSON.parse(raw.markdown) as Principal;
@@ -361,14 +360,36 @@ export class TenderWorkflows {
     const saved = !this.closed && this.document(pid, TENDER_EXECUTION);
     if (
       saved &&
-      !["cancelled", "paused", "failed"].includes(
-        JSON.parse(saved.markdown).state,
-      )
+      this.shouldAdvance(JSON.parse(saved.markdown))
     )
       this.schedule(
         pid,
         JSON.parse(saved.markdown).state === "completed" ? 15000 : 1800,
       );
+  }
+  private shouldAdvance(run: { state: string; issues?: { type: string; state: string; stopRequested?: boolean }[] }) {
+    return !["cancelled", "failed"].includes(run.state) && (run.state !== "paused" ||
+      !!run.issues?.some((issue) => issue.type === "timeout" && issue.state === "open" && !issue.stopRequested));
+  }
+  /** Honour durable timeout stops before the generic startup sweep can recover paid work. */
+  async recoverStops() {
+    for (const project of await this.service.runtime.listProjects()) {
+      const raw = this.document(project.id, TENDER_EXECUTION);
+      if (!raw) continue;
+      const run = JSON.parse(raw.markdown) as { issues?: { type: string; state: string; jobId: string }[] };
+      for (const issue of run.issues || []) {
+        if (issue.type !== "timeout" || issue.state !== "open") continue;
+        const job = this.service.jobs.get(project.id, PRODUCT, issue.jobId);
+        if (!job || ["completed", "cancelled", "error"].includes(job.state)) continue;
+        const tasks = await this.service.runtime.listTaskInstances(project.id);
+        for (const step of job.steps) {
+          const task = tasks.find((task) => task.id === step.taskInstanceId);
+          if (step.state !== "done" && task && !["completed", "cancelled", "failed"].includes(task.state))
+            await this.service.tasks.cancel(project.id, task.id);
+        }
+        if (!job.cancelRequested) await this.service.jobs.control(project.id, PRODUCT, job.id, "cancel");
+      }
+    }
   }
   async recover() {
     for (const project of await this.service.runtime.listProjects())

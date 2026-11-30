@@ -1,5 +1,12 @@
 # 70-workplan - Build plan and batch tracker
 
+Current W2 task-liveness repair: owner reports4/12 stalled, requests automatic
+timeout abandonment and has manually paused the real goal. Batch330 sections18-19
+record v0.3.22 publication and the new actual-task projection plus inactivity10min
+/ queue15min stop policy. Human waits and deliberate pause are exempt; completed
+batches remain, paid replay requires explicit choice. Local repair only, no new
+publication approval; actual fifth-batch cause is still unverified.
+
 W2 live-feedback repair: owner authorized PR74 publication as v0.3.22.
 Batch330 sections16-17 record real progress, Chinese recovery, readable-source
 continuation and remaining human page review. Follow the protected release path;

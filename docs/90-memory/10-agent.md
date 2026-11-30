@@ -1,5 +1,22 @@
 # Agent entry point
 
+Current task2026-11-30: owner reported real V01 stalled at4/12 and explicitly
+requested automatic timeout abandonment, then manually paused the live goal.
+Keep it paused; no automatic live resume/retry or source decision. Local repair
+on codex/tender-task-liveness projects actual task/runner activity and adds W2
+inactivity10min / queue15min safe cancellation using the existing server tick.
+Human waits and user pauses are exempt. Persist stop intent before cancellation;
+honour it before generic startup task recovery; preserve completed steps and
+require settled explicit retry. Batch330s18-19 and design30 register the work.
+No approval to publish this new repair. Production remains v0.3.22/37e0a21e.
+Actual live fifth-batch cause remains unknown: browser still unavailable and no
+authorized task record obtained. Never turn a reproduced generic-state defect
+or public health into a claim about actual task/model progress.
+Local557 tests, types, reproducible unsigned native package and actual Next DOM
+pass; final18 model/9 UI cases include repeated timeout, pending cancellation and
+explicit settled retry. DOM uses isolated synthetic ports, no real AI or pixel
+acceptance. Keep main/detail/header honest while cancellation settles.
+
 Release approval2026-11-30: owner requested publication of PR74 after the W2
 feedback preview. Release v0.3.22 through exact PR/main checks, Sonar, image Writer
 regression and unchanged production reviewer gate. Earlier not-deployed notes

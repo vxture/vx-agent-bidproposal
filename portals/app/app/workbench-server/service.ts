@@ -761,6 +761,7 @@ export class BidRuntime {
     await this.readings.recoverAll();
     await this.renders.recoverAll();
     await this.library.readings.recoverAll();
+    await this.tender.recoverStops();
     await this.tasks.recoverAll();
     await this.jobs.recoverAll();
     await this.tender.recover();
