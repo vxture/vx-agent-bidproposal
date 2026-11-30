@@ -30,6 +30,7 @@ import { writingPath } from "./routes";
 import { useRouter } from "next/navigation";
 import { TenderPage } from "./tender-page";
 import { PlanningPage } from "./planning-page";
+import { ProductionProgress } from "./production-progress";
 
 const t = {
   save: "\u4fdd\u5b58",
@@ -1960,6 +1961,7 @@ export function WritingStagePage({ stage }) {
       onStage={navigate}
     >
       <div className="jadera-writing-stage-content" data-page-scroll>
+        {ready ? <ProductionProgress/> : null}
         {failure ? (
           <div>
             <p role="alert">{failure}</p>

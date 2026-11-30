@@ -126,6 +126,12 @@ export function VersionMaterials({
         if (!response.ok) throw Error("\u539f\u4ef6\u8bfb\u53d6\u5931\u8d25");
         return response.blob();
       },
+      async preview(_id, _version, signal) {
+        const url = reading!.libraryId ? reading!.url.replace(/\/file$/, "/preview") : reading!.url + "/preview";
+        const response = await productFetch(url, { signal, cache: "no-store" });
+        if (!response.ok) throw Error("Preview unavailable");
+        return response.blob();
+      },
       ...(reading?.libraryId
         ? {
             office: (_id: string, _version: number) =>

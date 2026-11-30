@@ -27,6 +27,52 @@ confirmation. Commands run under existing member/session/version/archive
 checks and project serialization. Restart recovers active authorized goals.
 Human decisions are bound to actual task checkpoints, never inferred from text.
 
+## Owner-authorized complete production (2026-11-30)
+
+Implementation review adds an internal evidence-preparation phase before drafting:
+reuse EvidenceSession to extract selected enterprise material, adopt only exact,
+unflagged facts under the recorded automation authorization, then match every
+requirement. With no selected enterprise material, persist an honest empty
+selection snapshot and run matching with zero facts; this is not a fake extraction
+job. The model may return not_required for a proposed method, but missing proofs,
+uncertain facts and qualification decisions remain human work. An empty selection
+never means every requirement has supporting enterprise evidence.
+
+Owner now requests one authorized automatic goal through downloadable DOCX/PDF,
+superseding mandatory routine human acceptance of every generated outline/section.
+Add a version-scoped bid_production_execution document and private pinned principal,
+GET/POST production-execution with requestId/revision/start/pause/resume/retry/cancel.
+Reads are side-effect free. An existing W2 goal never silently gains this scope.
+The coordinator composes existing controllers and job runner, retaining each
+stage's authoritative documents, revision checks and task identities. Persist
+stage/command intent before each transition; restart must not repeat started work.
+Use the existing W2 host wake loop for coordination, not another job scheduler.
+
+Automatic technical acceptance is limited to outline_review/chapter_draft_review
+verification checkpoints on the exact active goal job. Record actor xiaoyu with
+policy and original authorization; never write a human confirmation for it.
+Outline must have complete current requirement coverage and valid section budgets,
+and must not overwrite a pre-existing human outline/body. Section output must pass
+parseChapter, pinned enterprise evidence and all nonhuman verification outcomes;
+no material gaps, unsupported facts or failed/uncertain checks. Keep all other
+checkpoints and source decisions human. Existing contracts stay unchanged so
+paused historical jobs retain their contract hash and recoverability.
+
+After writing, independently review all current chapters. Bounded quality-only
+revision may run and must re-review changed text; source/enterprise/quantitative
+ambiguities remain explicit requests. Render only after current coverage/review
+and material checks pass. Completed output requires both actual DOCX and PDF
+bytes, current immutable render bindings and readiness checks; do not automatically
+create a human bid_delivery_confirmation. Generated output is for user acceptance.
+All stages preserve pause/cancel, task liveness/timeout and explicit paid retry.
+
+DOCX previews for library versions and internal materials reuse sourcePreview and
+OriginalFile. GET library/{resource}/versions/{version}/preview and project files/
+{file}/preview authorize the same fixed bytes as download, verify hash and format,
+and return derived application/pdf without editing originals. No generated
+Markdown substitute or preview-only reimplementation. Cross-scope, missing and
+non-DOCX paths fail closed; download remains exact original bytes.
+
 ## Review
 
 Keep historical review requests before replacement and persist their decisions.

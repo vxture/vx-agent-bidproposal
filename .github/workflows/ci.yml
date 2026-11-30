@@ -213,3 +213,17 @@ jobs:
 
       - name: Verify real read-only original conversion
         run: /usr/bin/python3 -B portals/app/document-engine/source_preview_test.py
+
+      - name: Verify automatic production and real Writer downloads
+        working-directory: portals/app
+        run: |
+          node --import tsx test-support/production-writer.ts
+          /usr/bin/python3 -B test-support/production-writer-check.py
+
+      - name: Retain actual document acceptance artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: production-writer-acceptance
+          path: portals/app/test-results/production
+          retention-days: 7

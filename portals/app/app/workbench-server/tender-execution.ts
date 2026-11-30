@@ -316,6 +316,7 @@ export class TenderWorkflows {
     mode = "command",
   ) {
     await this.service.checkProject(pid, true);
+    if (mode === "command") this.service.production.guardChild(pid, input.action);
     const old = this.document(pid, AUTH);
     if (old && !samePrincipal(JSON.parse(old.markdown) as Principal, principal))
       throw new WorkbenchError(
@@ -375,6 +376,7 @@ export class TenderWorkflows {
     timer.unref?.();
     this.timers.set(pid, timer);
   }
+  wake(pid: string) { this.schedule(pid, 100); }
   async advance(pid: string) {
     if (this.closed) return;
     try {
@@ -398,14 +400,14 @@ export class TenderWorkflows {
       if ((error as WorkbenchError).code === "PROJECT_ARCHIVED") return;
       /* Durable state remains available for authorized continuation. */
     }
+    if (!this.closed) await this.service.production.advance(pid);
     const saved = !this.closed && this.document(pid, TENDER_EXECUTION);
     if (
-      saved &&
-      this.shouldAdvance(JSON.parse(saved.markdown))
+      (saved && this.shouldAdvance(JSON.parse(saved.markdown))) || (!this.closed && this.service.production.active(pid))
     )
       this.schedule(
         pid,
-        JSON.parse(saved.markdown).state === "completed" ? 15000 : 1800,
+        saved && JSON.parse(saved.markdown).state === "completed" && !this.service.production.active(pid) ? 15000 : 1800,
       );
   }
   private shouldAdvance(run: { state: string; issues?: { type: string; state: string; stopRequested?: boolean }[] }) {

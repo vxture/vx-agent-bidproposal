@@ -186,6 +186,7 @@ export class ManuscriptWorkflows {
     };
   }
   async command(pid: string, input: Command, principal: Principal) {
+    this.service.production.guardChild(pid, input.action);
     if (
       ["start", "rewrite", "review", "render", "confirm-delivery"].includes(
         String(input.action),

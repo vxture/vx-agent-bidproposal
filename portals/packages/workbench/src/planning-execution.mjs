@@ -280,6 +280,7 @@ export class PlanningExecution {
           by: actor.sub,
           at: now(),
           pending: true,
+          ...(this.ports.automatic ? { policy: "production-v1", authorizedBy: actor.sub } : {}),
         };
         this.value.state = "running";
         this.value.phase = "applying";
@@ -307,7 +308,7 @@ export class PlanningExecution {
         if (request.value?.spec.id === this.value.spec.id) {
           const job = await this.ports.request("GET", "/jobs/" + this.value.spec.id);
           if (job.ok && ["paused", "error"].includes(job.body.state))
-            await request.control(input.action === "retry" ? "retry" : "resume");
+            await request.control(input.action === "retry" || job.body.state === "error" ? "retry" : "resume");
         }
       }
     }
@@ -369,8 +370,9 @@ export class PlanningExecution {
         await request.start(this.value.spec, { reviewMode: "business" });
       if (this.value.decision?.pending) {
         request.value.confirmation = {
-          kind: "human",
-          by: this.value.decision.by,
+          kind: this.value.decision.policy ? "automatic" : "human",
+          by: this.value.decision.policy ? "xiaoyu:production-v1" : this.value.decision.by,
+          ...(this.value.decision.policy ? { policy: this.value.decision.policy, authorizedBy: this.value.decision.authorizedBy } : {}),
           at: this.value.decision.at,
           taskId: this.value.decision.taskId,
         };

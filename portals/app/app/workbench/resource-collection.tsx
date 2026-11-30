@@ -7,6 +7,11 @@ import {
 } from "@bidproposal/shared/presentation";
 export { ResourcePreview } from "@bidproposal/shared/presentation";
 export const fileAccess = {
+  async preview(id: string, version: number, signal: AbortSignal) {
+    const response = await productFetch(`/api/workbench/library/${encodeURIComponent(id)}/versions/${version}/preview`, { signal, credentials: "same-origin", cache: "no-store" });
+    if (!response.ok) throw Error("Preview unavailable");
+    return response.blob();
+  },
   async read(id: string, version: number, signal: AbortSignal) {
     const response = await productFetch(`/api/workbench/library/${encodeURIComponent(id)}/versions/${version}/file`, { signal, credentials: "same-origin", cache: "no-store" });
     if (!response.ok) throw Error("File unavailable");

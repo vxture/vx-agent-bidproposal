@@ -71,6 +71,7 @@ import { executionDiagnostic, runtimeFailure } from "./runtime-errors";
 import { StorageAccounting } from "./storage-accounting";
 import { AssistantSessions } from "./assistant";
 import { TenderWorkflows } from "./tender-execution";
+import { ProductionWorkflows, productionIntent } from "./production-execution";
 import { ManuscriptWorkflows } from "./manuscript-execution";
 import { manuscriptIntent } from "@bidproposal/workbench/manuscript";
 import { PlanningWorkflows } from "./planning-execution";
@@ -117,6 +118,7 @@ export class BidRuntime {
   readonly tender: TenderWorkflows;
   readonly planning: PlanningWorkflows;
   readonly manuscript: ManuscriptWorkflows;
+  readonly production: ProductionWorkflows;
   readonly compilations: CompilationVersions;
   readonly documents: JobDocuments;
   readonly sources: TenderSources;
@@ -607,6 +609,13 @@ export class BidRuntime {
         return result.content;
       },
       async (message, principal, projectId) => {
+        const productionAction = productionIntent(message);
+        if (productionAction && projectId)
+          return this.projectMutation(projectId, async () => {
+            const view = await this.production.view(projectId);
+            await this.production.command(projectId, { action: productionAction, revision: view.revision, requestId: randomUUID() }, principal);
+            return "\u5168\u6d41\u7a0b\u7f16\u5236\u6307\u4ee4\u5df2\u8bb0\u5f55\u3002\u5c0f\u745c\u5c06\u4ece\u4f9d\u636e\u89e3\u8bfb\u63a8\u8fdb\u81f3 Word \u548c PDF\uff1b\u8d44\u6599\u7f3a\u53e3\u6216\u4e1a\u52a1\u51b3\u7b56\u4f1a\u8bf7\u4f60\u5904\u7406\u3002";
+          });
         const manuscriptAction = manuscriptIntent(message);
         if (manuscriptAction && projectId)
           return this.projectMutation(projectId, async () => {
@@ -665,6 +674,7 @@ export class BidRuntime {
     this.tender = new TenderWorkflows(this, options.contract);
     this.planning = new PlanningWorkflows(this);
     this.manuscript = new ManuscriptWorkflows(this);
+    this.production = new ProductionWorkflows(this);
     this.ready = this.recover();
   }
 
@@ -763,11 +773,13 @@ export class BidRuntime {
     await this.renders.recoverAll();
     await this.library.readings.recoverAll();
     await this.tender.recoverStops();
+    await this.production.recoverStops();
     await this.tasks.recoverAll();
     await this.jobs.recoverAll();
     await this.tender.recover();
     await this.planning.recover();
     await this.manuscript.recover();
+    await this.production.recover();
     await this.observeStorage();
   }
   async run<T>(
@@ -1565,6 +1577,7 @@ export class BidRuntime {
       await this.tender.guardMatrix(id, body.markdown);
     this.planning.guardDocument(id, key);
     this.manuscript.guardDocument(id, key);
+    this.production.guardDocument(key);
     if(key==='bid_requirements')this.sources.guardMatrixConfirmation(id,body.markdown);
     const value = this.documents.put(
       id,

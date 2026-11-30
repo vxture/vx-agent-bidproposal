@@ -1,5 +1,9 @@
 # 70-workplan - Build plan and batch tracker
 
+Owner authorized full production-chain verification/repair through real DOCX/PDF
+output and adds broken uploaded DOCX template preview. Batch340 records E1-E4;
+combine with PR75 for later release approval. The real existing goal stays paused.
+
 W2 code regression investigation: batch330s20 records a reproduced4/12 suspension
 and real adapter recovery repair, corrected cancelled-job retry assumption and
 lossless exact quote persistence. Actual Harness/Atlas HTTP synthetic chain now

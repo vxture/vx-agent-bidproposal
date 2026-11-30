@@ -273,7 +273,8 @@ export class WritingSession {
       this.value.paused = false;
       if (this.backgroundEnabled && this.value.jobId) {
         await this.background.load();
-        await this.background.control("resume");
+        await this.background.sync({ readOnly: true });
+        await this.background.control(this.background.job?.state === "error" ? "retry" : "resume");
       }
       await this.save();
     }
