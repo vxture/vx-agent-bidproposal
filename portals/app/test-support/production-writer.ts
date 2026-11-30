@@ -29,7 +29,7 @@ try {
     writeFileSync(join(out, "uploaded-template-preview.pdf"), Buffer.from(await preview.arrayBuffer()));
     const original = Buffer.from(await (await productionCall(service, [...path, "file"])).arrayBuffer());
     assert.deepEqual(original, bytes, "Preview never replaces the uploaded DOCX");
-    assert.equal((await productionCall(service, ["library", item.id, "versions", "2", "preview"])).status, 404);
+    await assert.rejects(productionCall(service, ["library", item.id, "versions", "2", "preview"]), { status: 404 });
     const pid = await productionSeed(service);
     const file = await service.run(access, () => service.upload(pid, "Layout-template.docx", bytes, principal));
     const internal = await productionCall(service, ["projects", pid, "files", file.id, "preview"]);
