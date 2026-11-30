@@ -41,3 +41,5 @@ export { ProposalSectionHeading } from "./proposal-heading";
 export { IndexSelection } from "./resource-list";
 export { FileTable } from "./file-table";
 export type { FileTableRow } from "./file-table";
+export { TenderSection } from "./tender-section";
+export { FileUploadDialog } from "./file-upload-dialog";

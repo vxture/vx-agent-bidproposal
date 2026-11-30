@@ -135,3 +135,17 @@ content uses space-xs (8px by default) without combining margin and flex gap;
 section separation uses space-lg (24px by default) without stacked bottom
 padding/margins. No new page,
 backend route, schema or publication is required.
+
+## Owner correction: structural reuse, not reordered branches (2026-11-30)
+
+The common outer ProposalSetupPage alone is insufficient. Creation still had a
+private tender card/dialog while editing used SourceLibrary and an inline upload
+card. Consolidate the actual presentation: TenderSection owns the DS heading and
+section geometry for both modes; both file states use FileTable. FileUploadDialog
+owns selection, EmptyState, errors, busy protection and footer for creation,
+reference uploads and source management. Creation supplies staged file/extraction
+handlers; editing supplies persisted source commands/qualification metadata and
+lock rules. Metadata remains in the existing shared project form. Remove the old
+private creation file card/dialog and inline source upload card rather than
+keeping parallel render paths. Preserve tenant/source/confirmation and draft
+boundaries; no new page, API, credentials or publication.

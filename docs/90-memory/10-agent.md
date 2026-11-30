@@ -1,5 +1,15 @@
 # Agent entry point
 
+Structural reuse correction2026-11-30: the owner rejected moving branches as a
+solution. Create/edit now share TenderSection, FileTable and FileUploadDialog;
+removed private creation card/dialog and inline source upload card/styles.
+ProposalSetupPage retains the single project-fields implementation; state
+adapters own staging/extraction versus persisted sources/locks only.536 full
+local tests, types, native package and actual Next DOM create/edit upload, invalid
+format/pending,2-version replacement, historic bytes and lock cases pass. Original
+preview fixture/data retained, no publication or pixel acceptance. Batch330s11.
+
+
 Owner layout correction2026-11-30: project create/edit remain ProposalSetupPage
 modes. The project source slot now precedes the metadata form, matching creation.
 Removed edit-only explanation and project-information scope subtitle; shared DS

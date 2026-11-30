@@ -14,7 +14,6 @@ import {
 import {
   Button,
   Card,
-  CardContent,
   Field,
   FieldLabel,
   Icon,
@@ -30,7 +29,6 @@ import {
   Dialog,
   DialogTitle,
   DialogDescription,
-  FileTrigger,
   EmptyState,
   Checkbox,
   DatePicker,
@@ -42,6 +40,8 @@ import {
 } from "@vxture/design-system";
 import { ResourcePersonLabel } from "./resource-person";
 import { FileTable } from "./file-table";
+import { TenderSection } from "./tender-section";
+import { FileUploadDialog } from "./file-upload-dialog";
 import { ProposalSectionHeading } from "./proposal-heading";
 import { RequirementsFields } from "./compilation-controls";
 import { PageFurnitureFields } from "./page-furniture-fields";
@@ -826,7 +826,9 @@ export function ProposalSetupPage({
               </p>
             )}
             {projectOnly && externalSources && (
-              <div className="jadera-project-tender-slot">{externalSources}</div>
+              <div className="jadera-project-tender-slot">
+                {externalSources}
+              </div>
             )}
             <form
               noValidate
@@ -864,86 +866,83 @@ export function ProposalSetupPage({
                     hidden={versionPage && step === 5}
                   >
                     {projectPage && (
-                      <section className="jadera-setup-section jadera-setup-card-section jadera-tender-intake">
-                        <ProposalSectionHeading
-                          className="jadera-setup-section-heading jadera-tender-heading"
-                          icon="file-text"
-                          title={"\u62db\u6807\u6587\u4ef6"}
-                          description={
-                            "PDF / DOCX / Markdown \u00b7 \u6700\u5927 20 MiB\uff0c\u4ec5\u63d0\u53d6\u5efa\u9879\u4fe1\u606f\u3002"
-                          }
-                          action={
-                            <Button
-                              size="xl"
-                              type="button"
-                              variant="outline"
-                              disabled={tenderBusy || busy}
-                              onClick={() => {
-                                setRole("tender");
-                                setFile(undefined);
-                                setFileError("");
-                                setFilePanel(true);
-                              }}
-                            >
-                              {tender
-                                ? "\u66f4\u6362\u62db\u6807\u6587\u4ef6"
-                                : "\u4e0a\u4f20\u62db\u6807\u6587\u4ef6"}
-                            </Button>
-                          }
-                        />
-                        {(tender ||
-                          tenderBusy ||
-                          tenderError ||
-                          tenderResult) && (
-                          <Card className="jadera-tender-content">
-                            <CardContent className="jadera-setup-card-content">
-                              {tender && (
-                                <div className="jadera-tender-file">
-                                  <strong>{tender.name}</strong>
-                                  <small>
-                                    {(
-                                      (tender.base64.length * 0.75) /
-                                      1024 /
-                                      1024
-                                    ).toFixed(2)}{" "}
-                                    MiB
-                                  </small>
-                                  {!tenderBusy && (
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      onClick={() => void extractTender(tender)}
-                                    >
-                                      {"\u91cd\u65b0\u63d0\u53d6\u4fe1\u606f"}
-                                    </Button>
-                                  )}
-                                </div>
-                              )}
-                              {tenderBusy && (
-                                <p role="status">
-                                  {
-                                    "\u6b63\u5728\u8bfb\u53d6\u6587\u4ef6\u5e76\u63d0\u53d6\u5efa\u9879\u4fe1\u606f\u2026"
-                                  }
-                                </p>
-                              )}
-                              {tenderError && <p role="alert">{tenderError}</p>}
-                              {tenderResult && (
-                                <p role="status">
-                                  {"\u5df2\u63d0\u53d6 "}
-                                  {tenderResult.suggestions.length}
-                                  {
-                                    " \u9879\u4fe1\u606f\uff0c\u8bf7\u6838\u5bf9\u4e0b\u65b9\u5185\u5bb9\u3002"
-                                  }
-                                  {tenderResult.document &&
-                                    "\u4ec5\u53d1\u9001 " +
-                                      tenderResult.document.excerptCharacters +
-                                      " \u5b57\u5efa\u9879\u76f8\u5173\u539f\u6587\u3002"}
-                                </p>
-                              )}
-                            </CardContent>
-                          </Card>
+                      <TenderSection
+                        form
+                        action={
+                          <Button
+                            size="xl"
+                            type="button"
+                            variant="outline"
+                            disabled={tenderBusy || busy}
+                            onClick={() => {
+                              setRole("tender");
+                              setFile(undefined);
+                              setFileError("");
+                              setFilePanel(true);
+                            }}
+                          >
+                            {tender
+                              ? "\u66f4\u6362\u62db\u6807\u6587\u4ef6"
+                              : "\u4e0a\u4f20\u62db\u6807\u6587\u4ef6"}
+                          </Button>
+                        }
+                      >
+                        {tender ? (
+                          <FileTable
+                            rows={[
+                              {
+                                id: "staged-tender",
+                                name: tender.name,
+                                description:
+                                  (
+                                    (tender.base64.length * 0.75) /
+                                    1024
+                                  ).toFixed(1) + " KB",
+                                purpose: "\u4e3b\u62db\u6807\u6587\u4ef6",
+                                status: "\u5f85\u521b\u5efa",
+                                provenance: "\u672a\u8bb0\u5f55",
+                              },
+                            ]}
+                            actions={() => (
+                              <Button
+                                type="button"
+                                size="icon-xl"
+                                variant="ghost"
+                                className="jadera-resource-more"
+                                disabled={tenderBusy}
+                                aria-label={
+                                  "\u91cd\u65b0\u63d0\u53d6\u4fe1\u606f"
+                                }
+                                title={"\u91cd\u65b0\u63d0\u53d6\u4fe1\u606f"}
+                                onClick={() => void extractTender(tender)}
+                              >
+                                <Icon name="refresh" size="sm" />
+                              </Button>
+                            )}
+                          />
+                        ) : null}
+                        {tenderBusy && (
+                          <p role="status">
+                            {
+                              "\u6b63\u5728\u8bfb\u53d6\u6587\u4ef6\u5e76\u63d0\u53d6\u5efa\u9879\u4fe1\u606f\u2026"
+                            }
+                          </p>
                         )}
-                      </section>
+                        {tenderError && <p role="alert">{tenderError}</p>}
+                        {tenderResult && (
+                          <p role="status">
+                            {"\u5df2\u63d0\u53d6 "}
+                            {tenderResult.suggestions.length}
+                            {
+                              " \u9879\u4fe1\u606f\uff0c\u8bf7\u6838\u5bf9\u4e0b\u65b9\u5185\u5bb9\u3002"
+                            }
+                            {tenderResult.document &&
+                              "\u4ec5\u53d1\u9001 " +
+                                tenderResult.document.excerptCharacters +
+                                " \u5b57\u5efa\u9879\u76f8\u5173\u539f\u6587\u3002"}
+                          </p>
+                        )}
+                      </TenderSection>
                     )}
                     {projectForm ? (
                       <section className="jadera-setup-section">
@@ -1666,21 +1665,33 @@ export function ProposalSetupPage({
                 </DialogFooter>
               </DialogContent>
             </Dialog>
-            <Dialog open={filePanel} onOpenChange={setFilePanel}>
-              <DialogContent width="lg" layout="spacious">
-                <DialogHeader>
-                  <DialogTitle>
-                    {projectPage
-                      ? "\u4e0a\u4f20\u62db\u6807\u6587\u4ef6"
-                      : "\u6dfb\u52a0\u672c\u7248\u539f\u4ef6"}
-                  </DialogTitle>
-                  <DialogDescription>
-                    {
-                      "\u6587\u4ef6\u968f\u672c\u7248\u63d0\u4ea4\u4fdd\u5b58\uff1b\u672c\u6b21\u603b\u91cf\u4e0d\u8d85\u8fc7 20 MiB\u3002"
-                    }
-                  </DialogDescription>
-                </DialogHeader>
-                {!projectPage && (
+            <FileUploadDialog
+              open={filePanel}
+              onOpenChange={setFilePanel}
+              title={
+                projectPage
+                  ? "\u4e0a\u4f20\u62db\u6807\u6587\u4ef6"
+                  : "\u6dfb\u52a0\u672c\u7248\u539f\u4ef6"
+              }
+              description={
+                "\u6587\u4ef6\u968f\u672c\u7248\u63d0\u4ea4\u4fdd\u5b58\uff1b\u672c\u6b21\u603b\u91cf\u4e0d\u8d85\u8fc7 20 MiB\u3002"
+              }
+              file={file}
+              onFile={(file) => {
+                setFile(file);
+                setFileError("");
+              }}
+              accept={
+                role === "template" ? ".docx" : ".pdf,.docx,.md,.markdown"
+              }
+              error={fileError}
+              submitLabel={
+                projectPage && role === "tender"
+                  ? "\u4e0a\u4f20\u5e76\u63d0\u53d6\u4fe1\u606f"
+                  : "\u52a0\u5165\u672c\u7248"
+              }
+              metadata={
+                !projectPage && (
                   <Field orientation="labeled" labelWidth="sm">
                     <FieldLabel htmlFor={"proposal-setup-field-10"}>
                       {"\u6587\u4ef6\u7528\u9014"}
@@ -1703,116 +1714,46 @@ export function ProposalSetupPage({
                         ))}
                     </NativeSelect>
                   </Field>
-                )}
-                <EmptyState
-                  className="min-w-0 flex-1"
-                  icon="file-text"
-                  title={
-                    <span className="break-all">
-                      {file
-                        ? file.name
-                        : "\u9009\u62e9\u8981\u4e0a\u4f20\u7684\u6587\u4ef6"}
-                    </span>
-                  }
-                  description={
-                    file
-                      ? (file.size / 1024 / 1024).toFixed(2) + " MiB"
-                      : role === "template"
-                        ? "DOCX \u6392\u7248\u6a21\u677f \u00b7 \u6700\u5927 20 MiB"
-                        : "PDF / DOCX / Markdown \u00b7 \u6700\u5927 20 MiB"
-                  }
-                  action={
-                    <FileTrigger
-                      accept={role === "template" ? ".docx" : ".pdf,.docx,.md"}
-                      onSelect={(files) => {
-                        setFile(files[0]);
-                        setFileError("");
-                      }}
-                      variant="outline"
-                      size="action"
-                    >
-                      {file
-                        ? "\u91cd\u65b0\u9009\u62e9"
-                        : "\u9009\u62e9\u6587\u4ef6"}
-                    </FileTrigger>
-                  }
-                />
-                {fileError && <p role="alert">{fileError}</p>}
-                <DialogFooter className="mt-auto pt-lg">
-                  <Button
-                    size="xl"
-                    variant="ghost"
-                    onClick={() => setFilePanel(false)}
-                  >
-                    {"\u53d6\u6d88"}
-                  </Button>
-                  <Button
-                    size="xl"
-                    disabled={!file}
-                    onClick={async () => {
-                      try {
-                        if (!file || !file.size || file.size > 20 * 1024 * 1024)
-                          throw Error(
-                            "\u8bf7\u9009\u62e9\u4e0d\u8d85\u8fc7 20 MiB \u7684\u6587\u4ef6",
-                          );
-                        if (
-                          !/\.(pdf|docx|md)$/i.test(file.name) ||
-                          (role === "template" && !/\.docx$/i.test(file.name))
-                        )
-                          throw Error(
-                            "\u6587\u4ef6\u683c\u5f0f\u4e0d\u7b26\u5408\u7528\u9014",
-                          );
-                        const bytes = new Uint8Array(await file.arrayBuffer());
-                        let raw = "";
-                        for (let i = 0; i < bytes.length; i += 16384)
-                          raw += String.fromCharCode(
-                            ...bytes.subarray(i, i + 16384),
-                          );
-                        const files = [
-                          ...(projectPage && role === "tender"
-                            ? value.inputs.files.filter(
-                                (f) => f.role !== "tender",
-                              )
-                            : value.inputs.files),
-                          { name: file.name, base64: btoa(raw), role },
-                        ];
-                        if (
-                          files.reduce(
-                            (sum, f) => sum + f.base64.length * 0.75,
-                            0,
-                          ) >
-                          20 * 1024 * 1024
-                        )
-                          throw Error(
-                            "\u672c\u6b21\u6587\u4ef6\u603b\u91cf\u4e0d\u80fd\u8d85\u8fc7 20 MiB",
-                          );
-                        if (
-                          files.filter((f) => f.role === "template").length > 1
-                        )
-                          throw Error(
-                            "\u53ea\u9009\u62e9\u4e00\u4e2a\u6392\u7248\u6a21\u677f",
-                          );
-                        change({ inputs: { ...value.inputs, files } });
-                        setFile(undefined);
-                        setFilePanel(false);
-                        if (projectPage && role === "tender")
-                          void extractTender(files.at(-1)!);
-                      } catch (err) {
-                        setFileError(
-                          err instanceof Error
-                            ? err.message
-                            : "\u6587\u4ef6\u9009\u62e9\u5931\u8d25",
-                        );
-                      }
-                    }}
-                  >
-                    {projectPage && role === "tender"
-                      ? "\u4e0a\u4f20\u5e76\u63d0\u53d6\u4fe1\u606f"
-                      : "\u52a0\u5165\u672c\u7248"}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+                )
+              }
+              onSubmit={async () => {
+                try {
+                  if (!file) return;
+                  const bytes = new Uint8Array(await file.arrayBuffer());
+                  let raw = "";
+                  for (let i = 0; i < bytes.length; i += 16384)
+                    raw += String.fromCharCode(...bytes.subarray(i, i + 16384));
+                  const files = [
+                    ...(projectPage && role === "tender"
+                      ? value.inputs.files.filter((f) => f.role !== "tender")
+                      : value.inputs.files),
+                    { name: file.name, base64: btoa(raw), role },
+                  ];
+                  if (
+                    files.reduce((sum, f) => sum + f.base64.length * 0.75, 0) >
+                    20 * 1024 * 1024
+                  )
+                    throw Error(
+                      "\u672c\u6b21\u6587\u4ef6\u603b\u91cf\u4e0d\u80fd\u8d85\u8fc7 20 MiB",
+                    );
+                  if (files.filter((f) => f.role === "template").length > 1)
+                    throw Error(
+                      "\u53ea\u9009\u62e9\u4e00\u4e2a\u6392\u7248\u6a21\u677f",
+                    );
+                  change({ inputs: { ...value.inputs, files } });
+                  setFile(undefined);
+                  setFilePanel(false);
+                  if (projectPage && role === "tender")
+                    void extractTender(files.at(-1)!);
+                } catch (err) {
+                  setFileError(
+                    err instanceof Error
+                      ? err.message
+                      : "\u6587\u4ef6\u9009\u62e9\u5931\u8d25",
+                  );
+                }
+              }}
+            />
             <Dialog open={resourcePanel} onOpenChange={setResourcePanel}>
               <DialogContent
                 width="lg"

@@ -11,13 +11,15 @@ import {
   Textarea,
   NativeSelect,
   Card,
-  FileTrigger,
 } from "@vxture/design-system";
 import type {
   TenderSourcesView,
   SourceRole,
 } from "@bidproposal/shared/tender-sources";
-import { ProposalSectionHeading } from "@bidproposal/shared/presentation";
+import {
+  TenderSection,
+  FileUploadDialog,
+} from "@bidproposal/shared/presentation";
 import { SourceFiles } from "./source-files";
 import { SourceReader, sourceReaderPath } from "./source-reader";
 import { SOURCE_OPEN } from "./source-reference";
@@ -165,117 +167,107 @@ export function SourceLibrary({
       />
     );
   return (
-    <section
-      className={
-        "jadera-source-library jadera-overview-section " +
-        (compact ? "compact" : "")
+    <TenderSection
+      form={canUpload}
+      compact={compact}
+      containerProps={{
+        "data-source-library": true,
+        "data-source-scope": level,
+      }}
+      action={
+        <div className="flex flex-wrap items-center justify-end gap-sm">
+          {configurationHref ? (
+            <Button type="button" size="xl" variant="secondary" asChild>
+              <a href={configurationHref}>
+                {projectView
+                  ? "\u7ba1\u7406\u8d44\u6599"
+                  : "\u7ba1\u7406\u9879\u76ee\u8d44\u6599"}
+              </a>
+            </Button>
+          ) : null}
+          {data?.locked ? (
+            <Badge variant="secondary">
+              {"\u4e3b\u6587\u4ef6\u5df2\u9501\u5b9a"}
+            </Badge>
+          ) : null}
+          {manage ? (
+            <>
+              {canUpload ? (
+                <Button
+                  type="button"
+                  size="xl"
+                  variant="secondary"
+                  disabled={
+                    busy ||
+                    !data ||
+                    data.locked ||
+                    data.frozen ||
+                    !!data.conflicts.length
+                  }
+                  title={
+                    data?.locked
+                      ? "\u9700\u6c42\u5df2\u786e\u8ba4\uff0c\u66f4\u6362\u4e3b\u6587\u4ef6\u9700\u65b0\u5efa\u6807\u4e66"
+                      : undefined
+                  }
+                  onClick={() => {
+                    setQualifying(undefined);
+                    setFile(undefined);
+                    setNote("");
+                    setRole("tender");
+                    setUpload(true);
+                    setEditing(false);
+                  }}
+                >
+                  {"\u91cd\u65b0\u4e0a\u4f20\u62db\u6807\u6587\u4ef6"}
+                </Button>
+              ) : null}
+              {canUpload ? (
+                <Button
+                  type="button"
+                  size="xl"
+                  variant="secondary"
+                  disabled={busy || !data}
+                  onClick={() => {
+                    setQualifying(undefined);
+                    setFile(undefined);
+                    setNote("");
+                    setRole("attachment");
+                    setUpload(true);
+                    setEditing(false);
+                  }}
+                >
+                  {"\u8865\u5145\u6750\u6599"}
+                </Button>
+              ) : null}
+              {!projectView ? (
+                <Button
+                  type="button"
+                  size="xl"
+                  disabled={
+                    busy || !data || data.frozen || !!data.conflicts.length
+                  }
+                  onClick={() => {
+                    setEditing((v) => !v);
+                    setUpload(false);
+                  }}
+                >
+                  {"\u672c\u7248\u91c7\u7528"}
+                </Button>
+              ) : null}
+            </>
+          ) : (
+            <Button
+              type="button"
+              size="xl"
+              variant="ghost"
+              onClick={() => void load()}
+            >
+              {"\u5237\u65b0"}
+            </Button>
+          )}
+        </div>
       }
-      data-source-library
-      data-source-scope={level}
     >
-      <ProposalSectionHeading
-        className={canUpload ? "jadera-project-source-heading" : undefined}
-        icon={canUpload ? "file-text" : undefined}
-        description={
-          canUpload
-            ? "PDF / DOCX / Markdown \u00b7 \u6700\u5927 20 MiB"
-            : undefined
-        }
-        title={"\u62db\u6807\u6587\u4ef6"}
-        action={
-          <div className="flex flex-wrap items-center justify-end gap-sm">
-            {configurationHref ? (
-              <Button type="button" size="xl" variant="secondary" asChild>
-                <a href={configurationHref}>
-                  {projectView
-                    ? "\u7ba1\u7406\u8d44\u6599"
-                    : "\u7ba1\u7406\u9879\u76ee\u8d44\u6599"}
-                </a>
-              </Button>
-            ) : null}
-            {data?.locked ? (
-              <Badge variant="secondary">
-                {"\u4e3b\u6587\u4ef6\u5df2\u9501\u5b9a"}
-              </Badge>
-            ) : null}
-            {manage ? (
-              <>
-                {canUpload ? (
-                  <Button
-                    type="button"
-                    size="xl"
-                    variant="secondary"
-                    disabled={
-                      busy ||
-                      !data ||
-                      data.locked ||
-                      data.frozen ||
-                      !!data.conflicts.length
-                    }
-                    title={
-                      data?.locked
-                        ? "\u9700\u6c42\u5df2\u786e\u8ba4\uff0c\u66f4\u6362\u4e3b\u6587\u4ef6\u9700\u65b0\u5efa\u6807\u4e66"
-                        : undefined
-                    }
-                    onClick={() => {
-                      setQualifying(undefined);
-                      setFile(undefined);
-                      setNote("");
-                      setRole("tender");
-                      setUpload(true);
-                      setEditing(false);
-                    }}
-                  >
-                    {"\u91cd\u65b0\u4e0a\u4f20\u62db\u6807\u6587\u4ef6"}
-                  </Button>
-                ) : null}
-                {canUpload ? (
-                  <Button
-                    type="button"
-                    size="xl"
-                    variant="secondary"
-                    disabled={busy || !data}
-                    onClick={() => {
-                      setQualifying(undefined);
-                      setFile(undefined);
-                      setNote("");
-                      setRole("attachment");
-                      setUpload(true);
-                      setEditing(false);
-                    }}
-                  >
-                    {"\u8865\u5145\u6750\u6599"}
-                  </Button>
-                ) : null}
-                {!projectView ? (
-                  <Button
-                    type="button"
-                    size="xl"
-                    disabled={
-                      busy || !data || data.frozen || !!data.conflicts.length
-                    }
-                    onClick={() => {
-                      setEditing((v) => !v);
-                      setUpload(false);
-                    }}
-                  >
-                    {"\u672c\u7248\u91c7\u7528"}
-                  </Button>
-                ) : null}
-              </>
-            ) : (
-              <Button
-                type="button"
-                size="xl"
-                variant="ghost"
-                onClick={() => void load()}
-              >
-                {"\u5237\u65b0"}
-              </Button>
-            )}
-          </div>
-        }
-      />
       {error ? <p role="alert">{error}</p> : null}
       {notice ? <p role="status">{notice}</p> : null}
       {data?.conflicts.map((c, i) => (
@@ -377,31 +369,45 @@ export function SourceLibrary({
           </Button>
         </p>
       ) : null}
-      {upload ? (
-        <Card className="jadera-source-management">
-          <h3>
-            {qualifying
-              ? "\u8865\u5145\u6765\u6e90\u8bb0\u5f55"
-              : role === "tender"
-                ? "\u91cd\u65b0\u4e0a\u4f20\u62db\u6807\u6587\u4ef6"
-                : "\u8ffd\u52a0\u5916\u90e8\u539f\u4ef6"}
-          </h3>
-          <p>
-            {role === "tender" && !qualifying
-              ? "\u66f4\u65b0\u540e\u6240\u6709\u7248\u672c\u5171\u7528\u65b0\u4e3b\u6587\u4ef6\uff0c\u9700\u91cd\u65b0\u89e3\u8bfb\u5e76\u6838\u5bf9\u9700\u6c42\u3002\u65e7\u539f\u4ef6\u53ca\u7f16\u5199\u8bb0\u5f55\u4fdd\u7559\u3002"
-              : "\u539f\u4ef6\u5165\u5e93\u540e\u53ea\u8bfb\u3002\u8865\u5145\u6750\u6599\u9700\u5728\u5404\u7248\u672c\u4e2d\u786e\u8ba4\u91c7\u7528\uff0c\u4e0d\u4f1a\u81ea\u52a8\u6539\u53d8\u4f9d\u636e\u3002"}
-          </p>
-          {role === "replacement" ? (
-            <p role="status">
-              {
-                "\u6574\u4efd\u62db\u6807\u6587\u4ef6\u66ff\u6362\u9700\u65b0\u5efa\u6807\u4e66\uff0c\u4e0d\u80fd\u4f5c\u4e3a\u9644\u4ef6\u6216\u65b0\u7248\u672c\u6dfb\u52a0\u3002"
-              }
-              <Button type="button" variant="secondary" asChild>
-                <a href="/#projects/new">{"\u65b0\u5efa\u6807\u4e66"}</a>
-              </Button>
-            </p>
-          ) : null}
-          <fieldset disabled={busy}>
+      <FileUploadDialog
+        open={upload}
+        onOpenChange={setUpload}
+        title={
+          qualifying
+            ? "\u8865\u5145\u6765\u6e90\u8bb0\u5f55"
+            : role === "tender"
+              ? "\u91cd\u65b0\u4e0a\u4f20\u62db\u6807\u6587\u4ef6"
+              : "\u8ffd\u52a0\u5916\u90e8\u539f\u4ef6"
+        }
+        description={
+          role === "tender" && !qualifying
+            ? "\u66f4\u65b0\u540e\u6240\u6709\u7248\u672c\u5171\u7528\u65b0\u4e3b\u6587\u4ef6\uff0c\u9700\u91cd\u65b0\u89e3\u8bfb\u5e76\u6838\u5bf9\u9700\u6c42\u3002\u65e7\u539f\u4ef6\u53ca\u7f16\u5199\u8bb0\u5f55\u4fdd\u7559\u3002"
+            : "\u539f\u4ef6\u5165\u5e93\u540e\u53ea\u8bfb\u3002\u8865\u5145\u6750\u6599\u9700\u5728\u5404\u7248\u672c\u4e2d\u786e\u8ba4\u91c7\u7528\uff0c\u4e0d\u4f1a\u81ea\u52a8\u6539\u53d8\u4f9d\u636e\u3002"
+        }
+        file={file}
+        onFile={(file) => {
+          setFile(file);
+          setError("");
+        }}
+        withoutFile={!!qualifying}
+        busy={busy}
+        disabled={role === "replacement"}
+        error={error}
+        submitLabel={
+          qualifying ? "\u8ffd\u52a0\u8bb0\u5f55" : "\u4e0a\u4f20\u539f\u4ef6"
+        }
+        metadata={
+          <>
+            {role === "replacement" ? (
+              <p role="status">
+                {
+                  "\u6574\u4efd\u62db\u6807\u6587\u4ef6\u66ff\u6362\u9700\u65b0\u5efa\u6807\u4e66\uff0c\u4e0d\u80fd\u4f5c\u4e3a\u9644\u4ef6\u6216\u65b0\u7248\u672c\u6dfb\u52a0\u3002"
+                }
+                <Button type="button" variant="secondary" asChild>
+                  <a href="/#projects/new">{"\u65b0\u5efa\u6807\u4e66"}</a>
+                </Button>
+              </p>
+            ) : null}
             <div className="jadera-source-management-grid">
               {role !== "tender" && !qualifying ? (
                 <Field>
@@ -499,19 +505,6 @@ export function SourceLibrary({
                   </Field>
                 </>
               ) : null}
-              {!qualifying ? (
-                <Field>
-                  <FieldLabel>{"\u9009\u62e9\u539f\u4ef6"}</FieldLabel>
-                  <FileTrigger
-                    accept=".pdf,.docx,.md,.markdown"
-                    variant="outline"
-                    size="xl"
-                    onSelect={(files) => setFile(files[0])}
-                  >
-                    {file?.name || "\u9009\u62e9\u6587\u4ef6"}
-                  </FileTrigger>
-                </Field>
-              ) : null}
               {qualifying || role === "tender" ? (
                 <Field>
                   <FieldLabel>{"\u64cd\u4f5c\u8bf4\u660e"}</FieldLabel>
@@ -523,71 +516,48 @@ export function SourceLibrary({
                 </Field>
               ) : null}
             </div>
-            <div className="flex gap-md">
-              <Button
-                type="button"
-                disabled={
-                  role === "replacement" || (!qualifying && !file) || busy
-                }
-                onClick={async () => {
-                  if (role === "replacement") return;
-                  if (qualifying) {
-                    await command({
-                      action: "qualify",
-                      sourceId: qualifying,
-                      source: origin,
-                      publishedAt: date,
-                      scope,
-                      reason: note,
-                      ...(role === "clarification" && target
-                        ? {
-                            relation: {
-                              kind: relation,
-                              targetId: target,
-                              note,
-                            },
-                          }
-                        : {}),
-                    });
-                    return;
+          </>
+        }
+        onSubmit={async () => {
+          if (role === "replacement") return;
+          if (qualifying) {
+            await command({
+              action: "qualify",
+              sourceId: qualifying,
+              source: origin,
+              publishedAt: date,
+              scope,
+              reason: note,
+              ...(role === "clarification" && target
+                ? {
+                    relation: {
+                      kind: relation,
+                      targetId: target,
+                      note,
+                    },
                   }
-                  if (!file) return;
-                  if (file.size > 20 * 1024 * 1024) {
-                    setError("20 MiB");
-                    return;
-                  }
-                  const bytes = new Uint8Array(await file.arrayBuffer());
-                  let raw = "";
-                  for (let i = 0; i < bytes.length; i += 16384)
-                    raw += String.fromCharCode(...bytes.subarray(i, i + 16384));
-                  await command({
-                    action: role === "tender" ? "replace-main" : "upload",
-                    file: { name: file.name, base64: btoa(raw), role },
-                    source: origin,
-                    publishedAt: date,
-                    scope,
-                    reason: note,
-                    ...(role === "clarification" && target
-                      ? { relation: { kind: relation, targetId: target, note } }
-                      : {}),
-                  });
-                }}
-              >
-                {qualifying
-                  ? "\u8ffd\u52a0\u8bb0\u5f55"
-                  : "\u4e0a\u4f20\u539f\u4ef6"}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setUpload(false)}
-              >
-                {"\u53d6\u6d88"}
-              </Button>
-            </div>
-          </fieldset>
-        </Card>
-      ) : null}
+                : {}),
+            });
+            return;
+          }
+          if (!file) return;
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          let raw = "";
+          for (let i = 0; i < bytes.length; i += 16384)
+            raw += String.fromCharCode(...bytes.subarray(i, i + 16384));
+          await command({
+            action: role === "tender" ? "replace-main" : "upload",
+            file: { name: file.name, base64: btoa(raw), role },
+            source: origin,
+            publishedAt: date,
+            scope,
+            reason: note,
+            ...(role === "clarification" && target
+              ? { relation: { kind: relation, targetId: target, note } }
+              : {}),
+          });
+        }}
+      />
       {editing ? (
         <Card className="jadera-source-management">
           <p>
@@ -657,6 +627,6 @@ export function SourceLibrary({
           </div>
         </Card>
       ) : null}
-    </section>
+    </TenderSection>
   );
 }

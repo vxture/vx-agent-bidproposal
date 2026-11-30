@@ -896,6 +896,15 @@
 .jadera-project-tender-slot {
   margin-block: var(--space-md) var(--space-lg);
 }
+.jadera-proposal-fields > .jadera-project-tender-section {
+  margin-bottom: var(--space-lg);
+}
+.jadera-upload-metadata {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 .jadera-proposal-setup-shell .jadera-proposal-configuration-layout {
   margin-top: var(--space-md);
 }
@@ -905,43 +914,6 @@
 .jadera-tender-intake {
   min-width: 0;
 }
-.jadera-tender-content {
-  gap: 0;
-  padding-block: 0;
-}
-.jadera-setup-card-content {
-  padding: 24px;
-}
-.jadera-tender-file {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  font-size: 14px;
-  margin: 0;
-}
-.jadera-tender-file small {
-  font-size: 12px;
-  color: var(--muted-foreground);
-}
-.jadera-tender-file strong {
-  overflow-wrap: anywhere;
-}
-.jadera-tender-content
-  .jadera-setup-card-content
-  > :is(.jadera-tender-file, [role]) {
-  margin-inline-start: 0;
-  min-width: 0;
-}
-.jadera-tender-content [role] {
-  margin-top: 12px;
-  font-size: 12px;
-  line-height: 20px;
-}
-.jadera-tender-content [role="alert"] {
-  color: var(--destructive-text);
-}
-
 .jadera-creation-issues {
   margin-block: 0 24px;
   padding: 16px;
@@ -1043,9 +1015,6 @@
   padding-inline: 0;
 }
 @container proposal-form (max-width:600px) {
-  .jadera-setup-card-content {
-    padding: 20px;
-  }
   .jadera-output-card-header {
     padding-inline: 20px;
   }
