@@ -1,5 +1,11 @@
 # 70-workplan - Build plan and batch tracker
 
+W2 code regression investigation: batch330s20 records a reproduced4/12 suspension
+and real adapter recovery repair, corrected cancelled-job retry assumption and
+lossless exact quote persistence. Actual Harness/Atlas HTTP synthetic chain now
+finishes12/12, source review and reopened confirmed requirements without replaying
+first4 batches. PR75 remains draft, no new release or live goal restart.
+
 Current W2 task-liveness repair: owner reports4/12 stalled, requests automatic
 timeout abandonment and has manually paused the real goal. Batch330 sections18-19
 record v0.3.22 publication and the new actual-task projection plus inactivity10min

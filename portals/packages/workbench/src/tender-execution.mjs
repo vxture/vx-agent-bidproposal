@@ -203,7 +203,7 @@ export class TenderExecution {
         this.value.attempts = 0;
         delete this.value.error;
         for (const issue of this.value.issues)
-          if (issue.type === "failure" && issue.state === "open") issue.state = "resolved";
+          if (issue.type === "failure" && !issue.jobId && issue.state === "open") issue.state = "resolved";
       }
       await this.controlJobs(
         input.action === "cancel" ? "cancel" : input.action === "pause" ? "pause" : "resume",
@@ -329,7 +329,11 @@ export class TenderExecution {
     );
     for (const id of ids) {
       const r = await this.bridge.request("GET", "/jobs/" + id);
-      if (r.ok && !terminal(r.body))
+      if (r.ok && action === "resume" && this.ports.activity &&
+          (await this.ports.activity(r.body))?.taskState === "suspended") {
+        this.suspendedIssue(r.body, this.value.files.find((file) => [file.analysisId, file.reviewId].includes(id)));
+        this.value.state = "waiting";
+      } else if (r.ok && !terminal(r.body))
         checked(await this.bridge.request("POST", "/jobs/" + id + "/control", { action }));
     }
   }
@@ -348,7 +352,7 @@ export class TenderExecution {
       await this.refreshExtractionIssues();
       if (
         this.value.issues.some(
-          (issue) => issue.type === "failure" && !issue.fileId && issue.state === "open",
+          (issue) => issue.type === "failure" && issue.code !== "TASK_SUSPENDED" && !issue.fileId && issue.state === "open",
         )
       )
         return;
@@ -360,7 +364,7 @@ export class TenderExecution {
             (i) =>
               i.state === "open" &&
               i.fileId === file.id &&
-              (["role", "failure"].includes(i.type) || (i.type === "extraction" && i.blocking !== false)),
+              (["role", "failure"].includes(i.type) && i.code !== "TASK_SUSPENDED" || (i.type === "extraction" && i.blocking !== false)),
           )
         )
           continue;
@@ -608,7 +612,8 @@ export class TenderExecution {
     if (terminal(job) && this.value.batchWatch?.jobId === job.id) delete this.value.batchWatch;
     if (this.ports.activity && !terminal(job)) {
       const at = this.ports.now?.() ?? Date.now();
-      const watch = watchTenderBatch(this.value.batchWatch, job, await this.ports.activity(job), at);
+      const activity = await this.ports.activity(job);
+      const watch = watchTenderBatch(this.value.batchWatch, job, activity, at);
       if (watch) this.value.batchWatch = watch;
       else delete this.value.batchWatch;
       if (watch && at >= Date.parse(watch.deadlineAt)) {
@@ -624,6 +629,10 @@ export class TenderExecution {
         await this.save(); // A restart must retain the stop intent before cancellation is sent.
         await this.stopTimedOutJob(issue);
         await this.save();
+        return true;
+      }
+      if (activity?.taskState === "suspended") {
+        this.suspendedIssue(job, file);
         return true;
       }
     }
@@ -650,12 +659,18 @@ export class TenderExecution {
         );
     return job.state === "waiting";
   }
+  suspendedIssue(job, file) {
+    const step = job.steps.find((step) => step.state !== "done");
+    return this.issue("suspended-" + (step?.taskInstanceId || job.id), "failure",
+      "\u5f53\u524d\u6279\u6b21\u5df2\u6302\u8d77",
+      "\u6709\u9650\u91cd\u8bd5\u540e\u672c\u6279\u4ecd\u672a\u5b8c\u6210\u3002\u666e\u901a\u7ee7\u7eed\u4e0d\u4f1a\u91cd\u65b0\u9a71\u52a8\u8be5\u4efb\u52a1\uff0c\u53ef\u660e\u786e\u9009\u62e9\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21\uff1b\u5df2\u5b8c\u6210\u7ed3\u679c\u4fdd\u7559",
+      ["retry-job"], { code: "TASK_SUSPENDED", fileId: file?.id, jobId: job.id });
+  }
   async stopTimedOutJob(issue) {
-    const job = checked(await this.bridge.request("GET", "/jobs/" + issue.jobId));
-    if (!terminal(job) && !job.cancelRequested)
-      checked(await this.bridge.request("POST", "/jobs/" + issue.jobId + "/control", { action: "cancel" }));
+    if (!this.ports.stopJob) throw Error("The host must provide scoped safe task stopping");
+    await this.ports.stopJob(issue.jobId);
     issue.stopRequested = true;
-    this.value.state = "paused";
+    if (this.value.state !== "cancelled") this.value.state = "paused";
   }
   async verifier(file, batch) {
     if (!batch) {
@@ -958,6 +973,8 @@ export class TenderExecution {
     )
       throw Error("Select a current decision and provide its reason");
     const file = this.value.files.find((f) => f.id === issue.fileId);
+    if (input.choice === "retry-job" && issue.type !== "timeout" && this.value.issues.some((i) => i.type === "timeout" && i.jobId === issue.jobId && i.state === "open"))
+      throw Object.assign(Error("\u8bf7\u4ece\u8d85\u65f6\u5f85\u529e\u786e\u8ba4\u91cd\u8bd5\uff0c\u4e0d\u80fd\u7ed5\u8fc7\u672c\u6b21\u505c\u6b62\u8bb0\u5f55"), { status: 409 });
     if (input.choice === "materials") {
       issue.note = input.note;
       this.remember(input, actor);
@@ -984,13 +1001,12 @@ export class TenderExecution {
       file.state = "analyzing";
     }
     if (input.choice === "retry-job") {
-      if (issue.type === "timeout") {
-        const job = checked(await this.bridge.request("GET", "/jobs/" + issue.jobId));
-        if (!terminal(job)) throw Object.assign(Error("\u4e0a\u4e00\u6279\u4ecd\u5728\u505c\u6b62\u4e2d\uff0c\u8bf7\u7b49\u5f85\u8bf7\u6c42\u5b89\u5168\u6536\u5c3e\u540e\u518d\u91cd\u8bd5"), { status: 409 });
-      }
       checked(
         await this.bridge.request("POST", "/jobs/" + issue.jobId + "/control", { action: "retry" }),
       );
+      for (const related of this.value.issues)
+        if (related.jobId === issue.jobId && related.code === "TASK_SUSPENDED" && related.state === "open")
+          Object.assign(related, { state: "resolved", choice: input.choice, note: input.note.trim(), resolvedBy: actor.sub, resolvedAt: now() });
       if (issue.type === "timeout") {
         delete this.value.batchWatch;
         this.value.state = "running";

@@ -1,5 +1,25 @@
 # Agent entry point
 
+Code investigation2026-11-30: owner prioritizes restoring execution over UI and
+says the earlier chain worked. Confirmed W2 resume merely unpauses jobs and never
+drives suspended tasks. Also corrected this branch's timeout retry: published
+BackgroundJobs.retry accepts error only, not cancelled; prior mock masked it.
+Scoped recovery now pauses dispatch, safely cancels only the current task, ticks
+the same job to error and explicitly retries with preserved completed steps.
+User-paused W2 is respected before startup recovery. No private runner APIs.
+Actual Harness+Atlas HTTP fixtures reproduce89 units/12 batches/4 saved/fifth503
+then suspension, and complete the same12 batches, source review, relations and
+saved/reopened confirmed requirements after explicit suspension/timeout retry.
+First4 task IDs never replay. Upstream/identity are synthetic, not production.
+Found/fixed exact-quote whitespace/CR loss across requirements Markdown reload;
+safe gateway error correlation retains code/status/request UUID, no raw prose.
+Batch330s20 and design30 record scope. PR75 remains draft/unreleased. Real live
+first error remains unknown; preserve owner's manually paused target.
+Final562 local tests(413app+142models+7desktop), types, reproducible unsigned
+native package and actual Next DOM retry-to-completion pass. New failures were
+first reproduced against the old code; failed fixture setup/protocol assumptions
+were corrected, not treated as product findings. No live AI call or publication.
+
 Current task2026-11-30: owner reported real V01 stalled at4/12 and explicitly
 requested automatic timeout abandonment, then manually paused the live goal.
 Keep it paused; no automatic live resume/retry or source decision. Local repair

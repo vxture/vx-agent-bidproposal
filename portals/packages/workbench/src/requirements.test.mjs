@@ -8,6 +8,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Requirements, parseCandidates } from './requirements.mjs';
+import { evidenceDigest } from './source-verification.mjs';
+
+test('exact quote boundaries, CRLF and literal entities survive matrix reload without invalidating evidence', async () => {
+  const matrix = new Requirements({});
+  for (const quote of ['  Exact source  ', '\tExact\r\nsource\t', '\u00a0Source\u3000', 'literal &#32; &amp; | cell'])
+    matrix.add({ text: 'Preserve exact source', quote, location: 'Page 1' });
+  const before = await Promise.all(matrix.rows.map(evidenceDigest));
+  const loaded = Requirements.decode(matrix.encode());
+  assert.deepEqual(loaded, matrix.rows);
+  assert.deepEqual(await Promise.all(loaded.map(evidenceDigest)), before, 'persistence must not manufacture a changed source binding');
+});
 test('evidence, confirmation invalidation, Markdown roundtrip and conflict preservation', async () => {
   let data;
   const bridge = {

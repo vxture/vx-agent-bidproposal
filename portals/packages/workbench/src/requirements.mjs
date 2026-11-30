@@ -40,10 +40,16 @@ const cell = (s) =>
   String(s)
     .replaceAll('&', '&amp;')
     .replaceAll('|', '&#124;')
-    .replaceAll('\r', '')
-    .replaceAll('\n', '&#10;');
+    .replaceAll('\r', '&#13;')
+    .replaceAll('\n', '&#10;')
+    .replace(/^\s+|\s+$/gu, (edge) => [...edge].map((char) => '&#' + char.codePointAt(0) + ';').join(''));
 const uncell = (s) =>
-  s.replaceAll('&#10;', '\n').replaceAll('&#124;', '|').replaceAll('&amp;', '&');
+  s.replace(/&#(\d+);/g, (entity, number) => {
+    const value = Number(number);
+    if (!Number.isSafeInteger(value) || value < 0 || value > 0x10ffff) return entity;
+    const char = String.fromCodePoint(value);
+    return value === 124 || /^\s$/u.test(char) ? char : entity;
+  }).replaceAll('&amp;', '&');
 export class Requirements {
   constructor(bridge) {
     this.bridge = bridge;

@@ -198,3 +198,53 @@ the existing failed-step retry, preserving completed steps and request identity.
 Generic resume cannot bypass an unresolved timeout or replay paid work. The UI
 states that retry may incur model usage. No new endpoint, source/schema migration,
 credentials change, private runner method or live project mutation is introduced.
+
+## Code regression investigation and scoped retry (2026-11-30)
+
+Owner prioritizes repairing actual execution, starting from the previously
+working path. Two adapter gaps are confirmed from the published public API:
+generic resume only unpauses a job, not a suspended task; BackgroundJobs.retry
+accepts error jobs only and is a no-op for cancelled jobs. The prior product
+timeout mock incorrectly allowed cancelled-job retry. Correct this before
+publication and pin the actual runtime behavior in integration tests.
+
+For a suspended batch expose an execution-failure request, never a source
+exclusion decision. Explicit retry first pauses the owning job, requests safe
+task cancellation through TaskRunner.cancel, then lets BackgroundJobs.tick
+observe the settled cancelled task as job error. Only then reauthorize and use
+the public retry API, preserving the same job, request binding and completed
+steps. A paused job with no unsettled task can resume its pending steps. Refuse
+retry while a task remains running/queued/nonterminal; do not create replacement
+jobs, rewrite runtime records, call private methods or recover unrelated tasks.
+Timeout stops use this same path. Persisted intent is still honoured before the
+startup recovery sweep. No automatic paid replay or source/human decision.
+
+Verification must traverse the actual Harness, BackgroundJobs and Atlas HTTP
+adapter: twelve extraction batches, first four successful, fifth receives a
+temporary upstream response then suspends, pause/resume offers explicit recovery,
+upstream recovery plus authorized retry completes the original twelve batches
+without replaying the first four. Synthetic upstream validates protocol and
+control flow only; production fifth-batch cause/model quality remain unknown.
+
+The longer HTTP recovery fixture also exposed a second post-extraction failure:
+requirements Markdown trims cell edges on decode and strips carriage returns on
+encode. Exact quotes with leading/trailing whitespace or CRLF consequently fail
+their stored evidence digest after reload, while a just-saved summary can still
+claim confirmation. Preserve boundary whitespace and CR using numeric entities
+in the existing Markdown serialization, with ampersand escaping first and decoding
+last so literal entity text remains literal. Keep the nine-column/schema1 format,
+source checks and immutable originals unchanged. Test exact quote/digest roundtrip
+and confirm reopened requirements through the complete HTTP recovery chain.
+Previously lost whitespace is not guessed or silently rewritten on reads.
+
+Preserve safe failure correlation at the real gateway boundary: typed plane,
+validated error code, HTTP status, retryability and UUID request correlation only.
+Keep these in bounded server failure logs and the transient suspension reason;
+never raw upstream message/cause, prompts, source text, tokens or provider URL.
+This prevents the former generic temporary-error conversion from destroying all
+diagnostic distinction. It cannot reconstruct missing historical live errors.
+
+Startup must also respect an ordinary user-paused W2 goal. Before the generic
+recovery sweep, safely stop its linked interrupted/suspended tasks so a deployment
+cannot silently restart model usage. Preserve human checkpoints (not interrupted)
+and all outputs; the goal stays paused and explicit retry remains available.

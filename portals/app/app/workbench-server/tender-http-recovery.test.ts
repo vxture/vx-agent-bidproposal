@@ -1,0 +1,156 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { randomUUID } from "node:crypto";
+import { syntheticRuntime, tenderAccess as access, tenderPrincipal as principal } from "../../test-support/tender-runtime";
+import { firstVersion, EMPTY_PROPOSAL } from "@bidproposal/shared/proposal-configuration";
+import { AtlasTurnResolver, validateTurnRequest } from "../capability/turn";
+import { resetS2STokenCache } from "../lib/s2s-token";
+import { runtimeFailure } from "./runtime-errors";
+import { dispatch } from "./dispatch";
+import type { BidRuntime } from "./service";
+
+// Real Harness, queue, encrypted storage, batch parser and HTTP adapters.
+// The upstream and identity are local synthetic ports, never live credentials.
+for (const mode of ["suspended", "timeout"]) test(`four completed batches survive a fifth-batch HTTP outage; ${mode} recovery completes the original job`, async () => {
+  const root = mkdtempSync(join(tmpdir(), "bid-http-recovery-"));
+  const keys = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET"];
+  const saved = new Map(keys.map((key) => [key, process.env[key]]));
+  let restored = false, failures = 0, service: BidRuntime | undefined;
+  const extracted = new Map<string, number>(), httpErrors: unknown[] = [];
+  const server = createServer(async (req, res) => {
+    try {
+      const chunks = []; for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      res.setHeader("content-type", "application/json");
+      if (req.url === "/oidc/token") {
+        const claims = Buffer.from(JSON.stringify({ aud: "atlas", tenant_id: "7f1d1a1e-0000-4000-8000-00000000abcd", workspace_id: principal.workspaceId })).toString("base64url");
+        res.end(JSON.stringify({ access_token: `test.${claims}.signature`, expires_in: 300 })); return;
+      }
+      assert.equal(req.url, "/v1/chat");
+      const body = JSON.parse(Buffer.concat(chunks).toString());
+      assert.match(body.taskId, /^(?:task|ti)_/);
+      assert.equal(body.endpointCode, "chat/default");
+      const line = body.messages[0].content.split("\n").find((line: string) => line.startsWith('{"kind":"text","text":'));
+      assert.ok(line, "the actual wire contains the pinned source context");
+      const input = JSON.parse(JSON.parse(line).text);
+      const verification = body.tools?.some((tool: { name: string }) => tool.name === "report_verdict");
+      if (!verification && input.runId && input.segments && input.batchId === "batch-5" && !restored) {
+        failures++; res.statusCode = 503;
+        res.end(JSON.stringify({ code: "PROVIDER_UNAVAILABLE", message: "Synthetic upstream outage", retryable: true, requestId: randomUUID() })); return;
+      }
+      let message, result;
+      if (verification) message = { role: "assistant", content: "", toolCalls: [{ id: randomUUID(), name: "report_verdict", arguments: { passed: true, reason: "Synthetic independent review" } }] };
+      else {
+        if (input.runId && input.segments) {
+          extracted.set(input.batchId, (extracted.get(input.batchId) || 0) + 1);
+          const segment = input.segments.find((item: { text?: string }) => item.text?.trim());
+          result = { runId: input.runId, readingId: input.readingId, sourceHash: input.sourceHash, batchId: input.batchId,
+            processedSegmentIds: input.segments.map((item: { id: string }) => item.id),
+            requirements: segment ? [{ segmentId: segment.id, category: "technical", text: segment.text.slice(0, 60), quote: segment.text.slice(0, 60) }] : [], issues: [] };
+        } else if (input.candidates) result = { reviewId: input.reviewId, analysisRunId: input.analysisRunId, readingId: input.readingId, sourceHash: input.sourceHash, batchId: input.batchId,
+          reviews: input.candidates.map((item: { id: string }) => ({ id: item.id, support: "supported", scope: "shared", reason: "Explicit pinned source", conflicts: [] })) };
+        else result = { requestId: input.requestId, digest: input.digest, batchId: input.batchId, processedIds: input.items.map((item: { id: string }) => item.id), relations: [] };
+        message = { role: "assistant", content: JSON.stringify(result) };
+      }
+      res.end(JSON.stringify({ id: randomUUID(), modelCode: "synthetic-model", message, finishReason: verification ? "tool_calls" : "stop", usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 }, latencyMs: 1 }));
+    } catch (error) { httpErrors.push(error instanceof Error ? error.stack : error); res.statusCode = 500; res.end(JSON.stringify({ code: "FIXTURE_FAILED", message: "Synthetic fixture failure", retryable: false })); }
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  Object.assign(process.env, { OIDC_ISSUER: base, OIDC_CLIENT_ID: "bidproposal", OIDC_CLIENT_SECRET: "synthetic-only" });
+  resetS2STokenCache();
+  const resolver = new AtlasTurnResolver({ baseUrl: base });
+  service = syntheticRuntime(root, { reader: async (bytes, _format, start, unit) => {
+    const text = bytes.toString("utf8");
+    start({ engine: { name: "synthetic-reader-v1" }, total: 89 });
+    for (let index = 0; index < 89; index++) unit({ index, text: text.slice(index * 2800, (index + 1) * 2800), markdown: text.slice(index * 2800, (index + 1) * 2800), location: { page: index + 1 }, tables: [], images: [], flags: [] });
+  }, gateway: { turn: async (request) => {
+    try { return await resolver.turn(validateTurnRequest({ ...request, projectId: request.workspace }), request.capability, { workspaceId: principal.workspaceId, sub: principal.sub, mint: { subjectToken: "synthetic-user-token" } }); }
+    catch (error) { throw runtimeFailure(error); }
+  } } });
+  const runtime = service;
+  const call = (path: string[], method = "GET", body?: unknown) => runtime.run(access, () => dispatch(runtime, access, path, new Request(base + "/api/workbench/" + path.join("/"), { method, ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) })));
+  try {
+    const text = "Monitoring must run for 24 hours. ".repeat(8000).slice(0, 249200);
+    const created = await (await call(["projects"], "POST", { requestId: randomUUID(), project: { ...EMPTY_PROPOSAL, name: "Twelve batch HTTP recovery", ownerId: principal.sub }, version: firstVersion(principal.sub), inputs: { selections: [], files: [{ name: "Tender.md", role: "tender", base64: Buffer.from(text).toString("base64") }] } })).json();
+    const pid = created.selectedId;
+    const view = () => runtime.run(access, () => runtime.tender.view(pid));
+    let state: any = await view();
+    const command = async (action: string) => call(["projects", pid, "tender-execution"], "POST", { requestId: randomUUID(), revision: (await view()).revision, action });
+    const drive = async (until: (state: any) => boolean) => {
+      for (let i = 0; i < 900; i++) {
+        await runtime.tender.advance(pid);
+        for (const job of runtime.jobs.list(pid, "bidproposal")) await runtime.jobs.tick(pid, "bidproposal", job.id);
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        assert.deepEqual(httpErrors, [], "the local upstream fixture must remain valid");
+        state = await view(); if (until(state)) return;
+        if (state.run.state === "waiting" && state.run.issues.some((issue: any) => issue.state === "open" && issue.code !== "TASK_SUSPENDED"))
+          assert.fail("unexpected workflow request: " + JSON.stringify(state.run.issues));
+      }
+      assert.fail("execution did not settle: " + JSON.stringify(state.progress) + " " + JSON.stringify(state.run.issues) + " " + JSON.stringify(httpErrors));
+    };
+    assert.equal((await command("start")).status, 200);
+    await drive((value) => value.progress.files[0]?.analysis?.completed === 4 && value.progress.files[0]?.analysis?.current?.driver === "running" && failures > 0);
+    const busyJob = runtime.jobs.list(pid, "bidproposal")[0]!;
+    const busyRetry = await runtime.run(access, () => runtime.tender.transport(pid, principal)("POST", "/jobs/" + busyJob.id + "/control", { action: "retry" }));
+    assert.equal(busyRetry.status, 409, "retry must not interrupt or duplicate an in-flight provider call");
+    await drive((value) => value.progress.files[0]?.analysis?.current?.taskState === "suspended");
+    const original = runtime.jobs.list(pid, "bidproposal")[0]!;
+    assert.equal(original.steps.length, 12); assert.equal(original.steps.filter((step) => step.state === "done").length, 4);
+    assert.equal(failures, 3, "the actual bounded provider retry ran before suspension");
+    assert.deepEqual([...extracted], [["batch-1", 1], ["batch-2", 1], ["batch-3", 1], ["batch-4", 1]]);
+    const firstTasks = original.steps.slice(0, 4).map((step) => step.taskInstanceId);
+    const firstOutputs = original.steps.slice(0, 4).map((step) => runtime.documents.get(pid, "bidproposal", step.resultDocument!)!.markdown);
+    let issue;
+    if (mode === "suspended") {
+      assert.equal((await command("pause")).status, 200);
+      restored = true;
+      assert.equal((await command("resume")).status, 200);
+      await drive((value) => value.run.issues.some((issue: any) => issue.code === "TASK_SUSPENDED" && issue.state === "open"));
+      issue = state.run.issues.find((issue: any) => issue.code === "TASK_SUSPENDED" && issue.state === "open");
+    } else {
+      await runtime.tender.advance(pid);
+      const savedRun = runtime.documents.get(pid, "bidproposal", "bid_tender_execution")!, run = JSON.parse(savedRun.markdown);
+      assert.ok(run.batchWatch);
+      run.batchWatch.unchangedSince = new Date(Date.now() - 610000).toISOString();
+      run.batchWatch.deadlineAt = new Date(Date.now() - 10000).toISOString();
+      runtime.documents.put(pid, "bidproposal", "bid_tender_execution", JSON.stringify(run), savedRun.revision);
+      await runtime.tender.advance(pid); state = await view();
+      issue = state.run.issues.find((issue: any) => issue.type === "timeout" && issue.state === "open");
+      assert.equal(state.run.state, "paused"); assert.equal(runtime.jobs.get(pid, "bidproposal", original.id)!.state, "error", "stop the task, not the job: public retry accepts error only");
+      assert.equal(failures, 3, "timeout and reads do not call the model again");
+      restored = true;
+    }
+    assert.ok(issue, "resume must expose a real recovery action instead of leaving a suspended task running");
+    const denied = await runtime.run(access, () => runtime.tender.transport(pid, { ...principal, sub: "another-member" })("POST", "/jobs/" + original.id + "/control", { action: "retry" }));
+    assert.equal(denied.status, 403, "recovery never rebinds a different member");
+    const unrelated = await runtime.run(access, () => runtime.tender.transport(pid, principal, ["write_chapter"])("POST", "/jobs/" + original.id + "/control", { action: "retry" }));
+    assert.equal(unrelated.status, 403, "another goal cannot cancel/retry this batch");
+    assert.deepEqual(runtime.jobs.get(pid, "bidproposal", original.id)!.steps.slice(0, 4).map((step) => step.taskInstanceId), firstTasks);
+    const decision = { requestId: randomUUID(), revision: state.revision, issueId: issue.id, choice: "retry-job", note: "Explicitly retry the unfinished batch after upstream recovery" };
+    const retried = await call(["projects", pid, "tender-execution", "decision"], "POST", decision);
+    assert.equal(retried.status, 200, JSON.stringify(await retried.json()));
+    await call(["projects", pid, "tender-execution", "decision"], "POST", decision);
+    await drive((value) => value.run.state === "completed");
+    const final = runtime.jobs.get(pid, "bidproposal", original.id)!;
+    assert.equal(final.state, "completed"); assert.equal(final.steps.filter((step) => step.state === "done").length, 12);
+    assert.deepEqual(final.steps.slice(0, 4).map((step) => step.taskInstanceId), firstTasks);
+    assert.deepEqual(final.steps.slice(0, 4).map((step) => runtime.documents.get(pid, "bidproposal", step.resultDocument!)!.markdown), firstOutputs);
+    assert.ok([...extracted.values()].every((count) => count === 1)); assert.equal(extracted.size, 12);
+    assert.equal(final.steps[4]!.attempt, 1); assert.equal(final.steps[4]!.previousTasks?.length, 1);
+    assert.equal(runtime.jobs.list(pid, "bidproposal").filter((job) => job.steps.some((step) => step.taskId === "analyze_tender_batch")).length, 1);
+    const active = state.requirements.filter((item: any) => !item.structure || item.structure.state === "active");
+    assert.ok(active.length > 0); assert.ok(active.every((item: any) => item.confirmed), JSON.stringify({ problems: state.sourceProblems, summary: state.run.summary }));
+    assert.equal(state.run.summary.confirmed, state.run.summary.total); assert.equal(state.run.summary.pending, 0);
+    assert.deepEqual(state.sourceProblems, []);
+    assert.deepEqual(httpErrors, []);
+  } finally {
+    runtime.close(); server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve()));
+    for (const key of keys) { const value = saved.get(key); if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+    resetS2STokenCache(); rmSync(root, { recursive: true, force: true });
+  }
+});

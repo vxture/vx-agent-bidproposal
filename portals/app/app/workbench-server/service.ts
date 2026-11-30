@@ -67,7 +67,7 @@ import { serverKeys } from "./keys";
 import { getTurnResolver, validateTurnRequest } from "../capability/turn";
 import { getBidPlanPolicy } from "../entitlement/bid-plan-policy";
 import type { Entitlement } from "../entitlement/types";
-import { runtimeFailure } from "./runtime-errors";
+import { executionDiagnostic, runtimeFailure } from "./runtime-errors";
 import { StorageAccounting } from "./storage-accounting";
 import { AssistantSessions } from "./assistant";
 import { TenderWorkflows } from "./tender-execution";
@@ -247,6 +247,7 @@ export class BidRuntime {
             caller,
           );
         } catch (error) {
+          console.warn("[bid-execution-failed]", JSON.stringify({ taskId: request.taskId, capability: request.capability, ...executionDiagnostic(error) }));
           throw runtimeFailure(error);
         }
       },

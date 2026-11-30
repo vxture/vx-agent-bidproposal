@@ -40,6 +40,9 @@ export function syntheticRuntime(
     gateway = undefined as
       | ConstructorParameters<typeof BidRuntime>[0]["gateway"]
       | undefined,
+    reader = undefined as
+      | ConstructorParameters<typeof BidRuntime>[0]["reader"]
+      | undefined,
     layout = undefined as
       | ConstructorParameters<typeof BidRuntime>[0]["layout"]
       | undefined,
@@ -53,7 +56,7 @@ export function syntheticRuntime(
     layoutCacheVersion: "de".repeat(32),
     storageAccess: async () => tenderAccess.entitlement,
     reportStorage: async (observation) => ({ ...observation, applied: true }),
-    reader: async (bytes, _format, start, unit) => {
+    reader: reader || (async (bytes, _format, start, unit) => {
       start({ engine: { name: "synthetic-reader-v1" }, total: 1 });
       unit({
         index: 0,
@@ -64,7 +67,7 @@ export function syntheticRuntime(
         images: [],
         flags,
       });
-    },
+    }),
     layout:
       layout ||
       (async () => {

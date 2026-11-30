@@ -67,14 +67,17 @@ async function stalledFixture() {
   const activity={batch:5,taskInstanceId:'task-five',taskState:'executing',driver:'running',updatedAt:new Date(at).toISOString(),outputs:0};
   f.ports.now=()=>at;f.ports.activity=async()=>activity;
   const request=f.ports.request,controls=[];
+  f.ports.stopJob=async()=>{
+    controls.push('stop-task');job.paused=true;job.state='paused';
+    if(cancelFailure){cancelFailure=false;throw Error('Interrupted cancellation');}
+  };
   f.ports.request=async(method,path,body)=>{
     if(method==='POST'&&path==='/jobs/'+job.id+'/control'){
       controls.push(body.action);
-      if(body.action==='cancel'){
-        if(cancelFailure){cancelFailure=false;throw Error('Interrupted cancellation');}
-        job.cancelRequested=true;job.state='cancelling';
+      if(body.action==='retry'){
+        if(!['completed','failed','cancelled'].includes(activity.taskState))throw Error('\u4e0a\u4e00\u6279\u4ecd\u5728\u505c\u6b62\u4e2d');
+        if(job.state==='error'){job.state='running';delete job.paused;activity.taskState='executing';activity.driver='running';}
       }
-      if(body.action==='retry'){job.state='running';delete job.cancelRequested;}
       return {ok:true,status:200,body:job};
     }
     return request(method,path,body);
@@ -86,27 +89,27 @@ async function stalledFixture() {
 test('ten minutes without batch activity requests one safe stop, retains four outputs and requires settled explicit retry',async()=>{
   const f=await stalledFixture(),sources=structuredClone(f.files),outputs=[...f.docs.keys()].filter(k=>k.startsWith('output_'));
   f.elapse(599999);let state=await drive(f,1);assert.equal(state.run.state,'running');assert.deepEqual(f.controls,[]);
-  f.elapse(1);state=await drive(f,1);assert.equal(state.run.state,'paused');assert.deepEqual(f.controls,['cancel']);
+  f.elapse(1);state=await drive(f,1);assert.equal(state.run.state,'paused');assert.deepEqual(f.controls,['stop-task']);
   const issue=state.run.issues.find(i=>i.type==='timeout');assert.equal(issue.automatic,true);assert.equal(issue.stopRequested,true);
-  assert.equal(f.job.state,'cancelling');assert.equal(f.job.steps.filter(s=>s.state==='done').length,4);
+  assert.equal(f.job.state,'paused');assert.equal(f.job.steps.filter(s=>s.state==='done').length,4);
   assert.deepEqual(f.files,sources);assert.deepEqual([...f.docs.keys()].filter(k=>k.startsWith('output_')),outputs);assert.equal(f.jobs.size,1);
-  await drive(f,3);assert.deepEqual(f.controls,['cancel'],'paused ticks do not replay a cancellation or model job');
+  await drive(f,3);assert.deepEqual(f.controls,['stop-task'],'paused ticks do not replay a cancellation or model job');
   await assert.rejects(f.create().command({requestId:id(),revision:state.revision,action:'resume'},actor),/\u8d85\u65f6/);
   const retry={requestId:id(),revision:state.revision,issueId:issue.id,choice:'retry-job',note:'Explicitly retry only unfinished batches'};
-  await assert.rejects(f.create().decide(retry,actor),/\u505c\u6b62\u4e2d/);assert.deepEqual(f.controls,['cancel']);
-  f.job.state='cancelled';await f.create().decide(retry,actor);await f.create().decide(retry,actor);
+  await assert.rejects(f.create().decide(retry,actor),/\u505c\u6b62\u4e2d/);assert.deepEqual(f.controls,['stop-task','retry']);
+  f.job.state='error';f.activity.taskState='cancelled';f.activity.driver='idle';await f.create().decide(retry,actor);await f.create().decide(retry,actor);
   state=await f.create().view();assert.equal(state.run.state,'running');assert.equal(state.run.batchWatch,undefined);
-  assert.deepEqual(f.controls,['cancel','retry']);assert.equal(f.job.steps.filter(s=>s.state==='done').length,4);
+  assert.deepEqual(f.controls,['stop-task','retry','retry']);assert.equal(f.job.steps.filter(s=>s.state==='done').length,4);
   await drive(f,1);f.elapse(600000);state=await drive(f,1);
   const second=state.run.issues.find(i=>i.type==='timeout'&&i.state==='open');assert.ok(second);assert.notEqual(second.id,issue.id,'a later timeout is a new unresolved incident');
-  assert.equal(state.run.state,'paused');assert.deepEqual(f.controls,['cancel','retry','cancel']);
+  assert.equal(state.run.state,'paused');assert.deepEqual(f.controls,['stop-task','retry','retry','stop-task']);
 });
 
 test('a persisted timeout stop intent is completed after an interrupted cancellation without paid replay',async()=>{
   const f=await stalledFixture();f.interruptStop();f.elapse(600000);
   let state=await drive(f,1);assert.equal(state.run.state,'paused');assert.equal(state.run.issues.find(i=>i.type==='timeout').stopRequested,false);
   state=await drive(f,1);assert.equal(state.run.issues.find(i=>i.type==='timeout').stopRequested,true);
-  assert.deepEqual(f.controls,['cancel','cancel']);assert.equal(f.jobs.size,1);
+  assert.deepEqual(f.controls,['stop-task','stop-task']);assert.equal(f.jobs.size,1);
   assert.equal(f.job.steps.filter(s=>s.state==='done').length,4);
 });
 
