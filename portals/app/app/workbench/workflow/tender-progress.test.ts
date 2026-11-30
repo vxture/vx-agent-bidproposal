@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { tenderMessage, tenderProgress } from "./tender-progress.mjs";
+import { tenderMessage, tenderProgress, tenderPrimaryAction, tenderRequests, canStartProduction } from "./tender-progress.mjs";
+import { ProductionProgressContent } from "./production-progress.jsx";
 import { TenderProgress } from "./tender-progress.jsx";
 
 function fixture() {
@@ -58,6 +59,18 @@ test("waiting, queued and idle batch evidence cannot masquerade as active model 
   }
 });
 
+test("main and Xiaoyu show the actual safe error classification with correlation in details", () => {
+  const data = fixture() as any, requestId = "12345678-1234-4234-8234-123456789abc";
+  const reason = "\u672c\u6279\u4efb\u52a1\u7684\u767b\u5f55\u4f1a\u8bdd\u5df2\u5931\u6548";
+  data.progress.files[0].analysis.current = { batch: 5, taskState: "failed", driver: "idle", reason, failure: { code: "AUTH_REQUIRED", status: 401, requestId } };
+  for (const detailed of [false, true]) {
+    const html = renderToStaticMarkup(createElement(TenderProgress, { session: { tender: data, snapshot: {}, runtime: {} }, detailed }));
+    assert.match(html, /AUTH_REQUIRED/); assert.match(html, /HTTP 401/); assert.ok(html.includes(reason));
+    assert.equal(html.includes(requestId), detailed); assert.doesNotMatch(html, /animate-spin/);
+    assert.equal(html.includes("data-task-diagnostics"), detailed);
+  }
+});
+
 test("timed out batches distinguish cancellation in flight from stopped and never animate as model work", () => {
   const data = fixture() as any;
   data.run.state = "paused";
@@ -72,4 +85,44 @@ test("timed out batches distinguish cancellation in flight from stopped and neve
   assert.match(html, /\u5df2\u8d85\u65f6\u505c\u6b62/);assert.doesNotMatch(html, /animate-spin/);
   data.run.issues[0].stopRequested = false;
   assert.equal(tenderProgress(data)!.stateKey, "stopping", "a persisted but unsent stop intent is never reported as settled");
+});
+test("settled batch failure offers explicit recovery while human requests and stopping never offer generic continue", () => {
+  const data = fixture() as any;
+  data.run.state = "waiting";
+  data.run.issues = [{ id: "failed-fifth", type: "failure", state: "open", jobId: "job", choices: ["retry-job"] }];
+  Object.assign(data.progress.files[0].analysis, { state: "error", completed: 4, current: { batch: 5, taskState: "cancelled", driver: "idle" } });
+  assert.deepEqual(tenderPrimaryAction(data), { action: "recover", label: "\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21", issueId: "failed-fifth" });
+  data.progress.files[0].analysis.current.driver = "running";
+  assert.equal(tenderPrimaryAction(data).action, "inspect");
+  data.run.issues = [{ id: "source", type: "source", state: "open" }];
+  data.progress.files[0].analysis.current = { taskState: "waiting_human", driver: "idle" };
+  assert.equal(tenderPrimaryAction(data).action, "inspect");
+  data.run.state = "paused"; data.run.issues = [];
+  data.progress.files[0].analysis.current = null;
+  assert.equal(tenderPrimaryAction(data).action, "resume");
+});
+test("an unstarted production goal has no introductory card in content or Xiaoyu", () => {
+  for (const detailed of [false, true]) {
+    const html = renderToStaticMarkup(createElement(ProductionProgressContent, { session: { production: { run: null } }, snapshot: {}, detailed }));
+    assert.equal(html, "");
+  }
+});
+test("recovery incidents for one job share one action and retain independent source decisions", () => {
+  const data = fixture() as any;
+  data.run.issues = [
+    { id: "suspended", state: "open", type: "failure", code: "TASK_SUSPENDED", jobId: "one-job" },
+    { id: "failed", state: "open", type: "failure", jobId: "one-job" },
+    { id: "source", state: "open", type: "source", fileId: "main" },
+  ];
+  assert.deepEqual(tenderRequests(data).map((issue: { id: string }) => issue.id), ["failed", "source"]);
+  assert.equal(tenderProgress(data)!.issues, 2);
+  data.run.issues.push({ id: "timeout", state: "open", type: "timeout", jobId: "one-job" });
+  assert.deepEqual(tenderRequests(data).map((issue: { id: string }) => issue.id), ["source", "timeout"]);
+});
+test("whole-flow start belongs to the existing action area and cannot advertise over an active or paused goal", () => {
+  const session = { production: { run: null }, tender: { run: null }, planning: { run: null }, manuscript: { run: null } } as any;
+  assert.equal(canStartProduction(session), true);
+  session.tender.run = { state: "waiting" }; assert.equal(canStartProduction(session), false);
+  session.tender.run = { state: "completed" }; assert.equal(canStartProduction(session), true, "completed child goals do not remove the whole-flow entry");
+  session.tender.run = null; session.manuscript.run = { state: "paused" }; assert.equal(canStartProduction(session), false);
 });

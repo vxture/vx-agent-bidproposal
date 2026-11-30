@@ -1,5 +1,80 @@
 # Agent entry point
 
+Release authorization2026-12-01: owner says continue publication after local
+cancelled-fifth restart acceptance. PR76 may merge/release v0.3.24 after exact
+head/main five checks, Sonar, real Writer image checks and existing production
+reviewer approval. Latest local4052be7 progress-count fix initially could not
+push because GitHub reset/timed out; sync it before merging, never ship52dd5ad
+alone. Fresh running local sample verified old cancelled/new completed fifth,
+original12/12 and confirmed requirements with first4 task IDs AND saved documents
+unchanged. Evidence is local synthetic, not real AI. Keep current checkout and
+existing local sample. No source/adoption/credential/config/DB migration. Online
+acceptance after deployment must distinguish public health from real project
+restart; actual fifth-batch first failure still unknown. Batch330s25.
+
+Restart acceptance2026-12-01: owner prioritizes actual restart; full restart is
+acceptable only if continuation cannot recover. Local synthetic fixture reproduces
+four completed batches plus fifth cancelled task. Explicit retry creates a new
+fifth task while keeping old cancelled history and first4 identities. Also found
+progress selected a later verification job sharing the analysis manifest, so
+completed extraction incorrectly displayed1 instead of12. New assertion failed
+old code1!=12; filter extraction jobs by analyze_tender_batch. Actual HTTP/UI14
+and types pass. Batch330s24/design30 register scope. PR76 remains unmerged and
+unreleased. Do not claim this synthetic fixture establishes real online AI cause.
+
+Debug follow-up2026-12-01: owner asks for debugging information and where to view
+it. Same PR76 adds Xiaoyu detailed-progress collapsed Debug information with copy:
+task/batch and actual driver, latest turn UUID, authorization/calling/returned/
+failed, timestamps/duration, safe error/request correlation. Main remains concise.
+Default gateway logs bid-execution lifecycle and retains latest turn in private
+encrypted runtime_auth_execution_trace documents. Duration is not task activity
+and cannot extend timeout; returned is not business acceptance. Legacy no-record
+is explicit. No new route/config/credentials/live retry/publication. Design30
+and batch330s23 register it. PR76 base fb4781a passed CI/Sonar587 and actual Writer;
+this follow-up requires its own exact-head gates. Actual live cause still unknown.
+Local follow-up21 focused+146models, app types and actual Next DOM expand/copy
+pass. Clipboard contains task correlation and honest no-history text, no source;
+the same recovery then reaches requirements. Temporary audit Next server stopped.
+
+Current2026-12-01: v0.3.23 is LIVE, PR75 merged to b7e249f4. Protected deploy
+46456230832, image digest9cc5007f9b7cd3a62e3ff98193946a7997acf047cfb91356f31bcfdfcae7e7b9;
+exact-main checks/Sonar and real Linux Writer checks passed. Earlier draft and
+v0.3.22 statements below are historical. Release evidence is batch330s21/340s8.
+
+Active repair on codex/tender-resume-recovery: owner reports Continue runs briefly
+then returns to waiting. Confirmed generic resume skips failed jobs; paused
+explicit retry also failed to restart the goal and clear duplicate incidents.
+Shared primary action now chooses recovery/inspect/ordinary resume from actual
+evidence; generic resume refuses failure, revision-bound explicit retry preserves
+completed tasks and resumes the same job. Old paused records project missing
+incidents read-only. Unstarted production authorization card removed; fresh
+whole-flow start remains in existing action area. No new release authorized.
+Design30 and batch330s22 hold the scope. No source/adoption/config/credential
+change or automatic paid/live retry. Do not spawn agents or change other repos.
+
+Failure diagnosis is separate: default executionGateway wraps pinned RP/C2
+authorization plus actual Atlas turn. Persist only safe plane/code/status/request
+UUID in private encrypted task documents, clear before each new turn; surface
+Chinese classification in progress, never raw errors/tokens/source/URLs. Actual
+HTTP recovery tests now use this same gateway composition, not an injected turn
+that bypasses retention/authorization. Browser still unavailable on2026-12-01;
+the actual live fifth-batch original error is UNKNOWN. Static v0.2.7 comparison
+shows Atlas client unchanged and only brand wording in turn.ts; do not infer
+the entire desktop/Web identity paths are identical. Actual Next DOM recovery
+passes; synthetic upstream never counts as live AI/business or pixel acceptance.
+
+Local verification: full586(433app+146models+7desktop) passes, then final18
+production/UI cases including one new whole-production analysis retry pass.
+That case first failed the old waiting/error classification; explicit retry now
+uses the same child decision and reaches both synthetic download endpoints.
+Final application types and reproducible unsigned desktop package pass. Initial
+parallel run had Windows synchronous cleanup EPERM and expected stale-revision
+test race; asynchronous bounded cleanup and same-intent refresh fixed fixtures,
+without relaxing product409. Focused19 and subsequent full suite pass. Latest
+code is not deployed; do not claim the actual live cause or AI quality is known.
+
+Historical checkpoints follow; newest release/authorization above takes priority.
+
 Current2026-11-30: batch340 extends draftPR75 to owner-authorized automatic
 production through real DOCX/PDF and shared fixed-version DOCX previews. No live
 goal resume or publication. Read340 before continuing. Existing controllers,

@@ -6,6 +6,8 @@ import {
 import { protectStructuredMatrix } from "@bidproposal/workbench/tender-structure";
 import { pendingCheckpoint } from "@vxture/ruyin-core";
 import type { BidRuntime } from "./service";
+import { taskFailureKey } from "./execution-failure";
+import { taskTraceKey } from "./execution-trace";
 import { versionConfiguration } from "./proposal-configuration";
 import { WorkbenchError, samePrincipal, type Principal } from "./identity";
 import { tenderTaskProgress } from "./tender-task-progress";
@@ -299,14 +301,20 @@ export class TenderWorkflows {
   private async withProgress(pid: string, value: Awaited<ReturnType<TenderExecution["view"]>>) {
     const jobs = this.service.jobs.list(pid, PRODUCT);
     const readings = this.service.readings.list(pid, PRODUCT);
-    const tasks = await this.service.runtime.listTaskInstances(pid);
+    const tasks = (await this.service.runtime.listTaskInstances(pid)).map((task) => {
+      const saved = this.document(pid, taskFailureKey(task.id));
+      const trace = this.document(pid, taskTraceKey(task.id));
+      return { ...task, ...(saved ? { executionFailure: JSON.parse(saved.markdown) } : {}),
+        ...(trace ? { executionTrace: JSON.parse(trace.markdown) } : {}) };
+    });
     const summarize = (job: (typeof jobs)[number] | undefined) => tenderTaskProgress(job, tasks, this.service.tasks);
     return {
       ...value,
       progress: {
         files: (value.run?.files || []).map((file: { id: string; readingId: string; analysisId: string; reviewId: string }) => {
           const reading = readings.find((item) => item.id === file.readingId);
-          const analysis = jobs.filter((job) => job.sources.some((source) => source.id === "bid_analysis_manifest_" + file.analysisId))
+          const analysis = jobs.filter((job) => job.steps.some((step) => step.taskId === "analyze_tender_batch") &&
+            job.sources.some((source) => source.id === "bid_analysis_manifest_" + file.analysisId))
             .sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
           return {
             fileId: file.id,
@@ -351,7 +359,7 @@ export class TenderWorkflows {
       throw new WorkbenchError(
         e.status || 400,
         e.code || "TENDER_COMMAND",
-        e.status === 409
+        e.status === 409 && !["TENDER_RECOVERY_REQUIRED", "TASK_STILL_SETTLING"].includes(e.code)
           ? "\u5de5\u4f5c\u8fdb\u5ea6\u5df2\u66f4\u65b0\uff0c\u8bf7\u6838\u5bf9\u6700\u65b0\u72b6\u6001\u540e\u91cd\u65b0\u63d0\u4ea4"
           : /[\u3400-\u9fff]/.test(e.message || "") ? e.message
           : "\u672c\u6b21\u64cd\u4f5c\u672a\u5b8c\u6210\uff0c\u8bf7\u5237\u65b0\u5de5\u4f5c\u72b6\u6001\u540e\u91cd\u8bd5\uff1b\u5df2\u4fdd\u5b58\u5185\u5bb9\u4e0d\u53d8",

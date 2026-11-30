@@ -42,6 +42,7 @@ export class TenderExecution {
   }
   async view() {
     await this.load();
+    await this.discoverStoppedJobs();
     const basis = await this.ports.snapshot();
     const matrix = new Requirements(this.bridge);
     await matrix.load();
@@ -196,6 +197,17 @@ export class TenderExecution {
       if (this.value.state === "cancelled") throw Error("Start a new goal after cancellation");
       if (["resume", "retry"].includes(input.action) && this.value.issues.some((i) => i.type === "timeout" && i.state === "open"))
         throw Object.assign(Error("\u8bf7\u5148\u67e5\u770b\u8d85\u65f6\u4efb\u52a1\uff0c\u518d\u660e\u786e\u9009\u62e9\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21"), { status: 409 });
+      if (["resume", "retry"].includes(input.action)) {
+        const ids = this.jobIds();
+        let failed = this.value.issues.some((issue) => issue.state === "open" && issue.type === "failure" && ids.has(issue.jobId));
+        for (const jobId of ids) {
+          const response = await this.bridge.request("GET", "/jobs/" + jobId);
+          if (!response.ok) { if (response.status !== 404) checked(response); continue; }
+          const activity = await this.ports.activity?.(response.body);
+          if (["error", "cancelled", "failed"].includes(response.body.state) || ["suspended", "failed", "cancelled"].includes(activity?.taskState)) failed = true;
+        }
+        if (failed) throw Object.assign(Error("\u5f53\u524d\u6279\u6b21\u5df2\u505c\u6b62\uff0c\u8bf7\u660e\u786e\u9009\u62e9\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21\uff1b\u5df2\u5b8c\u6210\u7ed3\u679c\u4fdd\u7559"), { status: 409, code: "TENDER_RECOVERY_REQUIRED" });
+      }
       delete this.value.batchWatch;
       this.value.state =
         input.action === "pause" ? "paused" : input.action === "cancel" ? "cancelled" : "running";
@@ -320,13 +332,32 @@ export class TenderExecution {
     await this.save();
     return true;
   }
-  async controlJobs(action) {
-    const ids = new Set(
+  jobIds() {
+    return new Set(
       [
-        ...this.value.files.flatMap((f) => [f.analysisId, f.reviewId]),
+        ...this.value.files.filter((file) => !file.excluded && file.role !== "reference").flatMap((f) => [f.analysisId, f.reviewId]),
         this.value.relationship?.id,
       ].filter(Boolean),
     );
+  }
+  /** Older paused records may predate their failure incident. Reads project it without saving. */
+  async discoverStoppedJobs() {
+    if (!this.value || ["completed", "cancelled"].includes(this.value.state)) return;
+    for (const id of this.jobIds()) {
+      const response = await this.bridge.request("GET", "/jobs/" + id);
+      if (!response.ok) { if (response.status !== 404) checked(response); continue; }
+      const job = response.body, file = this.value.files.find((file) => [file.analysisId, file.reviewId].includes(id));
+      let stopped = false;
+      if (["error", "cancelled"].includes(job.state)) {
+        this.failedIssue(job, file); stopped = true;
+      } else if ((await this.ports.activity?.(job))?.taskState === "suspended") {
+        this.suspendedIssue(job, file); stopped = true;
+      }
+      if (stopped && this.value.state === "running") this.value.state = "waiting";
+    }
+  }
+  async controlJobs(action) {
+    const ids = this.jobIds();
     for (const id of ids) {
       const r = await this.bridge.request("GET", "/jobs/" + id);
       if (r.ok && action === "resume" && this.ports.activity &&
@@ -392,7 +423,7 @@ export class TenderExecution {
         this.value.state = "completed";
         this.value.phase = "complete";
         this.value.completedAt = now();
-      } else this.value.state = working ? "running" : open.length ? "waiting" : "running";
+      } else this.value.state = open.some((issue) => issue.type === "failure" && issue.jobId || issue.type === "checkpoint") ? "waiting" : working ? "running" : open.length ? "waiting" : "running";
       this.value.attempts = 0;
       await this.save();
     } catch (error) {
@@ -637,14 +668,7 @@ export class TenderExecution {
       }
     }
     if (["error", "cancelled"].includes(job.state)) {
-      this.issue(
-        "job-" + job.id,
-        "failure",
-        "\u4efb\u52a1\u672a\u5b8c\u6210",
-        job.error || file?.name || job.label,
-        ["retry-job", "exclude"],
-        { fileId: file?.id, jobId: job.id },
-      );
+      this.failedIssue(job, file);
       return true;
     }
     for (const step of job.steps || [])
@@ -665,6 +689,10 @@ export class TenderExecution {
       "\u5f53\u524d\u6279\u6b21\u5df2\u6302\u8d77",
       "\u6709\u9650\u91cd\u8bd5\u540e\u672c\u6279\u4ecd\u672a\u5b8c\u6210\u3002\u666e\u901a\u7ee7\u7eed\u4e0d\u4f1a\u91cd\u65b0\u9a71\u52a8\u8be5\u4efb\u52a1\uff0c\u53ef\u660e\u786e\u9009\u62e9\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21\uff1b\u5df2\u5b8c\u6210\u7ed3\u679c\u4fdd\u7559",
       ["retry-job"], { code: "TASK_SUSPENDED", fileId: file?.id, jobId: job.id });
+  }
+  failedIssue(job, file) {
+    return this.issue("job-" + job.id, "failure", "\u4efb\u52a1\u672a\u5b8c\u6210", job.error || file?.name || job.label,
+      ["retry-job"], { fileId: file?.id, jobId: job.id });
   }
   async stopTimedOutJob(issue) {
     if (!this.ports.stopJob) throw Error("The host must provide scoped safe task stopping");
@@ -963,6 +991,7 @@ export class TenderExecution {
     if (!this.assertCommand(input)) return this.view();
     if (!this.value || this.value.owner !== actor.sub)
       throw Object.assign(Error("Only the goal owner can decide"), { status: 403 });
+    await this.discoverStoppedJobs();
     const issue = this.value.issues.find((i) => i.id === input.issueId && i.state === "open");
     if (
       !issue ||
@@ -1005,8 +1034,9 @@ export class TenderExecution {
         await this.bridge.request("POST", "/jobs/" + issue.jobId + "/control", { action: "retry" }),
       );
       for (const related of this.value.issues)
-        if (related.jobId === issue.jobId && related.code === "TASK_SUSPENDED" && related.state === "open")
+        if (related.jobId === issue.jobId && related.type === "failure" && related.state === "open")
           Object.assign(related, { state: "resolved", choice: input.choice, note: input.note.trim(), resolvedBy: actor.sub, resolvedAt: now() });
+      this.value.state = "running";
       if (issue.type === "timeout") {
         delete this.value.batchWatch;
         this.value.state = "running";

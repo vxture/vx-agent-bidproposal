@@ -8,9 +8,13 @@ import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { syntheticRuntime, tenderAccess as access, tenderPrincipal as principal } from "../../test-support/tender-runtime";
 import { firstVersion, EMPTY_PROPOSAL } from "@bidproposal/shared/proposal-configuration";
-import { AtlasTurnResolver, validateTurnRequest } from "../capability/turn";
+import { AtlasTurnResolver } from "../capability/turn";
 import { resetS2STokenCache } from "../lib/s2s-token";
-import { runtimeFailure } from "./runtime-errors";
+import { executionGateway } from "./execution-gateway";
+import { authorizeExecution } from "./identity";
+import { toAuthUser } from "../auth/lib/claims";
+import { taskFailureKey } from "./execution-failure";
+import { taskTraceKey } from "./execution-trace";
 import { dispatch } from "./dispatch";
 import type { BidRuntime } from "./service";
 
@@ -68,10 +72,29 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
     const text = bytes.toString("utf8");
     start({ engine: { name: "synthetic-reader-v1" }, total: 89 });
     for (let index = 0; index < 89; index++) unit({ index, text: text.slice(index * 2800, (index + 1) * 2800), markdown: text.slice(index * 2800, (index + 1) * 2800), location: { page: index + 1 }, tables: [], images: [], flags: [] });
-  }, gateway: { turn: async (request) => {
-    try { return await resolver.turn(validateTurnRequest({ ...request, projectId: request.workspace }), request.capability, { workspaceId: principal.workspaceId, sub: principal.sub, mint: { subjectToken: "synthetic-user-token" } }); }
-    catch (error) { throw runtimeFailure(error); }
-  } } });
+  }, gateway: executionGateway({
+    principal: (request) => {
+      const saved = service!.documents.get(request.workspace, "bidproposal", "runtime_auth_task_" + request.taskId);
+      return saved ? JSON.parse(saved.markdown) : undefined;
+    },
+    diagnostic: (request, value) => {
+      const key = taskFailureKey(request.taskId), prior = service!.documents.get(request.workspace, "bidproposal", key);
+      service!.documents.put(request.workspace, "bidproposal", key, JSON.stringify(value || { cleared: true }), prior?.revision || 0);
+    },
+    trace: (request, value) => {
+      const key = taskTraceKey(request.taskId), prior = service!.documents.get(request.workspace, "bidproposal", key);
+      service!.documents.put(request.workspace, "bidproposal", key, JSON.stringify(value), prior?.revision || 0);
+    },
+  }, {
+    authorize: (pinned) => authorizeExecution(pinned, {
+      session: async (_cfg, id) => {
+        assert.equal(id, principal.sessionId);
+        return { user: toAuthUser({ sub: principal.sub, active_org: principal.orgId, active_workspace: principal.workspaceId, account_status: "active" }), accessToken: "synthetic-user-token", idToken: "synthetic-id-token" };
+      },
+      coverage: async (caller) => { assert.equal(caller.workspaceId, principal.workspaceId); return access.entitlement; },
+    }),
+    resolver: () => resolver,
+  }) });
   const runtime = service;
   const call = (path: string[], method = "GET", body?: unknown) => runtime.run(access, () => dispatch(runtime, access, path, new Request(base + "/api/workbench/" + path.join("/"), { method, ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) })));
   try {
@@ -102,6 +125,18 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
     const original = runtime.jobs.list(pid, "bidproposal")[0]!;
     assert.equal(original.steps.length, 12); assert.equal(original.steps.filter((step) => step.state === "done").length, 4);
     assert.equal(failures, 3, "the actual bounded provider retry ran before suspension");
+    const failure = state.progress.files[0].analysis.current.failure;
+    assert.equal(failure.code, "PROVIDER_UNAVAILABLE"); assert.equal(failure.status, 503);
+    const trace = state.progress.files[0].analysis.current.trace;
+    assert.equal(trace.phase, "failed"); assert.deepEqual(trace.events.map((event: { phase: string }) => event.phase), ["authorizing", "calling", "failed"]);
+    assert.ok(trace.elapsedMs >= 0);
+    await assert.rejects(call(["projects", pid, "documents", taskTraceKey(original.steps[4]!.taskInstanceId!)]), /unavailable/);
+    assert.match(failure.message, /\u670d\u52a1\u4e0d\u53ef\u7528/);
+    const diagnosticKey = taskFailureKey(original.steps[4]!.taskInstanceId!);
+    assert.equal(JSON.parse(runtime.documents.get(pid, "bidproposal", diagnosticKey)!.markdown).code, "PROVIDER_UNAVAILABLE");
+    await assert.rejects(call(["projects", pid, "documents", diagnosticKey]), /unavailable/);
+    const exported = await (await call(["host", "projects", pid, "export"])).text();
+    assert.doesNotMatch(exported, /runtime_auth_execution_failure|runtime_auth_execution_trace|synthetic-user-token/);
     assert.deepEqual([...extracted], [["batch-1", 1], ["batch-2", 1], ["batch-3", 1], ["batch-4", 1]]);
     const firstTasks = original.steps.slice(0, 4).map((step) => step.taskInstanceId);
     const firstOutputs = original.steps.slice(0, 4).map((step) => runtime.documents.get(pid, "bidproposal", step.resultDocument!)!.markdown);
@@ -109,8 +144,9 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
     if (mode === "suspended") {
       assert.equal((await command("pause")).status, 200);
       restored = true;
-      assert.equal((await command("resume")).status, 200);
-      await drive((value) => value.run.issues.some((issue: any) => issue.code === "TASK_SUSPENDED" && issue.state === "open"));
+      await assert.rejects(command("resume"), { code: "TENDER_RECOVERY_REQUIRED" });
+      state = await view();
+      assert.equal(state.run.state, "paused");
       issue = state.run.issues.find((issue: any) => issue.code === "TASK_SUSPENDED" && issue.state === "open");
     } else {
       await runtime.tender.advance(pid);
@@ -136,6 +172,8 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
     assert.equal(retried.status, 200, JSON.stringify(await retried.json()));
     await call(["projects", pid, "tender-execution", "decision"], "POST", decision);
     await drive((value) => value.run.state === "completed");
+    assert.equal(state.progress.files[0].analysis.completed, 12, "source verification must not replace the saved extraction count");
+    assert.equal(state.progress.files[0].analysis.total, 12);
     const final = runtime.jobs.get(pid, "bidproposal", original.id)!;
     assert.equal(final.state, "completed"); assert.equal(final.steps.filter((step) => step.state === "done").length, 12);
     assert.deepEqual(final.steps.slice(0, 4).map((step) => step.taskInstanceId), firstTasks);

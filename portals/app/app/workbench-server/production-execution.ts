@@ -100,6 +100,19 @@ export class ProductionWorkflows {
     }
     const host = run.phase === "analysis" ? this.service.tender : run.phase === "planning" ? this.service.planning : this.service.manuscript;
     const view = await host.view(pid);
+    if (run.phase === "analysis") {
+      const recovery = view.run?.issues?.find((issue: { state: string; type: string; choices?: string[] }) =>
+        issue.state === "open" && issue.type === "timeout" && issue.choices?.includes("retry-job")) ||
+        view.run?.issues?.find((issue: { state: string; type: string; choices?: string[] }) =>
+          issue.state === "open" && issue.type === "failure" && issue.choices?.includes("retry-job"));
+      if (recovery && action === "resume")
+        throw new WorkbenchError(409, "TENDER_RECOVERY_REQUIRED", "\u5f53\u524d\u89e3\u8bfb\u6279\u6b21\u5df2\u505c\u6b62\uff0c\u8bf7\u6838\u5bf9\u540e\u660e\u786e\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21");
+      if (recovery && action === "retry") {
+        await this.service.tender.command(pid, { requestId: randomUUID(), revision: view.revision, issueId: recovery.id,
+          choice: "retry-job", note: "Explicit production retry of unfinished analysis; preserve completed work" }, principal, "decision");
+        return;
+      }
+    }
     if (run.phase === "output") {
       if (action === "retry") { delete run.started.output; delete run.renderId; }
       return;
@@ -215,7 +228,8 @@ export class ProductionWorkflows {
           const view = await this.service.tender.view(pid);
           if (view.run?.state === "completed") return this.next(pid, run, "planning");
           if (!view.run || run.intent) await this.launch(pid, run, "start", principal);
-          else if (["waiting", "paused", "failed", "error"].includes(view.run.state)) this.wait(pid, run, "\u8bf7\u5904\u7406\u62db\u6807\u89e3\u8bfb\u5f85\u529e\u540e\u7ee7\u7eed", view.run.state === "error");
+          else if (["waiting", "paused", "failed", "error"].includes(view.run.state)) this.wait(pid, run, "\u8bf7\u5904\u7406\u62db\u6807\u89e3\u8bfb\u5f85\u529e\u540e\u7ee7\u7eed", view.run.state === "error" ||
+            view.run.issues.some((issue: { state: string; type: string }) => issue.state === "open" && ["failure", "timeout"].includes(issue.type)));
         } else if (run.phase === "planning") {
           const view = await this.service.planning.view(pid);
           if (view.run?.state === "completed" && view.plan.approved) return this.next(pid, run, "evidence");

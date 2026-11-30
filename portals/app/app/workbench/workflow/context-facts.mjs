@@ -1,10 +1,10 @@
-import { tenderProgress } from "./tender-progress.mjs";
+import { tenderProgress, tenderRequests } from "./tender-progress.mjs";
 /** Read saved stage models only. A missing model is not a zero-count result. */
 export function workflowContextFacts(section, session) {
   const data = session?.tender;
   const run = data?.run;
   const requests =
-    (run?.issues.filter((issue) => issue.state === "open").length || 0) +
+    tenderRequests(data).length +
     (session?.planning?.run?.state === "waiting" || session?.planning?.run?.pendingWrite ? 1 : 0) +
     (session?.manuscript?.writing?.reduce((n,c)=>n+(c.checkpoints?.length||0)+(c.reviewTaskId?1:0),0)||0) +
     (session?.manuscript?.run?.pendingCommand?1:0);

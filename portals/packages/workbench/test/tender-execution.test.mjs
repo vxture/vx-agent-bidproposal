@@ -124,6 +124,41 @@ test('human checkpoints and user pauses do not consume a batch timeout window',a
   assert.equal(Date.parse(state.run.batchWatch.deadlineAt)-Date.parse(state.run.batchWatch.unchangedSince),600000);
 });
 
+test('ordinary resume never bounces a settled failed batch into running or clears its failure',async()=>{
+  const f=await stalledFixture();f.job.state='error';f.activity.taskState='failed';f.activity.driver='idle';
+  let state=await drive(f,1);const issue=state.run.issues.find(i=>i.type==='failure'&&i.jobId===f.job.id&&i.state==='open');assert.ok(issue);
+  const before=f.docs.get(TENDER_EXECUTION).markdown,controls=[...f.controls];
+  await assert.rejects(f.create().command({requestId:id(),revision:state.revision,action:'resume'},actor),/\u91cd\u8bd5/);
+  assert.equal(f.docs.get(TENDER_EXECUTION).markdown,before);assert.deepEqual(f.controls,controls);
+});
+test('one explicit failed-batch retry clears duplicate incidents and continues a user-paused goal without replaying four results',async()=>{
+  const f=await stalledFixture();f.activity.taskState='suspended';f.activity.driver='idle';
+  let state=await drive(f,1);f.job.state='error';f.activity.taskState='cancelled';
+  state=await drive(f,1);
+  const failures=state.run.issues.filter(i=>i.type==='failure'&&i.jobId===f.job.id&&i.state==='open');assert.equal(failures.length,2);
+  await f.create().command({requestId:id(),revision:state.revision,action:'pause'},actor);state=await f.create().view();
+  const source={id:'source-check',type:'extraction',state:'open',choices:['acknowledge'],fileId:f.files[0].id};
+  const row=f.docs.get(TENDER_EXECUTION),saved=JSON.parse(row.markdown);saved.issues.push(source);row.markdown=JSON.stringify(saved);
+  state=await f.create().view();
+  const request={requestId:id(),revision:state.revision,issueId:failures.find(i=>i.code!=='TASK_SUSPENDED').id,choice:'retry-job',note:'User explicitly requested retry of the unfinished batch'};
+  await f.create().decide(request,actor);await f.create().decide(request,actor);state=await f.create().view();
+  assert.equal(state.run.state,'running');assert.equal(state.run.issues.filter(i=>i.type==='failure'&&i.jobId===f.job.id&&i.state==='open').length,0);
+  assert.equal(state.run.issues.find(i=>i.id==='source-check').state,'open');assert.equal(f.controls.filter(c=>c==='retry').length,1);
+  assert.equal(f.job.steps.filter(s=>s.state==='done').length,4);assert.equal(f.jobs.size,1);
+});
+test('opening a legacy paused failure exposes its real retry without writing or executing and the same revision can decide',async()=>{
+  const f=await stalledFixture();let state=await f.create().view();
+  await f.create().command({requestId:id(),revision:state.revision,action:'pause'},actor);
+  f.job.state='error';f.activity.taskState='cancelled';f.activity.driver='idle';
+  const before=f.docs.get(TENDER_EXECUTION).markdown,controls=[...f.controls];
+  state=await f.create().view();const again=await f.create().view();
+  const issue=state.run.issues.find(i=>i.type==='failure'&&i.jobId===f.job.id&&i.state==='open');assert.ok(issue);
+  assert.equal(state.run.state,'paused');assert.equal(state.revision,again.revision);assert.equal(issue.id,again.run.issues.find(i=>i.jobId===f.job.id).id);
+  assert.equal(f.docs.get(TENDER_EXECUTION).markdown,before);assert.deepEqual(f.controls,controls);
+  await f.create().decide({requestId:id(),revision:state.revision,issueId:issue.id,choice:'retry-job',note:'Explicit retry from observed job failure'},actor);
+  state=await f.create().view();assert.equal(state.run.state,'running');assert.equal(f.controls.filter(c=>c==='retry').length,1);
+});
+
 test('opening the goal is read-only; one authorization drives multiple source files without template contamination',async()=>{
   const f=fixture();assert.equal((await f.create().view()).run,null);assert.equal(f.jobs.size,0);assert.equal(f.docs.size,0);
   await start(f);const state=await drive(f);

@@ -29,7 +29,7 @@ export function workflowRuntime(versionId, { fetcher, review, configure, navigat
         : {
             ok: false,
             status: response.status,
-            error: { message: value.message || value.error?.message || "Request failed" },
+            error: { message: value.message || value.error?.message || "Request failed", code: value.code || value.error?.code },
           };
     },
     downloadUrl(path) {

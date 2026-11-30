@@ -525,12 +525,19 @@ test("F3 incremental interpretation reuses completed originals, preserves unrela
   fixture(async (s, pid) => {
     const path = ["projects", pid, "tender-execution"];
     async function start() {
-      const state = await (await call(s, path)).json();
-      await call(s, path, "POST", {
-        requestId: randomUUID(),
-        revision: state.revision,
-        action: "start",
-      });
+      const requestId = randomUUID();
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const state = await (await call(s, path)).json();
+        try {
+          await call(s, path, "POST", { requestId, revision: state.revision, action: "start" });
+          return;
+        } catch (error) {
+          // The background tick may win after GET. Exercise the normal refresh
+          // path with the same intent; stale-write rejection remains mandatory.
+          if (attempt === 2 || (error as { status?: number; code?: string }).status !== 409 ||
+              (error as { code?: string }).code !== "TENDER_COMMAND") throw error;
+        }
+      }
     }
     async function complete() {
       let state;

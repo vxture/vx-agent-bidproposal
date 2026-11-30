@@ -1,5 +1,15 @@
 # 70-workplan - Build plan and batch tracker
 
+Current2026-12-01: PR75 is merged and v0.3.23 is live at b7e249f4. Batch330s21
+and340s8 record protected deployment and actual Writer evidence. Earlier draft
+and v0.3.22 status paragraphs below are historical.
+
+Active follow-up: batch330s22 repairs generic-resume bounce, paused same-job
+recovery and duplicate incidents, removes the unused production intro card, and
+retains safe default-gateway failure diagnostics. No new release authorized.
+The live fifth-batch original cause remains unknown while browser access is
+unavailable; synthetic HTTP/Next tests are recovery evidence only.
+
 Owner authorized full production-chain verification/repair through real DOCX/PDF
 output and adds broken uploaded DOCX template preview. Batch340 records E1-E4;
 combine with PR75 for later release approval. The real existing goal stays paused.

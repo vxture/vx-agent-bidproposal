@@ -248,3 +248,84 @@ Startup must also respect an ordinary user-paused W2 goal. Before the generic
 recovery sweep, safely stop its linked interrupted/suspended tasks so a deployment
 cannot silently restart model usage. Preserve human checkpoints (not interrupted)
 and all outputs; the goal stays paused and explicit retry remains available.
+
+## Continuation and failed-batch recovery (2026-12-01)
+
+Owner reports the ordinary Continue button briefly enters running and returns
+to waiting after about three seconds at batch5/12. Investigation confirms the
+footer maps every nonrunning state to resume. Resume only unpauses nonterminal
+jobs and skips error jobs, so unresolved job failures immediately block again.
+It is not evidence of a new provider call or of the live fifth-batch root cause.
+
+Use one state-derived primary action in the footer and Xiaoyu: settled error or
+suspended current batch -> explicit retry of unfinished batch, settling timeout
+-> inspect/wait, human/source decision -> inspect request, intentional ordinary
+pause -> continue. Do not label failure recovery as Continue. Server-side generic
+resume must reject unresolved linked failures before changing state or unpausing
+anything. Retry uses the existing revision-bound decision endpoint and public
+same-job recovery; only the failed step changes. Deduplicate old suspended and
+failure incidents for that job after successful explicit retry, record actor and
+intent, retain source/material requests, and resume a previously paused goal only
+when that retry was explicitly submitted. Failure may incur AI usage; human
+source choices still require their reason. Operational retry does not require
+typing an invented business justification. No automatic paid replay.
+
+Owner also rejects the full-production introductory card at the top of the page.
+Do not render an unstarted goal card in either content or Xiaoyu. Keep the explicit
+whole-flow start in the existing action area when no child goal is active; show
+only actual active production progress, not repeated authorization instructions.
+Current W2 recovery takes precedence over advertising a second goal. No endpoint,
+storage schema, provider settings, credentials or original-file changes.
+
+Root-cause acceptance is separate from recovery acceptance. Persist each actual
+gateway failure's safe executionDiagnostic correlation in a private task-bound
+runtime_auth_execution_failure record before propagating it, using existing
+encrypted product-document storage. Read progress may expose only validated
+plane/code/status/request UUID and a local Chinese explanation, never raw error
+prose or source/token/URL fields. For old tasks, parse only the already-defined
+safe bracket marker or anchored Atlas symbolic-code prefix; unrecognized legacy
+errors remain unknown. Session expiry, entitlement/quota refusal, incomplete
+model output, transport timeout and source-validation problems must not all read
+as a provider outage. Historical original errors cannot be reconstructed from a
+cancelled state. No live root-cause claim without actual task evidence.
+
+The default server gateway owns this observation around both pinned-identity
+authorization and the actual turn resolver. Clear the previous diagnostic before
+each new turn so a recovered transient failure cannot be blamed for a later
+unrelated failure. A diagnostic-storage failure never replaces the execution
+error. Exercise this same composition with isolated identity/Atlas ports, rather
+than testing only an injected gateway that bypasses authorization and retention.
+
+The whole-production retry must use this same revision-bound child recovery when
+analysis has failed; a generic child retry cannot bypass the new failure guard.
+Only an explicit production retry chooses retry-job, preserving its actor and
+goal scope. Ordinary resume never replays it. Completed child goals do not hide
+the existing whole-production start action; paused/active children still block it.
+
+## Visible execution diagnostics (2026-12-01)
+
+Owner requests debugging information and a clear place to view it. Keep ordinary
+Chinese progress/error summaries in the main workspace. Xiaoyu detailed progress
+adds a collapsed Debug information entry with a copy action: current batch/task,
+actual runner state, last gateway turn ID, authorization/calling/returned/failed
+phase, start/phase-change timestamps, elapsed duration and safe failure correlation.
+Show an explicit no-record message for legacy tasks; do not invent their history.
+
+The same server executionGateway emits bounded structured lifecycle logs tagged
+bid-execution and records the latest turn in an encrypted private task document.
+Each turn has a new UUID; terminal events report the duration of that turn only.
+An in-flight read may calculate current elapsed duration, but diagnostics never
+change task activity timestamps, heartbeat, inactivity signature or timeout budget.
+Calling means the product entered its AI adapter, not that the remote provider
+acknowledged processing. Returned means a reply arrived, not business acceptance.
+Only fixed enums, IDs, timestamps and safe failure metadata are copied or exposed;
+never authorization data, URLs, source text, prompts or raw responses. Existing
+document/export protections apply. Diagnostic persistence is best-effort and cannot
+alter execution outcome; no new public route, credentials or deployment settings.
+
+Cancelled-batch local acceptance must verify a new fifth-step task completes while
+the old cancelled record and first four task/output identities remain unchanged.
+It also exposed progress selection confusing source-verification jobs with
+extraction jobs: both reference the same analysis manifest. Select extraction
+progress only from jobs containing analyze_tender_batch steps; verification keeps
+its own review job. Advancing review must not reset the saved extraction count.
