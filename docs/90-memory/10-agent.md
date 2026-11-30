@@ -1,5 +1,16 @@
 # Agent entry point
 
+W2 live-feedback correction2026-11-30: owner clicked the real V01 goal. Screenshot
+shows89 read units, an image/readability request and English stale-revision error.
+Fix prepared: same global Xiaoyu opens on goal commands; main/detail shared real
+phase/batch progress, readonly backend progress projection; stable no-change ticks;
+Chinese409 refresh with retained decision text; image flags allow readable text
+to proceed but remain explicit page-bound human requests. Empty text still blocks
+AI; material notes alone never resolve review.545 full tests, types, unsigned
+native reproducibility and actual Next DOM pass. Preview59503/review is synthetic.
+Not deployed; live stays v0.3.21. No live source/adoption change. Batch330s16 and
+design30 hold API/behavior changes. Owner wants one-step acceptance.
+
 Current acceptance2026-11-30: owner replaced the sample with a real tender PDF
 in project prj_7cf5e662ce53d3834fb5845d238cf5a3 (displayed Xi'an Qinbao phase4),
 and confirmed visual reading plus download. These are owner-confirmed, not agent

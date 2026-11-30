@@ -119,3 +119,33 @@ inherits its sidebar surface. Shared header geometry must not apply the global
 header's brand tint or sticky shadow. Global chrome and content cards retain
 their existing colors. The left navigation is an independent DS surface; do
 not extend a content-header divider across its top control band.
+
+## Execution feedback and recoverable source requests (2026-11-30)
+
+Registered before implementation after live V01 acceptance. Starting/resuming W2
+opens the existing global Xiaoyu panel immediately and shows submission feedback
+in the main content area before the response. Main content shows one prominent
+execution card with actual stage, current batch/file coverage and pending issues;
+Xiaoyu shows the same execution as a detailed stage/file flow. All counts derive
+from current saved jobs/readings; never invent an overall percent, ETA or model
+usage. Pending submission, running, paused, waiting, failed and disconnected
+states stay distinct. No new scheduler, assistant or global visibility override.
+
+GET/POST tender-execution responses add a read-only progress projection containing
+per-file reading state/units, extraction and verification job step counts/state,
+and relationship job counts/state. It omits task input, private identity and raw
+model context. Reads do not create/retry jobs or change execution revisions.
+
+Unchanged ticks must not rewrite execution state. A stale command refreshes the
+display with a Chinese recovery message while retaining the user's decision
+inputs; never replay a human decision automatically. English runtime diagnostics
+are mapped to actionable Chinese at the W2 boundary, with safe fallback copy.
+
+Readable PDF units continue through extraction even when some units contain
+images/sparse text. Such issues retain exact unit/page locations and Chinese
+reasons, remain explicit pending human review, and prevent final completeness
+until resolved. Truly missing readable content remains blocking. Existing saved
+extraction requests are enriched from their pinned reading when continued; no
+silent issue dismissal, source replacement, OCR invention or automatic human
+acknowledgment. Empty notes do not become fake confirmation; supplying a note
+about missing materials alone does not claim the issue is resolved.

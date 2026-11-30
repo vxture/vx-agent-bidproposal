@@ -92,6 +92,45 @@ test('missing original text remains a material request and never counts as compl
   const f=fixture({flags:['images-not-transcribed']});await start(f);const state=await drive(f);
   assert.equal(state.run.state,'waiting');assert.ok(state.run.issues.some(i=>i.type==='extraction'&&i.state==='open'));
 });
+
+test('readable text continues despite image flags, while exact source locations remain a real decision',async()=>{
+  const f=fixture({flags:['images-not-transcribed']});await start(f);let state=await drive(f);
+  const issue=state.run.issues.find(i=>i.type==='extraction'&&i.state==='open');
+  assert.equal(issue.blocking,false);assert.deepEqual(issue.affectedUnits[0].location,{page:1});
+  assert.ok(issue.choices.includes('acknowledge'));
+  assert.ok(f.jobs.size>0,'readable text must reach the bounded AI chain');
+  assert.ok(state.requirements.length>0);assert.equal(state.run.state,'waiting','image coverage is not silently certified');
+  const revision=state.revision;
+  await drive(f,3);state=await f.create().view();assert.equal(state.revision,revision,'unchanged waiting ticks do not invalidate a decision form');
+  await f.create().decide({requestId:id(),revision:state.revision,issueId:issue.id,choice:'materials',note:'No supplementary material is available yet'},actor);
+  state=await f.create().view();assert.equal(state.run.issues.find(i=>i.id===issue.id).state,'open','a material note never impersonates source review');
+  for(const pending of state.run.issues.filter(i=>i.type==='extraction'&&i.state==='open')){
+    state=await f.create().view();
+    await f.create().decide({requestId:id(),revision:state.revision,issueId:pending.id,choice:'acknowledge',note:'Reviewed the flagged original page and its image'},actor);
+  }
+  state=await drive(f);assert.equal(state.run.state,'completed');
+  assert.ok(state.run.issues.filter(i=>i.type==='extraction').every(i=>i.resolvedBy===actor.sub));
+});
+
+test('truly empty reading blocks AI and does not allow an acknowledgment shortcut',async()=>{
+  const f=fixture({flags:['sparse-text-needs-review']});for(const file of f.files)file.text='';
+  await start(f);const state=await drive(f);
+  const issues=state.run.issues.filter(i=>i.type==='extraction'&&i.state==='open');
+  assert.ok(issues.length);assert.ok(issues.every(i=>i.blocking&&!i.choices.includes('acknowledge')));
+  assert.equal(f.jobs.size,0);assert.equal(state.run.state,'waiting');
+  await assert.rejects(f.create().decide({requestId:id(),revision:state.revision,issueId:issues[0].id,choice:'acknowledge',note:'No supplementary information'},actor),/current decision/);
+});
+
+test('legacy image requests are enriched from the same pinned reading without resetting jobs or sources',async()=>{
+  const f=fixture({flags:['images-not-transcribed']});await start(f);await drive(f,2);
+  const saved=f.docs.get(TENDER_EXECUTION),run=JSON.parse(saved.markdown);
+  for(const issue of run.issues.filter(i=>i.type==='extraction')){delete issue.blocking;delete issue.affectedUnits;issue.choices=['materials','exclude'];}
+  saved.markdown=JSON.stringify(run);const readingIds=[...f.readings.keys()];
+  const state=await drive(f);
+  assert.deepEqual([...f.readings.keys()].slice(0,readingIds.length),readingIds);
+  assert.ok(state.run.issues.filter(i=>i.type==='extraction').every(i=>i.blocking===false&&i.affectedUnits.length));
+  assert.ok(state.requirements.length>0);assert.equal(state.run.state,'waiting');
+});
 test('structured fields round-trip with legacy rows and old clients cannot strip history',async()=>{
   const f=fixture();const legacy=new Requirements({request:f.ports.request});legacy.add({text:'Legacy requirement',quote:'Legacy source',location:'Page 1'});await legacy.save();
   const old=f.docs.get('bid_requirements').markdown;await start(f);const state=await drive(f);

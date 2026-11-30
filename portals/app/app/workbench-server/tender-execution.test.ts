@@ -32,6 +32,13 @@ test('actual runtime executes the W2 goal with one scoped context authorization 
     assert.equal(state.run.state,'completed',JSON.stringify(state.run));
     assert.equal(state.requirements.length,1);assert.equal(state.requirements[0].confirmed,true);
     assert.equal(service.jobs.list(pid,'bidproposal').length,3);
+    assert.equal(state.progress.files.length,1);
+    assert.equal(state.progress.files[0].analysis.completed,state.progress.files[0].analysis.total);
+    assert.equal(state.progress.files[0].verification.state,'completed');
+    assert.equal(state.progress.relationships.state,'completed');
+    const unchanged=await(await call(service,['projects',pid,'tender-execution'])).json();
+    assert.equal(unchanged.revision,state.revision,'progress reads must not rewrite execution');
+    assert.doesNotMatch(JSON.stringify(state.progress),/context|markdown|token|runtime_auth_/);
     assert.ok(service.jobs.list(pid,'bidproposal').every(job=>job.contextApproval));
     assert.doesNotMatch(JSON.stringify(state),/local-w2-session|runtime_auth_/);
     await assert.rejects(call(service,['projects',pid,'documents','bid_tender_execution'],'PUT',{markdown:'{}',revision:state.revision}),/owns/);

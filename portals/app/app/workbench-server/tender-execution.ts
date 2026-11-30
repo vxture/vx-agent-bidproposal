@@ -239,7 +239,33 @@ export class TenderWorkflows {
   }
   async view(pid: string) {
     await this.service.checkProject(pid);
-    return this.controller(pid).view();
+    return this.withProgress(pid, await this.controller(pid).view());
+  }
+  private withProgress(pid: string, value: Awaited<ReturnType<TenderExecution["view"]>>) {
+    const jobs = this.service.jobs.list(pid, PRODUCT);
+    const readings = this.service.readings.list(pid, PRODUCT);
+    const summarize = (job: (typeof jobs)[number] | undefined) => job ? {
+      state: job.state,
+      completed: job.steps.filter((step) => step.state === "done").length,
+      total: job.steps.length,
+    } : null;
+    return {
+      ...value,
+      progress: {
+        files: (value.run?.files || []).map((file: { id: string; readingId: string; analysisId: string; reviewId: string }) => {
+          const reading = readings.find((item) => item.id === file.readingId);
+          const analysis = jobs.filter((job) => job.sources.some((source) => source.id === "bid_analysis_manifest_" + file.analysisId))
+            .sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
+          return {
+            fileId: file.id,
+            reading: reading ? { state: reading.state, units: reading.units } : null,
+            analysis: summarize(analysis),
+            verification: summarize(jobs.find((job) => job.id === file.reviewId)),
+          };
+        }),
+        relationships: summarize(jobs.find((job) => job.id === value.run?.relationship?.id)),
+      },
+    };
   }
   async command(
     pid: string,
@@ -266,13 +292,16 @@ export class TenderWorkflows {
             : await controller.command(input, principal);
       this.put(pid, AUTH, JSON.stringify(principal), old?.revision || 0);
       this.schedule(pid, 100);
-      return result;
+      return this.withProgress(pid, result);
     } catch (error) {
       const e = error as WorkbenchError;
       throw new WorkbenchError(
         e.status || 400,
         e.code || "TENDER_COMMAND",
-        e.message,
+        e.status === 409
+          ? "\u5de5\u4f5c\u8fdb\u5ea6\u5df2\u66f4\u65b0\uff0c\u8bf7\u6838\u5bf9\u6700\u65b0\u72b6\u6001\u540e\u91cd\u65b0\u63d0\u4ea4"
+          : /[\u3400-\u9fff]/.test(e.message || "") ? e.message
+          : "\u672c\u6b21\u64cd\u4f5c\u672a\u5b8c\u6210\uff0c\u8bf7\u5237\u65b0\u5de5\u4f5c\u72b6\u6001\u540e\u91cd\u8bd5\uff1b\u5df2\u4fdd\u5b58\u5185\u5bb9\u4e0d\u53d8",
       );
     }
   }

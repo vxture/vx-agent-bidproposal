@@ -26,6 +26,8 @@ import {
   openOriginal,
 } from "../sources/source-reference";
 import { workflowContextFacts } from "./context-facts.mjs";
+import { TenderProgress } from "./tender-progress.jsx";
+import { extractionFlags, tenderMessage } from "./tender-progress.mjs";
 
 const words = {
   start: "\u5f00\u59cb\u81ea\u52a8\u5904\u7406",
@@ -137,13 +139,26 @@ function RequestCard({ issue, session }) {
         )
         .filter(Boolean)
     : [];
+  useEffect(() => {
+    if (!issue.choices.includes(choice)) setChoice(issue.choices[0] || "");
+  }, [issue.choices, choice]);
   return (
     <Card className="jadera-tender-request" data-issue={issue.id}>
       <div className="jadera-tender-request-heading">
         <Icon name="chat-circle-dots" size="sm" />
         <strong>{issue.title}</strong>
       </div>
-      <p>{issue.detail}</p>
+      <p>{issue.type === "failure" ? tenderMessage(issue.detail) : issue.detail}</p>
+      {issue.type === "extraction" ? (
+        <div className="jadera-tender-extraction-detail">
+          <p>{issue.blocking === false
+            ? "\u5df2\u8bfb\u53d6\u7684\u6b63\u6587\u53ef\u7ee7\u7eed\u89e3\u8bfb\u3002\u8bf7\u6838\u5bf9\u4ee5\u4e0b\u539f\u6587\u4f4d\u7f6e\uff0c\u4e0d\u662f\u8981\u6c42\u91cd\u65b0\u4e0a\u4f20\u6574\u4efd\u6587\u4ef6"
+            : "\u8bf7\u5148\u6838\u5bf9\u539f\u4ef6\u662f\u5426\u542b\u53ef\u8bfb\u6587\u5b57\uff0c\u53ef\u91cd\u65b0\u8bfb\u53d6\u6216\u8865\u5145\u5bf9\u5e94\u8d44\u6599\uff1b\u4ec5\u586b\u5199\u201c\u6682\u65e0\u8865\u5145\u201d\u4e0d\u4f1a\u6d88\u9664\u7f3a\u53e3"}</p>
+          {issue.affectedUnits?.length ? <ul>{issue.affectedUnits.map((unit) => <li key={unit.index}>{Number.isInteger(unit.location?.page)
+            ? <Button variant="ghost" onClick={() => openOriginal(versionId, { fileId: issue.fileId, page: unit.location.page })}>{"\u7b2c " + unit.location.page + " \u9875"}</Button>
+            : <span>{"\u539f\u6587\u5355\u5143 " + (unit.index + 1)}</span>}{"\uff1a" + (unit.flags || []).filter((flag) => extractionFlags[flag]).map((flag) => extractionFlags[flag]).join("\u3001")}</li>)}</ul> : null}
+        </div>
+      ) : null}
       {related.map((row) => (
         <div key={row.id}>
           <strong>{row.location}</strong>
@@ -179,9 +194,9 @@ function RequestCard({ issue, session }) {
         rows={2}
         maxLength={1600}
         onChange={(e) => setNote(e.target.value)}
-        placeholder={
-          "\u8bf7\u8bf4\u660e\u9009\u62e9\u4f9d\u636e\u6216\u8865\u5145\u7f3a\u5c11\u7684\u4fe1\u606f"
-        }
+        placeholder={issue.type === "extraction" && choice === "acknowledge"
+          ? "\u8bf7\u8bf4\u660e\u6838\u5bf9\u4e86\u54ea\u4e9b\u9875\uff0c\u56fe\u7247\u6216\u5f02\u5e38\u5185\u5bb9\u662f\u5426\u5f71\u54cd\u54cd\u5e94\u8981\u6c42"
+          : "\u8bf7\u8bf4\u660e\u9009\u62e9\u4f9d\u636e\u6216\u8865\u5145\u7f3a\u5c11\u7684\u4fe1\u606f"}
       />
       <div className="jadera-tender-controls">
         <Button
@@ -195,7 +210,7 @@ function RequestCard({ issue, session }) {
             })
           }
         >
-          {"\u63d0\u4ea4\u5e76\u7ee7\u7eed"}
+          {choice === "materials" ? "\u4fdd\u5b58\u8865\u5145\u8bf4\u660e" : "\u63d0\u4ea4\u5e76\u7ee7\u7eed"}
         </Button>
         {issue.configuration || choice === "materials" ? (
           <Button
@@ -227,11 +242,10 @@ export function TenderAssistant() {
           {"\u672c\u7248\u62db\u6807\u89e3\u8bfb\u4e0e\u9700\u6c42\u6574\u7406"}
         </strong>
       </div>
-      <p>
-        {run
-          ? label(run.state) + "\u00b7" + label(run.phase)
-          : "\u63d0\u4f9b\u8d44\u6599\u5e76\u4ea4\u7ed9\u6211\uff0c\u6211\u4f1a\u81ea\u52a8\u5b8c\u6210\u89e3\u8bfb\u4e0e\u9700\u6c42\u6574\u7406\u3002"}
-      </p>
+      <TenderProgress session={session} detailed />
+      {session.snapshot.error ? <p role="alert">{tenderMessage(session.snapshot.error)}</p> : null}
+      {session.snapshot.notice ? <p role="status">{session.snapshot.notice}</p> : null}
+      {!run ? <p>{"\u63d0\u4f9b\u8d44\u6599\u5e76\u4ea4\u7ed9\u6211\uff0c\u6211\u4f1a\u81ea\u52a8\u5b8c\u6210\u89e3\u8bfb\u4e0e\u9700\u6c42\u6574\u7406\u3002"}</p> : null}
       <TenderControls session={session} compact />
       {issues.length ? (
         <div className="jadera-tender-requests">
@@ -239,12 +253,6 @@ export function TenderAssistant() {
             <RequestCard key={issue.id} issue={issue} session={session} />
           ))}
         </div>
-      ) : run ? (
-        <p>
-          {run.state === "completed"
-            ? "\u9700\u6c42\u6210\u679c\u5df2\u4fdd\u5b58\uff0c\u53ef\u4ee5\u67e5\u770b\u4f9d\u636e\u6216\u7ee7\u7eed\u7f16\u5199\u89c4\u5212\u3002"
-            : "\u6211\u4f1a\u7ee7\u7eed\u63a8\u8fdb\uff0c\u53ea\u5728\u9700\u8981\u4fe1\u606f\u6216\u51b3\u7b56\u65f6\u8bf7\u4f60\u53c2\u4e0e\u3002"}
-        </p>
       ) : null}
     </section>
   );
@@ -361,6 +369,7 @@ export function TenderPage({ stage }) {
   const editing = current && session.requirementEdit?.id === current.id;
   return (
     <div className="jadera-tender-workspace" data-tender-stage={stage}>
+      <TenderProgress session={session} />
       {stage === "analysis" ? (
         <Card className="jadera-tender-surface">
           {files.length ? (
