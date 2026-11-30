@@ -39,7 +39,11 @@ export async function productionScenario(root: string, layout: ConstructorParame
     const pid = await productionSeed(service);
     const view = await service.run(access, () => service.production.view(pid));
     assert.equal(view.run, null); assert.equal(service.jobs.list(pid, "bidproposal").length, 0);
-    await productionCommand(service, pid, "start");
+    const start = { revision: 0, requestId: randomUUID(), action: "start" };
+    const first = await (await productionCall(service, ["projects", pid, "production-execution"], "POST", start)).json();
+    const replay = await (await productionCall(service, ["projects", pid, "production-execution"], "POST", start)).json();
+    assert.equal(replay.run.id, first.run.id);
+    await assert.rejects(service.run(access, () => service.production.command(pid, { revision: replay.revision, requestId: randomUUID(), action: "pause" }, { ...principal, sub: "another-member" })), { code: "PRODUCTION_OWNER" });
     const complete = await driveProduction(service, pid, (view) => view.run.state === "completed", 1800);
     assert.equal(complete.files.length, 2);
     assert.ok(complete.run!.approvals.length >= 2);

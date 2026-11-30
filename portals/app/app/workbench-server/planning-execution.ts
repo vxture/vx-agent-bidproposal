@@ -200,6 +200,12 @@ export class PlanningWorkflows {
     for (const project of await this.service.runtime.listProjects())
       if (this.document(project.id, PLANNING_EXECUTION)) this.schedule(project.id);
   }
+  async recoverStops() {
+    for (const project of await this.service.runtime.listProjects()) {
+      const row = this.document(project.id, PLANNING_EXECUTION), run = row && JSON.parse(row.markdown);
+      if (run?.state === "paused" && run.spec?.id) await this.service.tender.stopOwnedJobs(project.id, [run.spec.id], ["plan_outline"]);
+    }
+  }
   close() {
     this.closed = true;
     for (const timer of this.timers.values()) clearTimeout(timer);

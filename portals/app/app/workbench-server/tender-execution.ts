@@ -247,6 +247,16 @@ export class TenderWorkflows {
     };
   }
   /** Pause dispatch, then stop only the owning task; keep the job retryable. */
+  async stopOwnedJobs(pid: string, ids: string[], allowed: string[]) {
+    const tasks = await this.service.runtime.listTaskInstances(pid);
+    for (const id of new Set(ids)) {
+      const job = this.service.jobs.get(pid, PRODUCT, id);
+      if (!job || ["completed", "cancelled"].includes(job.state) || !job.steps.every((step) => allowed.includes(step.taskId))) continue;
+      const current = job.steps.find((step) => step.state !== "done"), task = tasks.find((task) => task.id === current?.taskInstanceId);
+      if (task && ["created", "selecting", "executing", "verifying", "finalizing", "suspended"].includes(task.state)) await this.stopForRetry(pid, id);
+      else if (!job.paused && job.state !== "error") await this.service.jobs.control(pid, PRODUCT, id, "pause");
+    }
+  }
   private async stopForRetry(pid: string, id: string) {
     let job = this.service.jobs.get(pid, PRODUCT, id);
     if (!job) throw new WorkbenchError(404, "JOB_NOT_FOUND", "Job unavailable");

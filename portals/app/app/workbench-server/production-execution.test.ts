@@ -12,7 +12,7 @@ test("One authorization reaches review and both downloads using real Harness che
   try {
     const result = await productionScenario(root, async () => ({ docx: Buffer.from("PK synthetic-docx"), pdf: Buffer.from("%PDF- synthetic-pdf"), pages: 3, engine: "synthetic-control-flow-only" }));
     assert.equal(result.files.docx!.toString(), "PK synthetic-docx");
-  } finally { rmSync(root, { recursive: true, force: true }); }
+  } finally { rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 test("Exact production intent is scoped; old paused goals cannot be upgraded", async () => {
   assert.equal(productionIntent("\u5f00\u59cb\u672c\u7248\u81ea\u52a8\u7f16\u5236\u5230\u6210\u679c"), "start");
@@ -28,7 +28,7 @@ test("Exact production intent is scoped; old paused goals cannot be upgraded", a
     await assert.rejects(productionCommand(service, pid, "start"), { code: "EXISTING_GOAL" });
     assert.equal((await service.tender.view(pid)).run.state, "paused");
     await assert.rejects(productionCall(service, ["projects", pid, "documents", "bid_production_execution"], "PUT", { revision: 0, markdown: "{}" }), { code: "PRODUCTION_OWNED" });
-  } finally { service.close(); rmSync(root, { recursive: true, force: true }); }
+  } finally { service.close(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 test("Pause at a real checkpoint survives restart without paid work; explicit resume completes saved tasks", async () => {
   const root = mkdtempSync(join(tmpdir(), "bid-production-pause-"));
@@ -51,7 +51,7 @@ test("Pause at a real checkpoint survives restart without paid work; explicit re
     assert.equal(done.run!.state, "completed");
     const finalTasks = (await service.runtime.listTaskInstances(pid)).map((task) => task.id);
     assert.ok(tasks.every((id) => finalTasks.includes(id)), "Saved task identities remain available after continuation");
-  } finally { service.close(); rmSync(root, { recursive: true, force: true }); }
+  } finally { service.close(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 test("Missing enterprise evidence waits honestly and never starts writing", async () => {
   const root = mkdtempSync(join(tmpdir(), "bid-production-gap-"));
@@ -67,7 +67,7 @@ test("Missing enterprise evidence waits honestly and never starts writing", asyn
     assert.equal(held.run!.phase, "evidence");
     assert.ok(!service.jobs.list(pid, "bidproposal").some((job) => job.steps.some((step) => step.taskId === "write_chapter")));
     assert.deepEqual(held.files, []);
-  } finally { service.close(); rmSync(root, { recursive: true, force: true }); }
+  } finally { service.close(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 test("Failed independent chapter verification remains a human decision and produces no output", async () => {
   const root = mkdtempSync(join(tmpdir(), "bid-production-verification-"));
@@ -81,7 +81,7 @@ test("Failed independent chapter verification remains a human decision and produ
     assert.ok(task.verification.some((rule) => rule.status !== "passed" && rule.kind !== "human"));
     assert.ok(!held.run!.approvals.includes(task.id));
     assert.equal(service.renders.list(pid, "bidproposal").length, 0);
-  } finally { service.close(); rmSync(root, { recursive: true, force: true }); }
+  } finally { service.close(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 test("Quality-only review finding is revised and independently rechecked within the same goal", async () => {
   const root = mkdtempSync(join(tmpdir(), "bid-production-revise-"));
@@ -98,7 +98,7 @@ test("Quality-only review finding is revised and independently rechecked within 
     assert.equal(done.run!.revisionRounds, 1);
     assert.ok(service.jobs.list(pid, "bidproposal").filter((job) => job.steps.some((step) => step.taskId === "review_chapter")).length >= 2);
     assert.ok(!service.documents.get(pid, "bidproposal", "bid_draft")!.markdown.includes("NEEDS_REVISION"));
-  } finally { service.close(); rmSync(root, { recursive: true, force: true }); }
+  } finally { service.close(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 test("A suspended writing task stops actual execution, survives restart, then retries only its unfinished section", async () => {
   const root = mkdtempSync(join(tmpdir(), "bid-production-suspend-"));
@@ -123,5 +123,5 @@ test("A suspended writing task stops actual execution, survives restart, then re
     await driveProduction(service, pid);
     assert.deepEqual(retained, service.jobs.list(pid, "bidproposal").filter((job) => retained.some(([id]) => id === job.id)).map((job) => [job.id, job.steps.map((step) => step.taskInstanceId)]));
     assert.equal(service.jobs.get(pid, "bidproposal", writing.id)!.steps[0]!.previousTasks?.length, 1);
-  } finally { service.close(); rmSync(root, { recursive: true, force: true }); }
+  } finally { service.close(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
