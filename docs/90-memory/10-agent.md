@@ -1,5 +1,37 @@
 # Agent entry point
 
+Current2026-12-01: PR76 is MERGED, v0.3.24 LIVE at5ed0c53f. Exact-main five
+checks/Sonar passed with591 tests(438app+146models+7desktop), actual
+Writer downloads/previews and final-image7 Writer checks. Protected deploy
+46484670336 / deployment8174768107 succeeded at02:35:16 Asia/Shanghai. Digest
+6c9195982df929ab209188a6f74f6c00afe5d4e286ad77bf14a0943b9945ce63; DB/Redis
+Running, app only recreated,29 public checks pass. Release notes are authoritative:
+https://github.com/vxture/vx-agent-bidproposal/releases/tag/v0.3.24 . Older
+PR76-unreleased statements below are historical. Local reviewed content was
+synced via Git Data API after git HTTPS timeout; blobs/trees verified identical,
+original local commits preserved. Exact remote PR heada1b1a6e and squash tree
+match. Feature branch removed after merge, fetch-prune later timed out.
+
+Active diagnosis branch codex/atlas-timeout-diagnosis from exact origin/main:
+owner supplied actual fifth ti_5e6270d941134646b71408460836c389; new execution
+exists. Turn bf681665 began02:38:43, f8741c2f began02:40:14 and failed02:41:45
+after90.1s CALL_TIMEOUT. Owner says automatic stop, not user pause. This proves
+client timeout and a real restart, not upstream cause/permission denial.90s
+Atlas bound vs10s token-exchange makes Atlas wait/body most consistent. Actual
+stop rule remains unknown without audit; don't infer cancellation reason from
+the old cancelled state. SSH read of worker02 logs still times out; no bypass.
+
+Design30 and batch330s26 register: finer token-exchange/request/response phases,
+actual HTTP/request UUID retained on timeout, safe stop-cause record, and task
+inspection event separate from verification review.90/10s limits/retries and
+existing stop semantics unchanged. No new release authorized for this follow-up.
+Local full600(447app+146models+7desktop) passed before final tiny abort-code/type
+correction; final23 focused and workspace types now pass, CI still required.
+Optional JS inspectTask callback initially inferred undefined; accurate JSDoc
+fixed it without any/check suppression. Actual Next DOM opens task
+history with ID, emits zero verification review events, no misleading red alert,
+and recovery still reaches confirmed requirements. Local upstream is synthetic.
+
 Release authorization2026-12-01: owner says continue publication after local
 cancelled-fifth restart acceptance. PR76 may merge/release v0.3.24 after exact
 head/main five checks, Sonar, real Writer image checks and existing production

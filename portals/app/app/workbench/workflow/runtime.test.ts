@@ -44,3 +44,12 @@ test("direct adapter uses product cookie transport and revision errors without w
   assert.throws(() => runtime.downloadUrl("https://foreign.example/file"));
   assert.throws(() => workflowRuntime("foreign", { fetcher: fetch, review() {}, configure() {} }));
 });
+
+test("task inspection and business review retain different callbacks", () => {
+  const seen: string[] = [];
+  const runtime = workflowRuntime("00000000-0000-4000-a000-000000000777", { fetcher: fetch,
+    review: (id: string) => seen.push("review:" + id), inspectTask: (id: string) => seen.push("inspect:" + id), configure() {},
+  });
+  runtime.inspectTask!("running-task"); runtime.review("pending-checkpoint");
+  assert.deepEqual(seen, ["inspect:running-task", "review:pending-checkpoint"]);
+});

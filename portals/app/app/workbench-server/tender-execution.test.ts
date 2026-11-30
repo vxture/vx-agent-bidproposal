@@ -90,6 +90,7 @@ for(const recovery of ['timeout','manual-pause'])test(`a suspended Harness task 
     await service.tender.advance(pid);
     state=await(await call(service,['projects',pid,'tender-execution'])).json();
     assert.equal(state.run.state,'paused');assert.equal(state.progress.files[0].analysis.current.taskState,'cancelled');
+    assert.equal(state.progress.files[0].analysis.current.stop.reason,recovery==='timeout'?'inactivity_timeout':'startup_paused');
     if(recovery==='timeout')assert.equal(state.run.issues.find((i:{id:string})=>i.id==='interrupted-timeout-stop').stopRequested,true);
     assert.equal(calls,count,'startup honours durable timeout cancellation before task recovery can call the model');
     assert.equal(service.jobs.list(pid,'bidproposal').length,1);

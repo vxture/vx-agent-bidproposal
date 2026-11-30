@@ -14,7 +14,7 @@ import { executionGateway } from "./execution-gateway";
 import { authorizeExecution } from "./identity";
 import { toAuthUser } from "../auth/lib/claims";
 import { taskFailureKey } from "./execution-failure";
-import { taskTraceKey } from "./execution-trace";
+import { taskTraceKey, taskStopKey } from "./execution-trace";
 import { dispatch } from "./dispatch";
 import type { BidRuntime } from "./service";
 
@@ -128,7 +128,8 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
     const failure = state.progress.files[0].analysis.current.failure;
     assert.equal(failure.code, "PROVIDER_UNAVAILABLE"); assert.equal(failure.status, 503);
     const trace = state.progress.files[0].analysis.current.trace;
-    assert.equal(trace.phase, "failed"); assert.deepEqual(trace.events.map((event: { phase: string }) => event.phase), ["authorizing", "calling", "failed"]);
+    assert.equal(trace.phase, "failed"); assert.deepEqual(trace.events.map((event: { phase: string }) => event.phase), ["authorizing", "calling", "exchanging", "requesting", "receiving", "failed"]);
+    assert.ok(trace.requestId); assert.equal(trace.httpStatus, 503);
     assert.ok(trace.elapsedMs >= 0);
     await assert.rejects(call(["projects", pid, "documents", taskTraceKey(original.steps[4]!.taskInstanceId!)]), /unavailable/);
     assert.match(failure.message, /\u670d\u52a1\u4e0d\u53ef\u7528/);
@@ -170,6 +171,9 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
     const decision = { requestId: randomUUID(), revision: state.revision, issueId: issue.id, choice: "retry-job", note: "Explicitly retry the unfinished batch after upstream recovery" };
     const retried = await call(["projects", pid, "tender-execution", "decision"], "POST", decision);
     assert.equal(retried.status, 200, JSON.stringify(await retried.json()));
+    const stopKey = taskStopKey(original.steps[4]!.taskInstanceId!);
+    assert.equal(JSON.parse(runtime.documents.get(pid, "bidproposal", stopKey)!.markdown).reason, mode === "timeout" ? "inactivity_timeout" : "explicit_retry");
+    await assert.rejects(call(["projects", pid, "documents", stopKey]), /unavailable/);
     await call(["projects", pid, "tender-execution", "decision"], "POST", decision);
     await drive((value) => value.run.state === "completed");
     assert.equal(state.progress.files[0].analysis.completed, 12, "source verification must not replace the saved extraction count");

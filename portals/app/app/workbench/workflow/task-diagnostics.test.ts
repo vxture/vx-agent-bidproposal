@@ -17,3 +17,14 @@ test("collapsed task diagnostics copy explicit correlation and Chinese stages wi
   assert.match(html, /\u590d\u5236\u8c03\u8bd5\u4fe1\u606f/);
   assert.match(taskDebugText({ batch: 5, taskInstanceId: "old-task" }), /\u5c1a\u65e0\u53ef\u7528/);
 });
+
+test("copied diagnostics distinguish the transport boundary and recorded automatic stop from permission denial", () => {
+  const requestId = "12345678-1234-4234-8234-123456789abc";
+  const text = taskDebugText({ batch: 5, taskInstanceId: "ti-stopped", taskState: "cancelled", driver: "idle",
+    trace: { id: requestId, phase: "failed", startedAt: "2026-12-01T01:00:00.000Z", updatedAt: "2026-12-01T01:01:30.000Z", elapsedMs: 90000, requestId, events: [{ phase: "exchanging", at: "2026-12-01T01:00:00.000Z" }, { phase: "requesting", at: "2026-12-01T01:00:00.010Z" }] },
+    failure: { code: "CALL_TIMEOUT", requestId }, stop: { reason: "inactivity_timeout", at: "2026-12-01T01:11:30.000Z" },
+  });
+  assert.match(text, /Atlas \u8bf7\u6c42\u7f16\u53f7/); assert.match(text, /\u6362\u53d6 AI \u670d\u52a1\u4ee4\u724c/);
+  assert.match(text, /\u7b49\u5f85 Atlas \u54cd\u5e94/); assert.match(text, /\u81ea\u52a8\u505c\u6b62/);
+  assert.doesNotMatch(text, /\u7528\u6237\u53d6\u6d88|HTTP\uff1a403/);
+});

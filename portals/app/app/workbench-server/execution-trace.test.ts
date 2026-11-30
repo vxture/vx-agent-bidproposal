@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { safeExecutionTrace, taskTraceKey, type ExecutionTrace } from "./execution-trace";
+import { safeExecutionTrace, safeTaskStop, taskTraceKey, type ExecutionTrace } from "./execution-trace";
 import { tenderTaskProgress, type TaskActivity } from "./tender-task-progress";
 import type { BackgroundJob } from "@vxture/ruyin-node-runtime";
 
@@ -14,8 +14,18 @@ test("trace projection is read-only, whitelists fields and distinguishes waiting
   assert.equal(JSON.stringify(raw), before); assert.doesNotMatch(JSON.stringify(current), /private|source|token|https/);
   assert.equal(safeExecutionTrace({ ...sample, phase: "failed", elapsedMs: 7000 }, at + 12000)!.elapsedMs, 7000);
   assert.ok(taskTraceKey("ti_" + "a".repeat(32)).length <= 80);
+  const transport = safeExecutionTrace({ ...sample, phase: "requesting", requestId: sample.id, httpStatus: 403, transportAttempt: 2 })!;
+  assert.equal(transport.requestId, sample.id); assert.equal(transport.httpStatus, 403); assert.equal(transport.transportAttempt, 2);
+  const invalidFields = safeExecutionTrace({ ...sample, requestId: "private token", httpStatus: 999, transportAttempt: 3 })!;
+  assert.equal(invalidFields.requestId, undefined); assert.equal(invalidFields.httpStatus, undefined); assert.equal(invalidFields.transportAttempt, undefined);
   for (const invalid of [null, { ...sample, id: "secret" }, { ...sample, phase: "unknown" }, { ...sample, startedAt: "bad" }, { ...sample, elapsedMs: -1 }, { ...sample, updatedAt: "2026-11-01T01:00:00.000Z" }])
     assert.equal(safeExecutionTrace(invalid), undefined);
+});
+
+test("recorded automatic stops remain distinct from user actions and never infer missing history", () => {
+  assert.deepEqual(safeTaskStop({ reason: "inactivity_timeout", at: start, token: "private" }), { reason: "inactivity_timeout", at: start });
+  assert.deepEqual(safeTaskStop({ reason: "user_cancel", at: start }), { reason: "user_cancel", at: start });
+  assert.equal(safeTaskStop(undefined), undefined); assert.equal(safeTaskStop({ reason: "guess", at: start }), undefined);
 });
 
 test("diagnostic projection never mutates actual task timestamps", () => {

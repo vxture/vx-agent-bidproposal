@@ -16,6 +16,7 @@ import { WritingWorkspaceSession } from "./session.mjs";
 import { usePathname, useRouter } from "next/navigation";
 import { writingPath } from './routes';
 import { retainDraftOnHistoryNavigation } from "./history-guard.mjs";
+import { inspectTask } from "./task-inspection.mjs";
 const Context = createContext(
   /** @type {{session:WritingWorkspaceSession,snapshot:ReturnType<WritingWorkspaceSession['getSnapshot']>,ready:boolean,failure:string,rootId:string,versionId:string,retry:()=>void}|null} */ (
     null
@@ -38,6 +39,7 @@ export function WritingWorkspaceProvider({
       new WritingWorkspaceSession(
         workflowRuntime(versionId, {
           fetcher,
+          inspectTask(taskInstanceId) { inspectTask(window, versionId, taskInstanceId); },
           review(taskInstanceId) {
             window.dispatchEvent(
               new CustomEvent(PRODUCT_REVIEW_EVENT, {

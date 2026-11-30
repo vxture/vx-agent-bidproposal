@@ -1,4 +1,5 @@
 import { fetchChatCompletion, getAtlasClientConfig } from "../chat/atlas-client";
+import type { AtlasCallObserver } from "../chat/atlas-client";
 import { isRecord, type AtlasMessage, type AtlasReasoning, type AtlasTool } from "../chat/atlas-types";
 import { isDeployedStage } from "../lib/deploy-stage";
 import type { CapabilityCaller } from "./caller";
@@ -183,7 +184,7 @@ export function composeMessages(req: TurnRequest, capability: string): AtlasMess
 }
 
 export interface TurnResolver {
-  turn(req: TurnRequest, capability: string, caller: CapabilityCaller): Promise<CapabilityTurn>;
+  turn(req: TurnRequest, capability: string, caller: CapabilityCaller, observe?: AtlasCallObserver): Promise<CapabilityTurn>;
   readonly mode: "atlas" | "mock";
 }
 
@@ -206,7 +207,7 @@ export class MockTurnResolver implements TurnResolver {
 export class AtlasTurnResolver implements TurnResolver {
   readonly mode = "atlas" as const;
   constructor(private readonly cfg: { baseUrl: string; endpointCode?: string }) {}
-  async turn(req: TurnRequest, capability: string, caller: CapabilityCaller): Promise<CapabilityTurn> {
+  async turn(req: TurnRequest, capability: string, caller: CapabilityCaller, observe?: AtlasCallObserver): Promise<CapabilityTurn> {
     const verification = capability.startsWith("verify:");
     const messages = verification ? composeMessages({ ...req, messages: [], tools: [], skills: [] }, capability) : composeMessages(req, capability);
     if (verification) {
@@ -220,6 +221,7 @@ export class AtlasTurnResolver implements TurnResolver {
         parameters: t.parameters ?? { type: "object", properties: {} } }));
     const reply = await fetchChatCompletion(this.cfg, caller.mint, messages, {
       taskId: req.taskId,
+      observe,
       tools,
       // Reasoning models may accept auto tool selection but reject required.
       // Only a typed tool result below becomes a verdict; prose stays unverified.

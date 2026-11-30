@@ -2,7 +2,8 @@
 import React, { useState } from "react";
 import { Button } from "@vxture/design-system";
 
-const phases = { authorizing: "\u6838\u5bf9\u767b\u5f55\u4e0e\u6743\u9650", calling: "\u7b49\u5f85 AI \u8c03\u7528\u8fd4\u56de", returned: "AI \u8c03\u7528\u5df2\u8fd4\u56de", failed: "\u8c03\u7528\u5931\u8d25" };
+const phases = { authorizing: "\u6838\u5bf9\u767b\u5f55\u4e0e\u6743\u9650", calling: "\u51c6\u5907 AI \u8c03\u7528", exchanging: "\u6362\u53d6 AI \u670d\u52a1\u4ee4\u724c", requesting: "\u7b49\u5f85 Atlas \u54cd\u5e94", receiving: "\u8bfb\u53d6 Atlas \u54cd\u5e94\u5185\u5bb9", returned: "AI \u8c03\u7528\u5df2\u8fd4\u56de", failed: "\u8c03\u7528\u5931\u8d25" };
+const stops = { inactivity_timeout: "\u6279\u6b21\u65e0\u8fdb\u5c55\u81ea\u52a8\u505c\u6b62", explicit_retry: "\u660e\u786e\u91cd\u8bd5\u524d\u505c\u6b62\u65e7\u4efb\u52a1", startup_paused: "\u91cd\u542f\u65f6\u4fdd\u6301\u539f\u6682\u505c", production_failure: "\u81ea\u52a8\u7f16\u5236\u6545\u969c\u6536\u5c3e", production_pause: "\u81ea\u52a8\u7f16\u5236\u6682\u505c", production_cancel: "\u81ea\u52a8\u7f16\u5236\u53d6\u6d88", user_cancel: "\u7528\u6237\u53d6\u6d88" };
 const states = { not_started: "\u672a\u5f00\u59cb", created: "\u5f85\u542f\u52a8", selecting: "\u51c6\u5907\u4e2d", executing: "\u6267\u884c\u4e2d", verifying: "\u6838\u9a8c\u4e2d", finalizing: "\u4fdd\u5b58\u4e2d", waiting_human: "\u7b49\u5f85\u786e\u8ba4", suspended: "\u5df2\u6302\u8d77", failed: "\u6267\u884c\u5931\u8d25", cancelled: "\u5df2\u53d6\u6d88", completed: "\u5df2\u5b8c\u6210" };
 const drivers = { running: "\u8fd0\u884c\u4e2d", queued: "\u6392\u961f", idle: "\u7a7a\u95f2", unknown: "\u672a\u8bb0\u5f55" };
 const time = (value) => new Date(value).toLocaleString("zh-CN", { hour12: false });
@@ -23,12 +24,16 @@ export function taskDebugText(current) {
       "\u9636\u6bb5\u66f4\u65b0\uff1a" + time(trace.updatedAt),
       "\u672c\u6b21\u8017\u65f6\uff1a" + (trace.elapsedMs / 1000).toFixed(1) + " \u79d2");
     for (const event of trace.events) lines.push(time(event.at) + "  " + phases[event.phase]);
+    if (trace.requestId) lines.push("Atlas \u8bf7\u6c42\u7f16\u53f7\uff1a" + trace.requestId);
+    if (trace.httpStatus) lines.push("Atlas HTTP\uff1a" + trace.httpStatus);
+    if (trace.transportAttempt) lines.push("\u4f20\u8f93\u6b21\u6570\uff1a" + trace.transportAttempt);
   } else lines.push("\u8be5\u4efb\u52a1\u5c1a\u65e0\u53ef\u7528\u7684\u8c03\u7528\u8c03\u8bd5\u8bb0\u5f55");
   if (current.failure) {
     lines.push("\u9519\u8bef\u4ee3\u7801\uff1a" + current.failure.code);
     if (current.failure.status) lines.push("HTTP\uff1a" + current.failure.status);
     if (current.failure.requestId) lines.push("\u8bf7\u6c42\u7f16\u53f7\uff1a" + current.failure.requestId);
   }
+  if (current.stop) lines.push("\u505c\u6b62\u539f\u56e0\uff1a" + stops[current.stop.reason], "\u505c\u6b62\u65f6\u95f4\uff1a" + time(current.stop.at));
   return lines.join("\n");
 }
 

@@ -68,7 +68,7 @@ import { getTurnResolver, validateTurnRequest } from "../capability/turn";
 import { getBidPlanPolicy } from "../entitlement/bid-plan-policy";
 import type { Entitlement } from "../entitlement/types";
 import { taskFailureKey } from "./execution-failure";
-import { taskTraceKey } from "./execution-trace";
+import { taskTraceKey, taskStopKey, type TaskStopReason } from "./execution-trace";
 import { executionGateway } from "./execution-gateway";
 import { StorageAccounting } from "./storage-accounting";
 import { AssistantSessions } from "./assistant";
@@ -1665,6 +1665,16 @@ export class BidRuntime {
       JSON.stringify(principal),
       saved.revision,
     );
+  }
+  /** Record the requested stop cause; the existing runner still owns safe cancellation. */
+  async stopTask(id: string, taskId: string, reason: TaskStopReason) {
+    try {
+      const key = taskStopKey(taskId), previous = this.documents.get(id, "bidproposal", key);
+      const stop = { reason, at: new Date().toISOString() };
+      this.documents.put(id, "bidproposal", key, JSON.stringify(stop), previous?.revision || 0);
+      console.info("[bid-task-stop]", JSON.stringify({ taskId, ...stop }));
+    } catch { /* Observation never prevents the requested safe stop. */ }
+    return this.tasks.cancel(id, taskId);
   }
   scope() {
     return this.library.scope(this.workspaceId, "bidproposal");
