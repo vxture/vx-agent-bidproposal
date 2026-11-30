@@ -4,7 +4,6 @@ import {
   Button,
   Badge,
   Icon,
-  Checkbox,
   Field,
   FieldLabel,
   Input,
@@ -17,6 +16,8 @@ import type {
   TenderSourcesView,
   SourceRole,
 } from "@bidproposal/shared/tender-sources";
+import { ProposalSectionHeading } from "@bidproposal/shared/presentation";
+import { SourceFiles } from "./source-files";
 import { SourceReader, sourceReaderPath } from "./source-reader";
 import { SOURCE_OPEN } from "./source-reference";
 import { productFetch } from "../product-fetch";
@@ -146,66 +147,69 @@ export function SourceLibrary({
     );
   return (
     <section
-      className={"jadera-source-library " + (compact ? "compact" : "")}
+      className={
+        "jadera-source-library jadera-overview-section " +
+        (compact ? "compact" : "")
+      }
       data-source-library
     >
-      <header className="jadera-source-heading">
-        <h2 className="text-heading-2 font-brand">
-          {"\u62db\u6807\u6587\u4ef6"}
-        </h2>
-        <div className="flex gap-sm">
-          {configurationHref ? (
-            <Button type="button" size="xl" variant="secondary" asChild>
-              <a href={configurationHref}>{"\u7ba1\u7406\u8d44\u6599"}</a>
-            </Button>
-          ) : null}
-          {data?.locked ? (
-            <Badge variant="secondary">
-              {"\u4e3b\u6587\u4ef6\u5df2\u9501\u5b9a"}
-            </Badge>
-          ) : null}
-          {manage ? (
-            <>
+      <ProposalSectionHeading
+        title={"\u62db\u6807\u6587\u4ef6"}
+        action={
+          <div className="flex items-center gap-sm">
+            {configurationHref ? (
+              <Button type="button" size="xl" variant="secondary" asChild>
+                <a href={configurationHref}>{"\u7ba1\u7406\u8d44\u6599"}</a>
+              </Button>
+            ) : null}
+            {data?.locked ? (
+              <Badge variant="secondary">
+                {"\u4e3b\u6587\u4ef6\u5df2\u9501\u5b9a"}
+              </Badge>
+            ) : null}
+            {manage ? (
+              <>
+                <Button
+                  type="button"
+                  size="xl"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setQualifying(undefined);
+                    setRole("attachment");
+                    setUpload(true);
+                    setEditing(false);
+                  }}
+                >
+                  {"\u8865\u5145\u6750\u6599"}
+                </Button>
+                <Button
+                  type="button"
+                  size="xl"
+                  disabled={
+                    busy || !data || data.frozen || !!data.conflicts.length
+                  }
+                  onClick={() => {
+                    setEditing((v) => !v);
+                    setUpload(false);
+                  }}
+                >
+                  {"\u672c\u7248\u91c7\u7528"}
+                </Button>
+              </>
+            ) : (
               <Button
                 type="button"
                 size="xl"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => {
-                  setQualifying(undefined);
-                  setRole("attachment");
-                  setUpload(true);
-                  setEditing(false);
-                }}
+                variant="ghost"
+                onClick={() => void load()}
               >
-                {"\u8865\u5145\u6750\u6599"}
+                {"\u5237\u65b0"}
               </Button>
-              <Button
-                type="button"
-                size="xl"
-                disabled={
-                  busy || !data || data.frozen || !!data.conflicts.length
-                }
-                onClick={() => {
-                  setEditing((v) => !v);
-                  setUpload(false);
-                }}
-              >
-                {"\u672c\u7248\u91c7\u7528"}
-              </Button>
-            </>
-          ) : (
-            <Button
-              type="button"
-              size="xl"
-              variant="ghost"
-              onClick={() => void load()}
-            >
-              {"\u5237\u65b0"}
-            </Button>
-          )}
-        </div>
-      </header>
+            )}
+          </div>
+        }
+      />
       {error ? <p role="alert">{error}</p> : null}
       {data?.conflicts.map((c, i) => (
         <p role="alert" key={i}>
@@ -233,107 +237,56 @@ export function SourceLibrary({
       ) : data && !data.items.length ? (
         <p>{"\u5c1a\u65e0\u53ef\u6d4f\u89c8\u7684\u62db\u6807\u539f\u4ef6"}</p>
       ) : null}
-      <ul className="jadera-source-list">
-        {data?.items
-          .filter((s) => history || !s.historical)
-          .sort(
-            (a, b) =>
-              Number(b.id === data.mainSourceId) -
-                Number(a.id === data.mainSourceId) ||
-              Number(!!a.historical) - Number(!!b.historical),
-          )
-          .map((source) => (
-            <li key={source.id} data-history={source.historical || undefined}>
-              {editing ? (
-                <Checkbox
-                  aria-label={source.name}
-                  checked={ids.includes(source.id)}
-                  disabled={source.role === "tender" || busy}
-                  onCheckedChange={(checked) => {
-                    setImpact(undefined);
-                    setIds((old) =>
-                      checked
-                        ? [...old, source.id]
-                        : old.filter((id) => id !== source.id),
-                    );
-                  }}
-                />
-              ) : (
-                <Icon name="file-text" size="sm" />
-              )}
-              <div className="jadera-source-identity">
-                {configurationHref ? (
-                  <a
-                    href={sourceReaderPath(pid, source.id)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {source.name}
-                  </a>
-                ) : (
-                  <button type="button" onClick={() => setReader(source.id)}>
-                    {source.name}
-                  </button>
-                )}
-                <small>
-                  {labels[source.role]}
-                  {" \u00b7 "}
-                  {source.historical
-                    ? "\u5386\u53f2\u539f\u4ef6"
-                    : data.adoption.sourceIds.includes(source.id)
-                      ? "\u672c\u7248\u5df2\u91c7\u7528"
-                      : "\u672c\u7248\u672a\u91c7\u7528"}
-                  {!compact
-                    ? " \u00b7 " + (source.bytes / 1024).toFixed(1) + " KB"
-                    : ""}
-                </small>
-                {!compact ? (
-                  <small>
-                    {source.adoptedBy.length + " \u7248\u91c7\u7528"}
-                  </small>
-                ) : null}
-                {source.source && !compact ? (
-                  <small>
-                    {source.source}
-                    {source.publishedAt ? " \u00b7 " + source.publishedAt : ""}
-                  </small>
-                ) : null}
-              </div>
-              {manage ? (
-                <Button
-                  type="button"
-                  size="xl"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => {
-                    const q = source.qualifications?.at(-1) || source;
-                    setQualifying(source.id);
-                    setRole(source.role);
-                    setOrigin(q.source);
-                    setDate(q.publishedAt || "");
-                    setScope(q.scope);
-                    setRelation(q.relation?.kind || "supplements");
-                    setTarget(q.relation?.targetId || "");
-                    setNote("");
-                    setUpload(true);
-                    setEditing(false);
-                  }}
-                >
-                  {"\u6765\u6e90\u8bb0\u5f55"}
-                </Button>
-              ) : null}
-              <Button type="button" size="icon-xl" variant="ghost" asChild>
-                <a
-                  href={base + "/" + source.id + "/file"}
-                  download
-                  aria-label={"\u4e0b\u8f7d\uff1a" + source.name}
-                >
-                  <Icon name="download" size="sm" />
-                </a>
-              </Button>
-            </li>
-          ))}
-      </ul>
+      <SourceFiles
+        items={
+          data?.items
+            .filter((s) => history || !s.historical)
+            .sort(
+              (a, b) =>
+                Number(b.id === data.mainSourceId) -
+                  Number(a.id === data.mainSourceId) ||
+                Number(!!a.historical) - Number(!!b.historical),
+            ) || []
+        }
+        adopted={editing ? ids : data?.adoption.sourceIds || []}
+        projectView={!!configurationHref}
+        compact={compact}
+        editing={editing}
+        busy={busy}
+        onToggle={(id, checked) => {
+          setImpact(undefined);
+          setIds((old) =>
+            checked ? [...old, id] : old.filter((value) => value !== id),
+          );
+        }}
+        onOpen={(source) => {
+          if (configurationHref)
+            window.open(
+              sourceReaderPath(pid, source.id),
+              "_blank",
+              "noopener,noreferrer",
+            );
+          else setReader(source.id);
+        }}
+        downloadUrl={(source) => base + "/" + source.id + "/file"}
+        onQualify={
+          manage
+            ? (source) => {
+                const q = source.qualifications?.at(-1) || source;
+                setQualifying(source.id);
+                setRole(source.role);
+                setOrigin(q.source);
+                setDate(q.publishedAt || "");
+                setScope(q.scope);
+                setRelation(q.relation?.kind || "supplements");
+                setTarget(q.relation?.targetId || "");
+                setNote("");
+                setUpload(true);
+                setEditing(false);
+              }
+            : undefined
+        }
+      />
       {data?.items.some((s) => s.historical) ? (
         <Button
           type="button"

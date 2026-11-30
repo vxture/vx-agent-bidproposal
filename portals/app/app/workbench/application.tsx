@@ -451,7 +451,9 @@ function Workspace({
   };
   const page = projectId
     ? "business"
-    : library
+    : reader
+      ? "projects"
+      : library
       ? "knowledge"
       : catalog || proposalPage
         ? "projects"

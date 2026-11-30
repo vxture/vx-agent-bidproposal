@@ -1,5 +1,13 @@
 # Agent entry point
 
+Owner UI correction2026-11-30: source list and independent reader chrome were
+rejected. Reuse the existing DS table/title/index presentation and extract the
+existing ResourceDocumentPage frame into DocumentPage for both library and source
+originals. OriginalFile owns all format reading, toolbar portal, status and focus
+behavior; sources provide readonly access/preview only.534 full local tests,
+workspace types, native compatibility and actual Next DOM/library edit-discard
+regressions pass. Actual visual acceptance is still open; no publication.
+
 Active checkpoint2026-11-30: owner approved F1-F4 source-library implementation
 and tests only, with publication after a separate review. Draft PR73 on
 codex/tender-sources-readonly implements project-wide immutable main, sticky

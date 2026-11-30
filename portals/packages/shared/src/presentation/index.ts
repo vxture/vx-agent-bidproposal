@@ -34,3 +34,8 @@ export { ResourceTypeSettings, ResourceMemberDirectory } from "./resource-settin
 export { usePageRefresh, useRefreshGuard, refreshCurrentPage } from "./page-refresh";
 export { ProposalSetupPage, ProposalDetailsPage } from "./proposal-setup";
 export type { SetupSubmission, SetupDraft } from "./proposal-setup";
+
+export { DocumentPage } from "./document-page";
+export { OriginalFile } from "./original-file";
+export { ProposalSectionHeading } from "./proposal-heading";
+export { IndexSelection } from "./resource-list";

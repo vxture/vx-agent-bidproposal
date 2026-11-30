@@ -81,7 +81,7 @@
   margin: 0;
   opacity: 0;
 }
-.jadera-resource-list tr:is(:hover, :focus-within) .jadera-index-number,
+.jadera-resource-list tr:is(:hover, :focus-within) .jadera-index-selection:has(.jadera-index-checkbox) .jadera-index-number,
 .jadera-index-selection[data-checked="true"] .jadera-index-number {
   opacity: 0;
 }
@@ -93,7 +93,7 @@
   .jadera-index-selection .jadera-index-checkbox {
     opacity: 1;
   }
-  .jadera-index-number {
+  .jadera-index-selection:has(.jadera-index-checkbox) .jadera-index-number {
     opacity: 0;
   }
 }

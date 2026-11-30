@@ -9,6 +9,7 @@ import { PdfViewer } from "./pdf-viewer";
 import { OfficeEditor } from "./office-editor";
 export interface FileAccess {
   read(id: string, version: number, signal: AbortSignal): Promise<Blob>;
+  preview?(id:string,version:number,signal:AbortSignal):Promise<Blob>;
   office?(id: string, version: number, editable: boolean): Promise<{ serverUrl: string; config: Record<string, unknown> }>;
 }
 export interface DocumentControls {mode?:ReactNode;download?:ReactNode;edit?:ReactNode}
@@ -20,10 +21,11 @@ function checkedOfficeMode(value: OfficeValue, editable: boolean) {
     throw Error(editable ? "\u672a\u83b7\u5f97\u6587\u6863\u7f16\u8f91\u6743\u9650" : "\u53ea\u8bfb\u6d4f\u89c8\u4f1a\u8bdd\u5c1a\u672a\u5c31\u7eea\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5");
   return value;
 }
-export function OriginalFile({ id, version, name, access, readOnly = false, renderHeader, toolbarTarget, onSaveMarkdown, onSaved }: {
+export function OriginalFile({ id, version, name, access, readOnly = false, renderHeader, toolbarTarget, onSaveMarkdown, onSaved, initialPage }: {
   id: string; version: number; name: string; access: FileAccess; readOnly?: boolean;
   renderHeader(controls: DocumentControls, locked: boolean): ReactNode;
   toolbarTarget?: HTMLElement | null;
+  initialPage?:number;
   onSaveMarkdown?(text:string):Promise<number>;
   onSaved?(version:number):void;
 }) {
@@ -53,7 +55,7 @@ export function OriginalFile({ id, version, name, access, readOnly = false, rend
     try{const next=await onSaveMarkdown(draft);locked.current=false;setText(draft);setMarkdownEditing(false);onSaved?.(next);}
     catch(error){const message=error instanceof Error?error.message:"";setSaveError(/changed|conflict|stale/i.test(message)?"\u6587\u4ef6\u5df2\u53d1\u751f\u53d8\u5316\uff0c\u8349\u7a3f\u5df2\u4fdd\u7559\uff0c\u8bf7\u6838\u5bf9\u6700\u65b0\u7248\u672c\u540e\u91cd\u8bd5\u3002":message||"\u4fdd\u5b58\u5931\u8d25\uff0c\u4fee\u6539\u5df2\u4fdd\u7559\u3002");}finally{setSaving(false);}
   };
-  const format=fileFormat(name),isOffice=format?.kind==="office";
+  const format=fileFormat(name),isOffice=format?.kind==="office",derivedPdf=isOffice&&!!access.preview&&!access.office;
   useEffect(()=>{
     if(!isOffice||!access.office)return;
     let active=true;setOffice(undefined);setOfficeEditable(false);setOfficeDirty(false);setOfficeError("");setOfficeLoading(true);
@@ -70,12 +72,12 @@ export function OriginalFile({ id, version, name, access, readOnly = false, rend
   useEffect(()=>{
     const controller=new AbortController();let objectUrl="";
     setUrl("");setText("");setError("");setDownloadError("");setReaderError("");
-    void access.read(id,version,controller.signal).then(async blob=>{
+    void (derivedPdf?access.preview!(id,version,controller.signal):access.read(id,version,controller.signal)).then(async blob=>{
       const source=format?.kind==="markdown"?await blob.text():"";if(controller.signal.aborted)return;
       objectUrl=URL.createObjectURL(blob);setUrl(objectUrl);setText(source);
     }).catch(()=>{if(!controller.signal.aborted)setError("\u539f\u4ef6\u8bfb\u53d6\u5931\u8d25");});
     return()=>{controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl);};
-  },[id,version,access,format?.kind,attempt]);
+  },[id,version,access,format?.kind,derivedPdf,attempt]);
   const download=async()=>{
     setDownloadBusy(true);setDownloadError("");
     try{await downloadResourceFile(access,id,version,name);}catch{setDownloadError("\u4e0b\u8f7d\u5931\u8d25\uff0c\u8bf7\u91cd\u8bd5");}finally{setDownloadBusy(false);}
@@ -86,8 +88,8 @@ export function OriginalFile({ id, version, name, access, readOnly = false, rend
     download:<Button className="jadera-document-icon-button" variant="ghost" size="icon-md" disabled={downloadBusy} onClick={()=>void download()} aria-label={"\u4e0b\u8f7d\u539f\u4ef6"} title={"\u4e0b\u8f7d\u539f\u4ef6"}><Icon name="download" size="sm"/></Button>,
     edit:format?.kind==="markdown"&&onSaveMarkdown&&(markdownEditing||!readOnly)?(markdownEditing?<><Button disabled={saving||!markdownDirty||readOnly} onClick={()=>void saveMarkdown()}>{saving?"\u4fdd\u5b58\u4e2d\u2026":"\u4fdd\u5b58"}</Button><Button variant="ghost" disabled={saving} onClick={discardMarkdown}>{"\u653e\u5f03"}</Button></>:<Button disabled={!url} onClick={startMarkdownEditing}>{"\u7f16\u8f91"}</Button>):isOffice&&access.office&&!readOnly?<Button disabled={!office||officeLoading||officeDirty} variant={officeEditable?"outline":"default"} onClick={()=>void changeOfficeMode(!officeEditable)}>{officeEditable?"\u8fd4\u56de\u6d4f\u89c8":"\u7f16\u8f91"}</Button>:undefined,
   };
-  const ready=!readerError&&(isOffice?!!office:!!url);
-  const failure=!ready&&(readerError||error||officeError||(isOffice&&!access.office?"\u67e5\u9605\u670d\u52a1\u672a\u5c31\u7eea":""));
+  const ready=!readerError&&(isOffice&&!derivedPdf?!!office:!!url);
+  const failure=!ready&&(readerError||error||officeError||(isOffice&&!access.office&&!derivedPdf?"\u67e5\u9605\u670d\u52a1\u672a\u5c31\u7eea":""));
   return <>
     {renderHeader(controls,officeDirty||officeLoading||markdownDirty||saving)}
     <section className="jadera-document-stage jadera-original-file">
@@ -95,7 +97,7 @@ export function OriginalFile({ id, version, name, access, readOnly = false, rend
         <EmptyState icon={failure?"warning":"file-text"} title={failure?"\u6682\u65f6\u65e0\u6cd5\u6d4f\u89c8\u6b64\u6587\u4ef6":"\u6b63\u5728\u6253\u5f00\u6587\u4ef6"} description={failure?(downloadError||"\u8bf7\u91cd\u8bd5\uff0c\u6216\u4e0b\u8f7d\u539f\u4ef6\u540e\u67e5\u770b\u3002"):"\u6b63\u5728\u52a0\u8f7d\u5185\u5bb9\u2026"} action={failure?<div className="jadera-document-status-actions"><Button onClick={()=>setAttempt(value=>value+1)}>{"\u91cd\u8bd5"}</Button>{downloadButton("outline")}</div>:undefined}/>
       </div>:<>
         {(saveError||officeError||downloadError)&&<div className="jadera-document-notice" role="alert">{saveError||officeError||downloadError}</div>}
-        {office?<OfficeEditor {...office} onDirtyChange={setOfficeDirty} onFailure={setReaderError}/>:format?.kind==="image"?<ImageViewer src={url} name={name} animated={format.extension==="gif"} toolbarTarget={toolbarTarget} onFailure={setReaderError}/>:format?.kind==="markdown"?<MarkdownViewer text={text} toolbarTarget={toolbarTarget} editing={markdownEditing} draft={draft} onChange={setDraft} disabled={saving}/>:format?.kind==="pdf"?<PdfViewer src={url} toolbarTarget={toolbarTarget} onFailure={setReaderError}/>:null}
+        {office?<OfficeEditor {...office} onDirtyChange={setOfficeDirty} onFailure={setReaderError}/>:format?.kind==="image"?<ImageViewer src={url} name={name} animated={format.extension==="gif"} toolbarTarget={toolbarTarget} onFailure={setReaderError}/>:format?.kind==="markdown"?<MarkdownViewer text={text} toolbarTarget={toolbarTarget} editing={markdownEditing} draft={draft} onChange={setDraft} disabled={saving}/>:(format?.kind==="pdf"||derivedPdf)?<PdfViewer src={url} initialPage={derivedPdf?undefined:initialPage} toolbarTarget={toolbarTarget} onFailure={setReaderError}/>:null}
       </>}
     </section>
   </>;

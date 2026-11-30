@@ -1511,143 +1511,27 @@ button.jadera-reference-project:hover{color:var(--primary);text-decoration:under
 .jadera-page-refresh.refreshing svg{animation:jadera-execution-spin 1s linear infinite}
 @media(prefers-reduced-motion:reduce){.jadera-page-refresh.refreshing svg{animation:none}}
 
-/* Immutable original reader. Shares the DS header and one document scroller. */
-.jadera-source-library {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-lg);
-  container-type: inline-size;
-}
-.jadera-source-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-lg);
-  min-height: 32px;
-  flex-wrap: wrap;
-}
-.jadera-source-heading h2 {
-  font-weight: 600;
-  margin: 0;
-}
-.jadera-source-list {
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-.jadera-source-list li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-md) 0;
-  border-bottom: 1px dashed var(--border);
-}
-.jadera-source-list li[data-history] {
-  opacity: 0.7;
-}
-.jadera-source-identity {
-  min-width: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.jadera-source-identity button {
-  text-align: left;
-  overflow-wrap: anywhere;
-  color: var(--foreground);
-}
-.jadera-source-identity button:hover {
-  color: var(--primary);
-  text-decoration: underline;
-}
-.jadera-source-identity small {
-  color: var(--muted-foreground);
-  font-size: var(--text-caption);
-}
-.jadera-source-management {
-  padding: var(--space-xl);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-lg);
-}
-.jadera-source-management-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  gap: var(--space-lg);
-  margin-bottom: var(--space-lg);
-}
-.jadera-source-reader {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  height: 72dvh;
-  overflow: hidden;
-  background: var(--background);
-}
-.jadera-source-reader.expanded {
-  height: 100%;
-  flex: 1;
-}
-.jadera-source-reader-title {
-  display: flex;
-  gap: var(--space-sm);
-  align-items: center;
-  min-width: 0;
-}
-.jadera-source-reader-title strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.jadera-source-meta {
-  padding: var(--space-sm) var(--space-lg);
-  font-size: 12px;
-  flex: none;
-  max-height: 25%;
-  overflow: auto;
-}
-.jadera-source-meta dl {
-  display: grid;
-  grid-template-columns: 6em 1fr;
-  gap: var(--space-sm);
-}
-.jadera-source-meta dd {
-  margin: 0;
-}
-.jadera-source-quote {
-  padding: var(--space-md);
-  border-inline-start: 2px solid var(--primary);
-  max-height: 120px;
-  overflow: auto;
-  margin: 0;
-}
-.jadera-source-quote small {
-  display: block;
-  color: var(--muted-foreground);
-}
-.jadera-source-markdown {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  flex-direction: column;
-  gap: var(--space-md);
-  padding: var(--space-lg);
-}
-.jadera-source-markdown-body {
-  overflow: auto;
-  min-height: 0;
-  flex: 1;
-  user-select: text;
-}
-.jadera-source-library.compact .jadera-source-heading h2 {
-  font-size: 14px;
-}
-.jadera-source-library.compact .jadera-source-reader {
-  height: 65dvh;
-}
+/* Project sources use the existing table and document page contracts. */
+.jadera-source-library{min-width:0;display:flex;flex-direction:column;gap:var(--space-lg);container-type:inline-size}
+.jadera-source-purpose-column{width:128px}
+.jadera-source-adoption-column{width:128px}
+.jadera-source-origin-column{width:192px}
+.jadera-source-origin{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12px}
+.jadera-source-origin>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jadera-source-origin time{color:var(--muted-foreground)}
+.jadera-source-files tr[data-history]{color:var(--muted-foreground)}
+.jadera-source-files[data-compact=true] table{min-width:0}
+.jadera-source-files[data-compact=true] :is(th,td):first-child{width:auto;min-width:0;text-align:start;padding-inline:0 8px}
+.jadera-source-files[data-compact=true] :is(th,td):last-child{width:48px;min-width:48px;padding-inline:8px;text-align:center}
+.jadera-source-management{padding:var(--space-xl);display:flex;flex-direction:column;gap:var(--space-lg)}
+.jadera-source-management-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:var(--space-lg);margin-bottom:var(--space-lg)}
+.jadera-source-reader:not(.expanded){height:72dvh}
+.jadera-source-reader.expanded{height:100%;flex:1}
+.jadera-source-information{width:min(440px,calc(100vw - 32px));max-height:min(560px,75dvh);overflow:auto}
+.jadera-source-information h2{margin-bottom:var(--space-lg)}
+.jadera-source-records{padding-inline-start:var(--space-xl);font-size:12px;display:flex;flex-direction:column;gap:var(--space-md)}
+.jadera-source-quote{padding:var(--space-md) var(--space-lg);border-inline-start:2px solid var(--primary);max-height:120px;overflow:auto;margin:0;flex:none}
+.jadera-source-quote small{display:block;color:var(--muted-foreground)}
 .jadera-pdf-page {
   position: relative;
   background: white;
@@ -1699,14 +1583,4 @@ button.jadera-reference-project:hover{color:var(--primary);text-decoration:under
 .jadera-pdf-find {
   width: 160px;
 }
-@container (max-width:480px) {
-  .jadera-source-heading {
-    gap: var(--space-sm);
-  }
-  .jadera-source-reader [data-slot="shell-header"] {
-    flex-wrap: wrap;
-  }
-  .jadera-source-management {
-    padding: var(--space-md);
-  }
-}
+@container(max-width:480px){.jadera-source-management{padding:var(--space-md)}}

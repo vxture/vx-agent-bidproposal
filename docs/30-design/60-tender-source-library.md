@@ -80,3 +80,17 @@ the locked worker version; no external PDF/editor service is required. Linux CI
 checks actual DOCX preview, including Chinese/table/image/header/footer/landscape,
 and rejects macros, external resources and active fields. Browser geometry and real
 project acceptance remain separate from synthetic runtime or DOM regressions.
+
+## Owner correction: reuse the existing document presentation (2026-11-30)
+
+The owner rejected the free-form source list and independent reader chrome.
+Source rows must use the existing DS table/title-cell layout with separate
+file, purpose, adoption, provenance and action columns. Project headings use
+ProposalSectionHeading, as the adjacent summary/version sections do.
+Extract the established ResourceDocumentPage frame into one shared DocumentPage;
+both resource and tender original routes use OriginalFile and the same frame,
+toolbar portal, focus mode, status and scrolling. Source metadata is an on-demand
+header action, not another permanent row. DOCX sources use the existing derived
+PDF endpoint through a read-only FileAccess preview port; no Office editing or
+iframe is introduced. Remove the duplicate source reader/list CSS. Original
+ownership, immutable bytes, provenance and adoption semantics remain unchanged.
