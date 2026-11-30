@@ -1,9 +1,9 @@
 # 70-workplan - Build plan and batch tracker
 
-Planned, awaiting approval: [330-tender-sources-readonly-plan.md](330-tender-sources-readonly-plan.md)
-defines project-owned tender originals, read-only browsing, version adoption,
-source protection, detailed tasks and business acceptance. No implementation
-or publication authorization is inferred from the earlier W1-W6 release.
+Owner approved F1-F4 implementation and verification: [330-tender-sources-readonly-plan.md](330-tender-sources-readonly-plan.md).
+Project-owned immutable tender sources, shared reading and version adoption are
+implemented in draft PR73. Automated tests/DOM pass; visual and real-project
+acceptance remain open. Publication requires a separate owner decision.
 
 Released v0.3.20: [320-w4-w6-writing-delivery-release.md](320-w4-w6-writing-delivery-release.md)
 records W1-W6 publication, exact checks, protected deployment and public online

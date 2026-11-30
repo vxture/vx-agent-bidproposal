@@ -355,7 +355,7 @@ export function ProposalPage({
         members={data.members}
         externalSources={
           !creating ? (
-            <SourceLibrary key={selectedId} pid={selectedId!} manage />
+            <SourceLibrary key={selectedId} pid={selectedId!} manage={!newVersion} />
           ) : undefined
         }
         existingFiles={editVersion ? data.version?.files : undefined}

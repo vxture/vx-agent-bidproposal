@@ -67,8 +67,10 @@ export function SourceReader({
         const text = await file.text();
         if (!stopped) setMarkdown(text);
       } else {
-        const blob=await file.blob();if(stopped)return;
-        objectUrl = URL.createObjectURL(blob);setUrl(objectUrl);
+        const blob = await file.blob();
+        if (stopped) return;
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(objectUrl);
       }
     })().catch((e) => {
       if (!stopped && !controller.signal.aborted) setError(e.message);
@@ -174,7 +176,11 @@ export function SourceReader({
           </Button>
         </div>
       ) : url ? (
-        <PdfViewer src={url} initialPage={page} onFailure={setError} />
+        <PdfViewer
+          src={url}
+          initialPage={/\.pdf$/i.test(source?.name || "") ? page : undefined}
+          onFailure={setError}
+        />
       ) : markdown !== undefined ? (
         <div className="jadera-source-markdown">
           <Input

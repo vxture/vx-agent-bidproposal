@@ -1,5 +1,16 @@
 # Agent entry point
 
+Active checkpoint2026-11-30: owner approved F1-F4 source-library implementation
+and tests only, with publication after a separate review. Draft PR73 on
+codex/tender-sources-readonly implements project-wide immutable main, sticky
+confirmation lock, read-only source reader, appended provenance and version
+adoption with recoverable effects/incremental interpretation.531 local tests,
+workspace types, unsigned compatibility package and actual Next DOM checks pass.
+Linux PR gates/Sonar and two real Word preview/security tests pass on the checked
+head. Final refinements follow the same checks. No merge/tag/deploy authorized.
+Browser control is unavailable; actual visual/Qinling phase4 acceptance is open.
+Original live v0.3.20 and business data are untouched. Read batch330 first.
+
 Live checkpoint2026-11-30: Jadera v0.3.20 /84d1a5e4, PR71, protected run
 46338936526. W1-W6 writing workflow is published. Exact PR/main five checks and
 Sonar pass; seven actual Writer layout regressions pass.519 local tests, all

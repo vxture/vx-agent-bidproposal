@@ -352,15 +352,13 @@ test("F1 legacy different mains remain visible as a conflict without a registry 
     const first = await s.storage
       .openFileStore(pid)!
       .putBytes(Buffer.from("First historical tender"));
-    s.storage
-      .openHostStore(pid)!
-      .addFile({
-        ...first,
-        id: "legacy-first",
-        name: "First.md",
-        mediaType: "text/markdown",
-        addedAt: new Date().toISOString(),
-      });
+    s.storage.openHostStore(pid)!.addFile({
+      ...first,
+      id: "legacy-first",
+      name: "First.md",
+      mediaType: "text/markdown",
+      addedAt: new Date().toISOString(),
+    });
     s.documents.put(
       pid,
       "bidproposal",
@@ -574,6 +572,37 @@ test("F3 incremental interpretation reuses completed originals, preserves unrela
     );
     assert.equal((await view(s, pid)).adoption.requiresReview, false);
     assert.doesNotThrow(() => s.sources.assertReady(pid));
+    const main = (await view(s, pid)).mainSourceId;
+    const draft = s.documents.put(
+      pid,
+      "bidproposal",
+      "bid_draft",
+      "# Preserved human body",
+      0,
+    );
+    const change = await (
+      await call(s, ["projects", pid, "sources", "impact"], "POST", {
+        sourceIds: [main],
+      })
+    ).json();
+    assert.equal(change.removed.length, 1);
+    assert.equal(change.requirementIds.length, 1);
+    await command(s, pid, {
+      action: "adopt",
+      sourceIds: [main],
+      confirm: true,
+      reason: "Remove an inapplicable attachment",
+    });
+    const after = Requirements.decode(
+      s.documents.get(pid, "bidproposal", "bid_requirements")!.markdown,
+    );
+    assert.equal(after.length, 2);
+    assert.equal(
+      after.find((r: { id: string }) => r.id === change.requirementIds[0])!
+        .confirmed,
+      false,
+    );
+    assert.deepEqual(s.documents.get(pid, "bidproposal", "bid_draft"), draft);
   }));
 
 test("F1 legacy originals with missing purpose remain browseable and protected without guessed ownership", () =>
@@ -588,15 +617,13 @@ test("F1 legacy originals with missing purpose remain browseable and protected w
     const stored = await s.storage
       .openFileStore(pid)!
       .putBytes(Buffer.from("Historical original without role"));
-    s.storage
-      .openHostStore(pid)!
-      .addFile({
-        ...stored,
-        id: "legacy-unclassified",
-        name: "Historical.md",
-        mediaType: "text/markdown",
-        addedAt: new Date().toISOString(),
-      });
+    s.storage.openHostStore(pid)!.addFile({
+      ...stored,
+      id: "legacy-unclassified",
+      name: "Historical.md",
+      mediaType: "text/markdown",
+      addedAt: new Date().toISOString(),
+    });
     const data = await view(s, pid);
     assert.equal(data.items[0].role, "unknown");
     assert.equal(data.mainSourceId, undefined);
@@ -614,4 +641,43 @@ test("F1 legacy originals with missing purpose remain browseable and protected w
       /\u53ea\u8bfb/,
     );
     assert.throws(() => s.sources.basis(pid), /ownership/);
+  }));
+
+test("F1 project mutation ordering rejects stale confirmation after main correction and rejects replacement after confirmation", () =>
+  fixture(async (s, pid) => {
+    confirm(s, pid, false);
+    const old = s.documents.get(pid, "bidproposal", "bid_requirements")!;
+    const m = new Requirements({});
+    m.rows = Requirements.decode(old.markdown);
+    m.rows[0].confirmed = true;
+    const correction = command(s, pid, {
+      action: "replace-main",
+      reason: "Correct before confirmation",
+      file: file("Corrected.md", "tender", "Correct source"),
+    });
+    await correction;
+    await assert.rejects(
+      call(s, ["projects", pid, "documents", "bid_requirements"], "PUT", {
+        revision: old.revision,
+        markdown: m.encode(),
+      }),
+      /changed|revision|conflict/i,
+    );
+    assert.equal((await view(s, pid)).locked, false);
+    pid = await seed(s);
+    const current = { revision: 0 };
+    const first = call(
+      s,
+      ["projects", pid, "documents", "bid_requirements"],
+      "PUT",
+      { revision: current.revision, markdown: m.encode() },
+    );
+    const replacement = command(s, pid, {
+      action: "replace-main",
+      reason: "Too late",
+      file: file("Another.md", "tender", "Not allowed"),
+    });
+    await first;
+    await assert.rejects(replacement, /\u9501\u5b9a|changed/);
+    assert.equal((await view(s, pid)).locked, true);
   }));

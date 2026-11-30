@@ -47,7 +47,7 @@ export function SourceLibrary({
     [impact, setImpact] = useState<any>(),
     [reason, setReason] = useState("");
   const [file, setFile] = useState<File>(),
-    [role, setRole] = useState<SourceRole>("attachment"),
+    [role, setRole] = useState<SourceRole | "replacement">("attachment"),
     [origin, setOrigin] = useState(""),
     [date, setDate] = useState(""),
     [scope, setScope] = useState(""),
@@ -376,6 +376,16 @@ export function SourceLibrary({
               "\u539f\u4ef6\u5165\u5e93\u540e\u53ea\u8bfb\uff0c\u4e0d\u80fd\u4fee\u6539\u3002\u4e0a\u4f20\u4e0d\u4f1a\u81ea\u52a8\u53d8\u66f4\u672c\u7248\u4f9d\u636e\u3002"
             }
           </p>
+          {role === "replacement" ? (
+            <p role="status">
+              {
+                "\u6574\u4efd\u62db\u6807\u6587\u4ef6\u66ff\u6362\u9700\u65b0\u5efa\u6807\u4e66\uff0c\u4e0d\u80fd\u4f5c\u4e3a\u9644\u4ef6\u6216\u65b0\u7248\u672c\u6dfb\u52a0\u3002"
+              }
+              <Button type="button" variant="secondary" asChild>
+                <a href="/#projects/new">{"\u65b0\u5efa\u6807\u4e66"}</a>
+              </Button>
+            </p>
+          ) : null}
           <fieldset disabled={busy}>
             <div className="jadera-source-management-grid">
               {role !== "tender" && !qualifying ? (
@@ -383,8 +393,15 @@ export function SourceLibrary({
                   <FieldLabel>{"\u6750\u6599\u7c7b\u522b"}</FieldLabel>
                   <NativeSelect
                     value={role}
-                    onChange={(e) => setRole(e.target.value as SourceRole)}
+                    onChange={(e) =>
+                      setRole(e.target.value as SourceRole | "replacement")
+                    }
                   >
+                    <option value="replacement">
+                      {
+                        "\u6574\u4efd\u62db\u6807\u66ff\u6362\uff08\u65b0\u5efa\u6807\u4e66\uff09"
+                      }
+                    </option>
                     <option value="attachment">{labels.attachment}</option>
                     <option value="clarification">
                       {labels.clarification}
@@ -402,7 +419,21 @@ export function SourceLibrary({
               </Field>
               <Field>
                 <FieldLabel>{"\u53d1\u5e03\u65e5\u671f"}</FieldLabel>
-                <DatePicker value={date?new Date(date+'T00:00:00'):undefined} placeholder={'\u9009\u62e9\u65e5\u671f'} onValueChange={value=>setDate(value?String(value.getFullYear())+'-'+String(value.getMonth()+1).padStart(2,'0')+'-'+String(value.getDate()).padStart(2,'0'):'')}/>
+                <DatePicker
+                  value={date ? new Date(date + "T00:00:00") : undefined}
+                  placeholder={"\u9009\u62e9\u65e5\u671f"}
+                  onValueChange={(value) =>
+                    setDate(
+                      value
+                        ? String(value.getFullYear()) +
+                            "-" +
+                            String(value.getMonth() + 1).padStart(2, "0") +
+                            "-" +
+                            String(value.getDate()).padStart(2, "0")
+                        : "",
+                    )
+                  }
+                />
               </Field>
               <Field>
                 <FieldLabel>{"\u9002\u7528\u8303\u56f4"}</FieldLabel>
@@ -477,8 +508,11 @@ export function SourceLibrary({
             <div className="flex gap-md">
               <Button
                 type="button"
-                disabled={(!qualifying && !file) || busy}
+                disabled={
+                  role === "replacement" || (!qualifying && !file) || busy
+                }
                 onClick={async () => {
+                  if (role === "replacement") return;
                   if (qualifying) {
                     await command({
                       action: "qualify",

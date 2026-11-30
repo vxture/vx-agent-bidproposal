@@ -1563,6 +1563,7 @@ export class BidRuntime {
       await this.tender.guardMatrix(id, body.markdown);
     this.planning.guardDocument(id, key);
     this.manuscript.guardDocument(id, key);
+    if(key==='bid_requirements')this.sources.guardMatrixConfirmation(id,body.markdown);
     const value = this.documents.put(
       id,
       "bidproposal",

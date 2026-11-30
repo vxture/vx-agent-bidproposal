@@ -320,12 +320,15 @@ function PdfPage({
     [dimensions, setDimensions] = useState({ width: 595, height: 842 });
   useEffect(() => {
     let active = true;
-    void doc.getPage(page).then((p) => {
-      if (active) {
-        const v = p.getViewport({ scale: 1 });
-        setDimensions({ width: v.width, height: v.height });
-      }
-    });
+    void doc
+      .getPage(page)
+      .then((p) => {
+        if (active) {
+          const v = p.getViewport({ scale: 1 });
+          setDimensions({ width: v.width, height: v.height });
+        }
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };

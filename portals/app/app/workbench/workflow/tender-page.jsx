@@ -310,7 +310,7 @@ export function TenderPage({ stage }) {
     setPage(0);
   }, [filter, search]);
   useEffect(() => {
-    if (!source || source.hash) return;
+    if (!source || (source.hash&&(source.positionChecked||!source.readingId))) return;
     let active = true;
     setUnit(null);
     setUnitError("");
@@ -321,7 +321,7 @@ export function TenderPage({ stage }) {
       )
       .then((r) => {
         if (active) {
-          if (r.ok) setUnit(r.body);
+          if (r.ok){if(source.hash)setSource(old=>({...old,page:Number.isInteger(r.body.location?.page)?r.body.location.page:undefined,positionChecked:true}));else setUnit(r.body);}
           else setUnitError(r.error?.message || "Source unavailable");
         }
       })
@@ -726,6 +726,7 @@ export function TenderPage({ stage }) {
           <SourceReferenceReader
             pid={versionId}
             hash={source.hash}
+            page={source.page}
             quote={source.quote}
           />
         ) : (

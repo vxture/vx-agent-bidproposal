@@ -137,7 +137,12 @@ export class TenderSources {
     }
     // A copied legacy file with missing local role can still resolve to the
     // already-classified exact original hash elsewhere in this project.
-    for(let i=entries.length-1;i>=0;i--)if(entries[i].role==='unknown'&&entries.some(e=>e.role!=='unknown'&&e.hash===entries[i].hash))entries.splice(i,1);
+    for (let i = entries.length - 1; i >= 0; i--)
+      if (
+        entries[i].role === "unknown" &&
+        entries.some((e) => e.role !== "unknown" && e.hash === entries[i].hash)
+      )
+        entries.splice(i, 1);
     const mains = entries.filter((e) => e.role === "tender");
     return {
       schemaVersion: 1,
@@ -196,7 +201,27 @@ export class TenderSources {
         pid,
         PRODUCT,
         ADOPTION,
-        JSON.stringify(this.adopted(pid, this.data(pid))),
+        JSON.stringify(
+          (() => {
+            const data = this.data(pid),
+              adoption = this.adopted(pid, data);
+            const ids = adoption.sourceIds.filter((id) => {
+              const e = data.entries.find((e) => e.id === id)!,
+                q = this.qualification(e);
+              return (
+                e.role !== "clarification" ||
+                !!(q.source && q.scope && q.relation?.note)
+              );
+            });
+            return {
+              ...adoption,
+              sourceIds: ids,
+              hashes: Object.fromEntries(
+                ids.map((id) => [id, adoption.hashes[id]]),
+              ),
+            };
+          })(),
+        ),
         0,
       );
   }
@@ -213,7 +238,14 @@ export class TenderSources {
           const e = data.entries.find((s) => s.id === id)!;
           return run.files?.some(
             (f: { hash: string; id: string }) =>
-              f.hash === e.hash && f.id === e.fileId && JSON.stringify((f as {provenance?:unknown}).provenance||{})===JSON.stringify(adoption.qualifications?.[id]||this.qualification(e)),
+              f.hash === e.hash &&
+              f.id === e.fileId &&
+              JSON.stringify(
+                (f as { provenance?: unknown }).provenance || {},
+              ) ===
+                JSON.stringify(
+                  adoption.qualifications?.[id] || this.qualification(e),
+                ),
           );
         })
       ) {
@@ -445,6 +477,17 @@ export class TenderSources {
       const e = data.entries.find((s) => s.id === id)!;
       if (e.role === "unknown")
         fail("Confirm the historical original purpose before interpretation");
+      const qualification =
+        adoption.qualifications?.[e.id] || this.qualification(e);
+      if (
+        e.role === "clarification" &&
+        (!qualification.source ||
+          !qualification.scope ||
+          !qualification.relation?.note)
+      )
+        fail(
+          "Confirm provenance, scope and relationship before interpreting official clarification",
+        );
       const file = files.find((f) => f.id === e.fileId && f.hash === e.hash);
       if (!file) fail("Adopt the project sources before starting this version");
       return {
@@ -464,6 +507,18 @@ export class TenderSources {
     if (this.adopted(pid, this.data(pid)).requiresReview)
       fail(
         "New tender evidence requires interpretation and verification before downstream work",
+      );
+  }
+  guardMatrixConfirmation(pid: string, markdown: string) {
+    const data = this.data(pid);
+    if (
+      (data.pending || this.adopted(pid, data).requiresReview) &&
+      Requirements.decode(markdown).some(
+        (r: { confirmed: boolean }) => r.confirmed,
+      )
+    )
+      fail(
+        "Tender sources changed; complete interpretation and verification before confirming requirements",
       );
   }
   guardDelete(pid: string, fileId: string) {
@@ -881,9 +936,12 @@ export class TenderSources {
             stored = await this.service.storage
               .openFileStore(ownerId)!
               .putBytes(bytes);
-          const existing=this.service.storage.openHostStore(ownerId)!.getFile(fileId);
-          if(existing&&existing.hash!==hash)fail('Original file identity collision');
-          const file = existing||{
+          const existing = this.service.storage
+            .openHostStore(ownerId)!
+            .getFile(fileId);
+          if (existing && existing.hash !== hash)
+            fail("Original file identity collision");
+          const file = existing || {
             ...stored,
             id: fileId,
             name: f.name,
