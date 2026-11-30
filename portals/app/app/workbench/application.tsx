@@ -279,7 +279,7 @@ function Workspace({
           });
         return;
       }
-      if (writing || href.startsWith("/")) {
+      if (writing || reader || href.startsWith("/")) {
         options?.replace
           ? router.replace(href.startsWith("#") ? "/" + href : href)
           : router.push(href.startsWith("#") ? "/" + href : href);
@@ -292,7 +292,7 @@ function Workspace({
         window.dispatchEvent(new HashChangeEvent("hashchange"));
       } else location.hash = href;
     },
-    [router, !!writing],
+    [router, !!writing, !!reader],
   );
   useEffect(() => {
     if (projectId && tab === "overview" && logicalProjectId)
