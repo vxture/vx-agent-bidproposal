@@ -1,5 +1,13 @@
 # Agent entry point
 
+PR79 merged7e631384 after exact checks/Sonar/615tests/Writer. NOv0.3.26 tag.
+Main46562183504 initial existingF3 stale-revision failure; rerun615 passed then
+actualWriter failed output waiting withcompletedrender. Investigating readiness
+snapshot read before renderstate: registerdesign50/batch330s30, branch
+codex/production-completion-snapshot fromexactorigin/main. Reorder read then
+readiness only aftercompleted; deterministicheldrender regression mustfailold.
+Keep allreadiness/hashchecks, safecheckIDsdiagnostics. Fullauthstillapplies.
+
 Owner correction2026-12-01 supersedes240s: do not publish that total-time guess.
 PR78 mergedc18867cc but NOv0.3.26 tag; production remainsv0.3.25. Found actual
 public Atlas source vxture-foundation/vxture-atlas@854e3fd9 (previous searches

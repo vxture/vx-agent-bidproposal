@@ -724,3 +724,21 @@ connection; split UTF-8, opaque reasoning, tools, terminal validation and12-batc
 explicit recovery pass. These are local synthetic-model tests, not a claim that
 the real project's generated requirements have been accepted. Exact CI/Writer
 and protected publication remain required. No v0.3.26 tag exists yet.
+
+## 30. Final Writer gate: render/readiness completion ordering
+
+PR79 merged7e631384 after exact PR checks/Sonar and615 tests/real Writer passed.
+Main first run encountered an unchanged F3 stale-revision fixture race. Failed
+checks rerun passed615 tests but real Linux Writer acceptance then stopped at
+output with a completed render and readiness computed earlier. Do not publish
+or bypass the check. New branchcodex/production-completion-snapshot from exact
+origin/main registers this before code: read render state before computing
+readiness, so in-progress and completed snapshots cannot falsely pause output.
+Keep all real readiness/checksum checks. Add deterministic held-render boundary
+regression and safe failing-check IDs for actual completed-output rejection.
+Full standing repair/publication authorization applies; no v0.3.26 tag exists.
+
+Deterministic regression passed corrected ordering in10.1s and rejected the
+unchanged old source in10.0s (staleRead true, expected false); corrected source
+was restored in finally. App types/docs/diff passed. Actual Linux Writer and
+the full exact-head/main checks remain mandatory for publication.

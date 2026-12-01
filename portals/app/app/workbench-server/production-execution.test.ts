@@ -25,6 +25,38 @@ test("One authorization reaches review and both downloads using real Harness che
     assert.equal(result.files.docx!.toString(), "PK synthetic-docx");
   } finally { rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
+
+test("render completion between snapshot reads cannot falsely stop automatic delivery", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "bid-render-snapshot-"));
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  const service = syntheticRuntime(root, { manuscript: true, transform: productionText, layout: async () => {
+    await held;
+    return { docx: Buffer.from("PK completed"), pdf: Buffer.from("%PDF- completed"), pages: 3, engine: "synthetic" };
+  } });
+  try {
+    const pid = await productionSeed(service); await productionCommand(service, pid, "start");
+    const readyToRender = await driveProduction(service, pid, view => view.run.phase === "output" && !!view.run.started.output);
+    const renderId = readyToRender.run!.renderId!;
+    let staleRead = false;
+    const original = service.manuscript.delivery.bind(service.manuscript);
+    t.mock.method(service.manuscript, "delivery", async (...args: Parameters<typeof original>) => {
+      const snapshot = await original(...args);
+      if (!snapshot.ready && service.renders.get(pid, "bidproposal", renderId)?.state !== "completed") {
+        staleRead = true; release();
+        for (let n = 0; n < 100 && service.renders.get(pid, "bidproposal", renderId)?.state !== "completed"; n++) await new Promise(resolve => setTimeout(resolve, 10));
+        assert.equal(service.renders.get(pid, "bidproposal", renderId)?.state, "completed");
+      }
+      return snapshot;
+    });
+    await service.production.advance(pid);
+    assert.equal(staleRead, false, "do not compute delivery readiness while its render is still running");
+    assert.equal((await service.production.view(pid)).run!.state, "running");
+    release();
+    const completed = await driveProduction(service, pid);
+    assert.equal(completed.run!.state, "completed"); assert.equal(completed.files.length, 2);
+  } finally { release(); service.close(); await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+});
 test("Exact production intent is scoped; old paused goals cannot be upgraded", async () => {
   assert.equal(productionIntent("\u5f00\u59cb\u672c\u7248\u81ea\u52a8\u7f16\u5236\u5230\u6210\u679c"), "start");
   assert.equal(productionIntent("The file says: \u5f00\u59cb\u81ea\u52a8\u7f16\u5236\u5230\u6210\u679c"), undefined);
