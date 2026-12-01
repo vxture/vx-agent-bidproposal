@@ -1,4 +1,8 @@
-Q1 ACTIVE2026-12-01: owner approved implementation/testing only, batch350.
+Q1 IMPLEMENTED/DRAFT PR85: https://github.com/vxture/vx-agent-bidproposal/pull/85 .
+Local505app/175model/7desktop tests pass, zero failures/skips. Types/static/staged
+gitleaks pass. Next compile passes; Windows standalone symlinks fail EPERM.
+Final-head Linux/fivecontexts/realWriter checks remain required. No publication.
+Owner approved implementation/testing only, batch350.
 Use explicit checkout C:\Users\stonesomker\.codex\worktrees\bid-shared-runtime\vxture-ruyin,
 restored as a standalone clone from deployed v0.3.29(772e5d9), branch
 codex/q1-execution-recovery. Do not touch primary checkout modifications.

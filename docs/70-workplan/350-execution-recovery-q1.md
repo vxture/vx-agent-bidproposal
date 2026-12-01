@@ -100,10 +100,11 @@ Local commands (repository root unless stated otherwise):
 
 - `node --import tsx --test --test-concurrency=1` with the four Q1 recovery,
   queue, progress and session test files, from `portals/app`: 39 cases passed.
-- `pnpm --filter @bidproposal/app test`: complete app/model/desktop suite;
-  final result recorded below after completion.
+- `pnpm --filter @bidproposal/app test`: complete suite passed: 505 app,
+  175 shared-model and 7 desktop cases (687 total), zero failures/skips.
 - `pnpm exec tsc --noEmit` from `portals/app`: passed.
 - `git diff --check` and all six Node governance guardrails: passed.
+- Staged-change gitleaks scan and the installed pre-commit hook: passed.
 - `pnpm --filter @bidproposal/app build`: compilation/type validation passed;
   standalone packaging failed with Windows symlink `EPERM`. Linux CI build is
   required before publication; this is not a successful local production build.
@@ -113,6 +114,13 @@ run did not exercise. The fix distinguishes an approved, unpaid context checkpoi
 from an uncertain model call. The regression now explicitly pauses that checkpoint,
 reopens the host and asserts reuse of the exact task ID. Legitimate settling
 conflicts are retried with the same command ID only after they settle.
+The scheduler-only test driver now uses the same project mutation lock as the
+HTTP adapter when obtaining a revision and sending its initial control commands;
+the earlier unlocked helper could race the deliberately accelerated scheduler.
+
+Review is held in draft PR85:
+https://github.com/vxture/vx-agent-bidproposal/pull/85 . Remote Linux build,
+all five check contexts and real Writer checks must finish on the final head.
 
 These are software-control checks, not live-model or document-quality acceptance.
 The real Qinling project, source PDF, template, checkpoints and production services
