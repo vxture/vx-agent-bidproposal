@@ -600,3 +600,45 @@ unsettled tasks, preserve old definitions, test conflicting and current snapshot
 and test recurrent failures/history/no-repeat behavior. Keep the existing five
 checks, Sonar, Writer/image checks and production reviewer gate. Live recovery
 remains separate from synthetic software checks and source-doubt decisions.
+
+## Q2 AI protocol and source-evidence reliability (2026-12-01)
+
+Owner-approved batch360 covers protocol, historical evidence replay, independent
+verification and measured scale baselines. Source-exception policy v2 requires
+an independently cited lot heading or explicit common rule for a scope decision,
+plus a distinct disputed-clause quotation. Both are matched to original units;
+a later heading cannot govern an earlier clause. A heading must identify the
+disposition's lot relative to the configured response scope. Quotation repair
+alone cannot change scope or exclude a clause. Known conflicting obligations
+and incomplete image/text evidence cannot be waived automatically. Typed
+independent semantic verification is still mandatory; matching words alone do
+not prove support. Unrecognized or missing scope evidence remains unresolved.
+
+New decisions retain v2 policy, actor, immutable quotations and scope basis.
+Old pending v1 review plans are blocked before inference; historical completed
+documents are not rewritten. Existing explicit review retry creates a new plan.
+No bulk acceptance or automatic live-data migration is part of this batch.
+
+Malformed UTF-8 is a typed non-retryable protocol error. Explicit upstream
+refusals retain the locally generated request identity when the upstream omits
+it. Continuous meaningful reasoning/text uses inactivity, never total duration;
+partial output and unknown remote results cannot become acceptance or silent
+paid replay. Private reasoning is absent from progress and evidence.
+
+New source-review plans order historical candidates by original segment position
+to avoid storing the same source pages in many interleaved batches. This changes
+neither candidate IDs/text nor any saved old job. Relationship review still
+examines every group pair. CI retains a synthetic 89-page/634-candidate planning
+baseline and local HTTP metrics; these do not claim live model quality or cost.
+## Q1 execution recovery and shared status (2026-12-01)
+
+Owner-approved batch350 defines the state/action matrix before implementation.
+Whole production must report an actionable blocked state when its child is
+cancelled. Explicit restart creates a linked goal and preserves the cancelled
+snapshot, original files and exact completed results. It must settle old calls
+and activate the current response scope before dispatch. Residual jobs may carry
+independently verified completed steps through product-owned mappings; public
+runtime job/task state is immutable. Repeated commands use durable recovery intent.
+Whole-flow and phase progress share aggregated page counts and distinguish pending
+automatic review from active execution. No new runtime contract or scheduler is
+introduced. Q1 is held for software acceptance and separate publication approval.

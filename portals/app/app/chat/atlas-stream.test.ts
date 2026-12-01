@@ -129,3 +129,54 @@ test("only a valid done and final marker can produce an accepted result", async 
     (error: unknown) => error instanceof AtlasError && error.status === 200 && error.envelope.code === "DEADLINE_EXCEEDED" && !error.retryable && !error.message.includes("private provider"));
   assert.equal(calls.length, 1);
 });
+
+test("malformed UTF-8 is a correlated non-retryable protocol error, never an unclassified socket failure", async () => {
+  respond = res => {
+    res.setHeader("content-type", "text/event-stream");
+    res.end(Buffer.concat([Buffer.from('data: {"type":"text","delta":"'), Buffer.from([0xc3,0x28]), Buffer.from('"}\n\n')]));
+  };
+  await assert.rejects(fetchChatCompletion({baseUrl:base},identity,messages,{taskId:"invalid-utf8",stream:true}),
+    (error: unknown) => error instanceof AtlasError && error.envelope.code === "INVALID_STREAM" &&
+      !error.retryable && error.envelope.requestId === calls[0]!.requestId);
+  assert.equal(calls.length,1);
+});
+
+test("reasoning-only progress stays alive beyond four minutes without storing private reasoning", async t => {
+  t.mock.timers.enable({apis:["Date","setTimeout"]});
+  const nativeFetch = globalThis.fetch;
+  let controller!: ReadableStreamDefaultController<Uint8Array>, entered!: () => void;
+  const ready = new Promise<void>(resolve => { entered = resolve; });
+  let signal: AbortSignal;
+  t.mock.method(globalThis,"fetch",async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).endsWith("/oidc/token")) return nativeFetch(input,init);
+    calls.push(JSON.parse(String(init?.body))); signal = init!.signal as AbortSignal;
+    const body = new ReadableStream<Uint8Array>({start(value) {controller=value; entered();}});
+    signal.addEventListener("abort",()=>controller.error(signal.reason),{once:true});
+    return new Response(body,{headers:{"content-type":"text/event-stream"}});
+  });
+  const events: AtlasCallObservation[] = [];
+  const pending = fetchChatCompletion({baseUrl:base},identity,messages,{taskId:"long-thinking",stream:true,observe:event=>events.push(event)});
+  await ready;
+  for (let n=0;n<6;n++) {
+    t.mock.timers.tick(60000);
+    controller.enqueue(new TextEncoder().encode(sse({type:"reasoning",delta:"private reasoning"})));
+    await new Promise<void>(resolve=>setImmediate(resolve));
+    assert.equal(signal!.aborted,false);
+  }
+  controller.enqueue(new TextEncoder().encode(sse({type:"text",delta:"verified complete answer"})+sse(done)+"data: [DONE]\n\n"));
+  controller.close();
+  const reply = await pending;
+  assert.equal(reply.latencyMs,360000); assert.equal(calls.length,1);
+  assert.equal(events.at(-1)!.stream!.reasoningChars,6*"private reasoning".length);
+  assert.equal(reply.message.reasoning,undefined);
+  assert.doesNotMatch(JSON.stringify(events),/private reasoning/);
+});
+
+for (const [code,status] of [["NOT_ENTITLED",403],["QUOTA_EXCEEDED",429],["MODEL_NOT_ROUTABLE",404]] as const)
+  test(`explicit ${code} stops once with safe correlation`,async()=>{
+    respond=res=>{res.statusCode=status;res.setHeader("content-type","application/json");res.end(JSON.stringify({code,retryable:false,message:"fixture refusal"}));};
+    await assert.rejects(fetchChatCompletion({baseUrl:base},identity,messages,{taskId:"refused",stream:true}),
+      (error:unknown)=>error instanceof AtlasError && error.envelope.code===code && !error.retryable &&
+        error.envelope.requestId===calls[0]!.requestId);
+    assert.equal(calls.length,1);
+  });

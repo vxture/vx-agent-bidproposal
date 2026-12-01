@@ -346,6 +346,8 @@ export async function fetchChatCompletion(
     requestId: raw.id ?? requestId,
   };
   } catch (error) {
+    if (error instanceof AtlasError && !error.envelope.requestId)
+      error.envelope.requestId = requestId;
     if (error instanceof AtlasStreamError) throw new AtlasError(status ?? 200, { code: error.code, message: error.message, retryable: error.retryable, requestId });
     if (error instanceof DOMException && ["TimeoutError", "AbortError"].includes(error.name))
       throw new AtlasTransportError(requestId, phase, error.name === "AbortError" ? "aborted" : "timeout");

@@ -1,5 +1,13 @@
 # 70-workplan - Build plan and batch tracker
 
+Active: [Q2 AI and source-evidence reliability](360-ai-evidence-reliability-q2.md),
+approved 2026-12-01. Atlas/evidence regressions, historical replay and performance
+baseline; implementation/testing only. Q1 draft PR85 remains held separately.
+Active: [Q1 execution state and recovery](350-execution-recovery-q1.md), approved
+2026-12-01. Implementation and software verification only; publication is held.
+Baseline v0.3.29. First-lot/common configuration is saved; the cancelled real
+execution and all original/result records remain unchanged in this batch.
+
 Active: [A1-A3 autonomous tender review](340-tender-autonomous-review-plan.md).
 Owner approved implementation and first-lot/common scope. Consolidated acceptance
 and publication approval remain separate; no production restart or deployment.

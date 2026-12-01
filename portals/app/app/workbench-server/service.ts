@@ -1565,6 +1565,7 @@ export class BidRuntime {
       key === "bid_tender_execution" ||
       key.startsWith("bid_tender_relation") ||
       key.startsWith("bid_tender_auto_") ||
+      key.startsWith("bid_tender_history_") ||
       key === "bid_source_adoption" ||
       this.jobs.owns(id, "bidproposal", undefined, key)
     )

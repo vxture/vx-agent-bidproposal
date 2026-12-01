@@ -305,7 +305,12 @@ export function buildSourceReview(
       issues: issues.filter((i) => ids.has(i.segmentId)),
     };
   };
-  for (const candidate of candidates) {
+  // Historical candidates may be interleaved by prior batch/review collection.
+  // Group by original segment order to avoid repeating the same page in many
+  // saved batches. Identity, text, quotations and every candidate stay intact.
+  const order=new Map([...segments.keys()].map((id,index)=>[id,index]));
+  const ordered=[...candidates].sort((a,b)=>(order.get(a.segmentId)??Number.MAX_SAFE_INTEGER)-(order.get(b.segmentId)??Number.MAX_SAFE_INTEGER));
+  for (const candidate of ordered) {
     let next = append(batch, candidate);
     if (
       batch.candidates.length &&
@@ -574,6 +579,7 @@ export class SourceVerification {
       disposition = 'resolved',
       reviewer = 'user',
       reviewBinding,
+      reviewPolicy,
     },
   ) {
     const candidate = this.candidates.find((c) => c.id === id);
@@ -620,6 +626,7 @@ export class SourceVerification {
       disposition,
       reviewer,
       ...(reviewer === 'assistant' && typeof reviewBinding === 'string' && /^[a-f0-9]{64}$/.test(reviewBinding) ? {reviewBinding} : {}),
+      ...(reviewer === 'assistant' && typeof reviewPolicy === 'string' ? {reviewPolicy} : {}),
       target: this.plan?.target || this.analysis.name,
       at: new Date().toISOString(),
     };

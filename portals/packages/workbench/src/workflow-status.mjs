@@ -139,10 +139,12 @@ export async function inspectWorkflow(runtime) {
   output.execution = execution(latest);
   if(tender){
     analysis.execution=({running:'running',waiting:'waiting',paused:'paused',failed:'error'}[tender.state]||'idle');
-    analysis.state=analysis.valid?'complete':tender.state==='waiting'?'blocked':'active';
+    analysis.state=analysis.valid?'complete':['waiting','paused','cancelled','failed','error'].includes(tender.state)?'blocked':'active';
     analysis.count=tender.issues.filter(issue=>issue.state==='open').length;
     analysis.reason=analysis.valid?'\u672c\u7248\u4f9d\u636e\u5df2\u5b8c\u6574\u5904\u7406':analysis.count?'\u5c0f\u745c\u9700\u8981\u4fe1\u606f\u6216\u51b3\u7b56\u540e\u7ee7\u7eed':'\u5c0f\u745c\u6b63\u5728\u81ea\u52a8\u6574\u7406\u672c\u7248\u8981\u6c42';
     analysis.startedAt=tender.createdAt;
+    if (tender.state==='cancelled') analysis.reason='\u89e3\u8bfb\u5df2\u53d6\u6d88\uff0c\u53ef\u660e\u786e\u91cd\u542f\u5e76\u590d\u7528\u5df2\u6838\u9a8c\u7ed3\u679c';
+    if (tender.state==='paused') analysis.reason='\u89e3\u8bfb\u5df2\u6682\u505c\uff0c\u7b49\u5f85\u7ee7\u7eed';
     if(analysis.valid)analysis.completedAt=tender.completedAt;
     if(!confirmed)requirements.reason='\u6709\u6548\u9700\u6c42\u4e0e\u5f85\u51b3\u7b56\u9879\u7531\u5c0f\u745c\u6301\u7eed\u6574\u7406';
   }
