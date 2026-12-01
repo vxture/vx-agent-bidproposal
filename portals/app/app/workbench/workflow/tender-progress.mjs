@@ -65,12 +65,14 @@ export function canStartProduction(session) {
 export function activeProductionAction(session) {
   const run = session.production?.run;
   if (!run || ["completed", "cancelled"].includes(run.state)) return null;
+  if (session.production.recovery) return session.production.recovery;
   if (run.state === "running") return { action: "pause", label: "\u6682\u505c\u81ea\u52a8\u7f16\u5236" };
   if (run.state === "paused") return { action: "resume", label: "\u7ee7\u7eed\u81ea\u52a8\u7f16\u5236" };
   return { action: "inspect", label: "\u5904\u7406\u5f85\u529e" };
 }
 export function tenderPrimaryAction(data) {
   const run = data?.run, progress = tenderProgress(data);
+  if (run?.state === "cancelled") return { action: "restart", label: "\u91cd\u542f\u89e3\u8bfb\uff08\u4fdd\u7559\u5df2\u5b8c\u6210\u7ed3\u679c\uff09" };
   if (!run || ["completed", "cancelled"].includes(run.state)) return { action: "start", label: "\u4ea4\u7ed9\u5c0f\u745c\u81ea\u52a8\u5904\u7406" };
   if (progress?.timeout) return { action: "inspect", label: "\u67e5\u770b\u8d85\u65f6\u4efb\u52a1" };
   const issues = tenderRequests(data);
@@ -120,7 +122,7 @@ export function tenderProgress(data) {
   else if (run.state === "running" && !current && ["analysis", "verification", "relationships"].includes(run.phase)) state = activeJob?.state === "completed" ? "\u672c\u9636\u6bb5\u6279\u6b21\u5df2\u4fdd\u5b58\uff0c\u7b49\u5f85\u6838\u9a8c" : "\u5c1a\u672a\u83b7\u53d6\u5f53\u524d\u4efb\u52a1\u8bb0\u5f55";
   if (timeout) state = stopping ? "\u672c\u6279\u5df2\u8d85\u65f6\uff0c\u6b63\u5728\u5b89\u5168\u505c\u6b62" : "\u672c\u6279\u5df2\u8d85\u65f6\u505c\u6b62";
   if (missingMain) state = '\u4e3b\u62db\u6807\u6587\u4ef6\u5f85\u6062\u590d\uff0c\u5df2\u5b8c\u6210\u7ed3\u679c\u4fdd\u7559';
-  if (!missingMain && !timeout && current?.driver==='running' && (current.operationId || run.issues?.some(i=>i.systemReview?.state==='processing')))
+  if (['running','waiting'].includes(run.state) && !missingMain && !timeout && current?.driver==='running' && (current.operationId || run.issues?.some(i=>i.systemReview?.state==='processing')))
     state='\u5c0f\u745c\u6b63\u5728\u81ea\u52a8\u590d\u6838';
   const queue=tenderReviewQueue(data);
   const count = (done, total, unit) => done + "/" + total + " " + unit;

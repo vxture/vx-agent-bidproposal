@@ -316,3 +316,32 @@ test("progress-only updates and failed/recovered polling notify the UI without c
   failed = false; await f.session.loadTender(); assert.equal(f.session.tenderError, "");
   assert.ok(f.session.snapshot.revision > errored); assert.equal(f.session.tender.run.id, "retained");
 });
+
+test("a reopened production recovery uses the persisted command identity and does not invent a second restart", async () => {
+  const f = fixture(), requestId = crypto.randomUUID(), sent: any[] = [];
+  const production = { revision: 7, run: {state:"waiting",phase:"analysis"},
+    recovery:{action:"restart-analysis",requestId},files:[] };
+  f.session.production = production;
+  f.runtime.request = async (method, path, body) => {
+    if (path === "/production-execution") {
+      if (method === "POST") sent.push(body);
+      return {ok:true,body:production} as never;
+    }
+    return {ok:false,status:404};
+  };
+  await f.session.productionCommand("restart-analysis");
+  assert.equal(sent.length,1); assert.equal(sent[0].requestId,requestId); assert.equal(sent[0].revision,7);
+});
+
+test("production read failure and recovery notify subscribers even when saved progress is unchanged", async () => {
+  const f = fixture(), value = { revision: 3, run: { id: "retained", state: "running" }, files: [] };
+  let failed = false;
+  f.runtime.request = async () => failed ? { ok: false, status: 503 } as never : { ok: true, body: value } as never;
+  await f.session.loadProduction(); const good = f.session.snapshot.revision;
+  failed = true; await f.session.loadProduction();
+  assert.equal(f.session.production, value); assert.ok(f.session.productionError);
+  assert.ok(f.session.snapshot.revision > good);
+  const stale = f.session.snapshot.revision;
+  failed = false; await f.session.loadProduction();
+  assert.equal(f.session.productionError, ""); assert.ok(f.session.snapshot.revision > stale);
+});

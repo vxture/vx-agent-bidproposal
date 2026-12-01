@@ -22,7 +22,9 @@ import { hasDataAccess, type Entitlement } from "../entitlement/types";
 import { workbenchCoverage } from "./coverage-cache";
 import { canManageWorkspace } from "../auth/lib/claims";
 
+const workbenchErrorBrand = Symbol.for("bidproposal.WorkbenchError");
 export class WorkbenchError extends Error {
+  readonly [workbenchErrorBrand] = true;
   constructor(
     readonly status: number,
     readonly code: string,
@@ -30,6 +32,14 @@ export class WorkbenchError extends Error {
   ) {
     super(message);
   }
+}
+/** Runtime hosts survive Next module generations; JSON cannot forge this symbol. */
+export function isWorkbenchError(error: unknown): error is WorkbenchError {
+  if (!(error instanceof Error)) return false;
+  const value = error as WorkbenchError;
+  return (value as any)[Symbol.for("bidproposal.WorkbenchError")] === true &&
+    Number.isInteger(value.status) && value.status >= 400 && value.status <= 599 &&
+    typeof value.code === "string" && /^[A-Z][A-Z0-9_]{0,79}$/.test(value.code);
 }
 export interface Principal {
   displayName?: string;

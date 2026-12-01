@@ -98,5 +98,11 @@ export async function readAtlasStream(res: Response, activity: (progress: Stream
     return { modelCode: done.modelCode as string, message: { role: "assistant", content,
       ...(tools.length ? { toolCalls: tools } : {}), ...(done.reasoning ? { reasoning: done.reasoning as AtlasReasoning } : {}) },
       usage, ...(done.finishReason ? { finishReason: done.finishReason as string } : {}) };
+  } catch (error) {
+    // TextDecoder rejects malformed UTF-8 with a TypeError. Keep it distinct
+    // from an actual reader/socket failure and never leak the decoder payload.
+    if (error instanceof TypeError && (error as NodeJS.ErrnoException).code === "ERR_ENCODING_INVALID_ENCODED_DATA")
+      throw new AtlasStreamError("INVALID_STREAM");
+    throw error;
   } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
 }

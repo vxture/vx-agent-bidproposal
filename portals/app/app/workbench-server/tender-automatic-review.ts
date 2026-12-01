@@ -3,9 +3,10 @@ import { randomUUID, createHash } from "node:crypto";
 import type { AIGatewayPort } from "@vxture/ruyin-core";
 import type { BidRuntime } from "./service";
 import { samePrincipal, type Principal } from "./identity";
+import { AUTO_REVIEW_POLICY } from "@bidproposal/workbench/tender";
 
 const PRODUCT = "bidproposal", key = (id: string) => "runtime_auth_source_review_" + id;
-type Plan = {inputDigest:string;goalId:string;basisDigest:string;scope:string;fileId:string;sourceHash:string;issues:unknown[]};
+type Plan = {policy?:string;inputDigest:string;goalId:string;basisDigest:string;scope:string;fileId:string;sourceHash:string;issues:unknown[]};
 type Operation = {id:string;inputDigest:string;goalId:string;basisDigest:string;fileId:string;sourceHash:string;
   state:"processing"|"completed"|"blocked";phase:"generation"|"verification";attempts:number;
   content?:string;code?:string;createdAt:string;updatedAt:string;verified?:boolean};
@@ -38,6 +39,7 @@ export class TenderAutomaticReview {
   }
   async review(pid: string, plan: Plan, objective: string, constraints: string[], principal: Principal, operationId?: string) {
     await this.service.checkProject(pid,true);
+    if (plan.policy!==AUTO_REVIEW_POLICY) return {state:'blocked',code:'REVIEW_POLICY_CHANGED'};
     const {inputDigest,...payload}=plan;
     if (Buffer.byteLength(JSON.stringify(plan))>32000 || createHash('sha256').update(JSON.stringify(payload)).digest('hex')!==inputDigest)
       return {state:'blocked',code:'REVIEW_INPUT_CHANGED'};

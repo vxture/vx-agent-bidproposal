@@ -7,7 +7,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { authorizeExecution, type Principal } from "./identity";
+import { authorizeExecution, isWorkbenchError, WorkbenchError, type Principal } from "./identity";
 import { toAuthUser } from "../auth/lib/claims";
 import { EMPTY_ENTITLEMENT } from "../entitlement/types";
 const pinned: Principal = {
@@ -16,6 +16,14 @@ const pinned: Principal = {
   orgId: "org-a",
   workspaceId: "workspace-a",
 };
+test("runtime errors retain status across module generations without accepting JSON or invalid fields", () => {
+  const error = new WorkbenchError(404, "NOT_FOUND", "Unavailable");
+  assert.ok(isWorkbenchError(error));
+  const priorGeneration = Object.assign(new Error("Old generation"), { status: 409, code: "TENDER_RECOVERY_REQUIRED", [Symbol.for("bidproposal.WorkbenchError")]: true });
+  assert.ok(isWorkbenchError(priorGeneration));
+  assert.equal(isWorkbenchError(JSON.parse(JSON.stringify(error))), false);
+  assert.equal(isWorkbenchError(Object.assign(new Error("Invalid"), { status: 200, code: "OK", [Symbol.for("bidproposal.WorkbenchError")]: true })), false);
+});
 function context(changes: Record<string, unknown> = {}) {
   return {
     user: toAuthUser({

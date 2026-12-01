@@ -84,6 +84,7 @@ export class WritingWorkspaceSession {
     await this.loadProduction();
   }
   async loadProduction() {
+    const previousError = this.productionError;
     try {
       const response = await this.runtime.request("GET", "/production-execution");
       if (response.status === 404) return;
@@ -91,12 +92,14 @@ export class WritingWorkspaceSession {
       if (key !== this.productionKey) { this.production = value; this.productionKey = key; this.emit(); }
       this.productionError = "";
     } catch { this.productionError = "\u5168\u6d41\u7a0b\u8fdb\u5c55\u6682\u65f6\u65e0\u6cd5\u8bfb\u53d6"; }
+    if (previousError !== this.productionError) this.emit();
   }
   async productionCommand(action) {
     if (this.snapshot.dirty || this.snapshot.busy) return;
     this.runtime.openAssistant?.();
     await this.perform(async () => {
-      if (this.productionPending?.action !== action) this.productionPending = { action, requestId: crypto.randomUUID(), revision: this.production?.revision || 0 };
+      if (this.productionPending?.action !== action) this.productionPending = { action,
+        requestId: this.production?.recovery?.action === action && this.production.recovery.requestId || crypto.randomUUID(), revision: this.production?.revision || 0 };
       const response = await this.runtime.request("POST", "/production-execution", this.productionPending);
       if (response.status === 409) { this.productionPending = null; await this.loadProduction(); }
       this.production = checked(response); this.productionPending = null;
@@ -257,7 +260,7 @@ export class WritingWorkspaceSession {
       });
       return;
     }
-    if (["start", "resume", "retry", "decision"].includes(action)) this.runtime.openAssistant?.();
+    if (["start", "restart", "resume", "retry", "decision"].includes(action)) this.runtime.openAssistant?.();
     await this.perform(async () => {
       this.emit({ tenderAction: action });
       try {

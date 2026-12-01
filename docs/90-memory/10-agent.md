@@ -1,3 +1,61 @@
+Q3 IMPLEMENTED/DRAFT PR87: https://github.com/vxture/vx-agent-bidproposal/pull/87 .
+Explicit checkout C:\Users\stonesomker\.codex\worktrees\bid-shared-runtime\vxture-ruyin
+is standalone vx-agent-bidproposal clone; branch codex/q3-browser-delivery.
+Combined Q1/Q2 are held drafts85/86. No main merge/tag/deploy/live mutations.
+Batch370 records full Next15 browser, signed localOIDC, platform/AtlasHTTP,
+real encrypted runtime/server scheduler; no auth bypass or custom renderer.
+Local520app+184model+7desktop passed; latest model185 and affectedapp30 pass.
+Alltypes pass. Linux60b62ad run46673921794 full fivechecks/Sonar/standalone/
+desktop/realWriter/browser pass. Four browser cases103.5s, realRedis/Writer.
+Browser downloadsDOCX26315B/PDF75796B, all5PDFpages visually checked and valid.
+Model responses/verdicts are synthetic; Q4 owns real model/Qinling acceptance.
+Q3 repairs: stopped-analysis explicit retry projection, read-error emission,
+cross-module typed errors, async-mounted width observation, and startup safety:
+interrupt executing/verifying/suspended tasks before generic recovery so unknown
+model turns cannot silently replay. Distinct startup_interrupted stop reason.
+Latest screenshot assertions wait for stage loading/PDF painting; final PR-head
+checks remain the authority. APIpush fallback hash-verifies canonicalGit commits
+without changing credentials; original local refs retained under refs/codex/q3*.
+
+Q2 IMPLEMENTED/DRAFT PR86: https://github.com/vxture/vx-agent-bidproposal/pull/86 .
+Independent508app/183model/7desktop(698) local pass; combinedQ1+Q2at59d789f has
+518app/184model/7desktop(709) pass and types pass, no failures/skips. Local-only
+integration branch not pushed; returned to Q2. Codeee3d92d remote fivechecks/
+Sonar/Linuxstandalone/APIsmoke/desktopartifact/realWriterDOCX-PDF/conversion pass
+run46656561518; final docs-head checks pending. GitHTTPSreset resolved viaAPI:
+allblobs/tree/canonicalcommit hashverified; originalb6213d7 retainedin
+refs/codex/q2-original-local. No credentials or connection settings changed.
+Owner approved AI/evidence reliability, batch360, no release.
+Explicit checkout C:\Users\stonesomker\.codex\worktrees\bid-shared-runtime\vxture-ruyin,
+branch codex/q2-ai-evidence-reliability from772e5d9(origin/main/v0.3.29).
+Q1 draftPR85 remains independent and held; no primary checkout edits/newworktree/
+agents/platform/kernel changes. Q2 source-exception-v2 requires original scope
+basis and disputed quote, blocks material conflicts/incomplete evidence, retains
+actor/policy/citations. Pendingv1 plans blocked; completed history not rewritten.
+Atlas malformedUTF8 is typed; refusal correlation retained; six-minute thinking
+clock/HTTP negative/prose/invalid verdict/disconnect/quota tests pass without
+unknown replay. Source-review ordering fixes interleaved candidate capacity.
+Synthetic89p/634candidate baseline and localHTTPmetrics are retained by CI as
+ai-reliability-baseline; no live-model cost/speed claims. Local508app/183model/
+7desktop pass; final documentation-only head still requires fresh CI.
+No merge/tag/deploy/restart/live project checkpoint or original file changes.
+Q1 IMPLEMENTED/DRAFT PR85: https://github.com/vxture/vx-agent-bidproposal/pull/85 .
+Local505app/175model/7desktop tests pass, zero failures/skips. Types/static/staged
+gitleaks pass. Next compile passes; Windows standalone symlinks fail EPERM.
+Final-head Linux/fivecontexts/realWriter checks remain required. No publication.
+Owner approved implementation/testing only, batch350.
+Use explicit checkout C:\Users\stonesomker\.codex\worktrees\bid-shared-runtime\vxture-ruyin,
+restored as a standalone clone from deployed v0.3.29(772e5d9), branch
+codex/q1-execution-recovery. Do not touch primary checkout modifications.
+No agents/new linked worktree. No merge/tag/deploy/live project mutations.
+Linked cancelled-goal restart preserves full protected history and verified steps
+through public residual jobs. Durable parent/child intent survives lost response,
+pause and host restart. Current first-lot/common basis is activated; scope-neutral
+reading/extraction stays. Whole production uses aggregate child counts; eligible
+automatic doubts are pending unless an actual operation is active. Batch350 has
+test evidence and limitations. Live cancelled run remains unchanged; real-project
+and publication acceptance are separate. Older status paragraphs below are history.
+
 IMPLEMENTED/DRAFT PR84: https://github.com/vxture/vx-agent-bidproposal/pull/84 .
 Final495app/174model/7desktop local tests and types/static guards pass;
 12final focusedcases include in-flight restart refusal. Exact final

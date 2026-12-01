@@ -6,6 +6,7 @@ const phases = { authorizing: "\u6838\u5bf9\u767b\u5f55\u4e0e\u6743\u9650", call
 const stops = { inactivity_timeout: "\u6279\u6b21\u65e0\u8fdb\u5c55\u81ea\u52a8\u505c\u6b62", explicit_retry: "\u660e\u786e\u91cd\u8bd5\u524d\u505c\u6b62\u65e7\u4efb\u52a1", startup_paused: "\u91cd\u542f\u65f6\u4fdd\u6301\u539f\u6682\u505c", production_failure: "\u81ea\u52a8\u7f16\u5236\u6545\u969c\u6536\u5c3e", production_pause: "\u81ea\u52a8\u7f16\u5236\u6682\u505c", production_cancel: "\u81ea\u52a8\u7f16\u5236\u53d6\u6d88", user_cancel: "\u7528\u6237\u53d6\u6d88" };
 const states = { not_started: "\u672a\u5f00\u59cb", created: "\u5f85\u542f\u52a8", selecting: "\u51c6\u5907\u4e2d", executing: "\u6267\u884c\u4e2d", verifying: "\u6838\u9a8c\u4e2d", finalizing: "\u4fdd\u5b58\u4e2d", waiting_human: "\u7b49\u5f85\u786e\u8ba4", suspended: "\u5df2\u6302\u8d77", failed: "\u6267\u884c\u5931\u8d25", cancelled: "\u5df2\u53d6\u6d88", completed: "\u5df2\u5b8c\u6210" };
 const drivers = { running: "\u8fd0\u884c\u4e2d", queued: "\u6392\u961f", idle: "\u7a7a\u95f2", unknown: "\u672a\u8bb0\u5f55" };
+stops.startup_interrupted = "\u670d\u52a1\u91cd\u542f\u4e2d\u65ad\uff0c\u4e0a\u6e38\u7ed3\u679c\u672a\u77e5\uff0c\u8bf7\u6838\u5bf9\u540e\u660e\u786e\u91cd\u8bd5";
 phases.streaming = "\u6b63\u5728\u63a5\u6536\u6a21\u578b\u8f93\u51fa";
 const time = (value) => new Date(value).toLocaleString("zh-CN", { hour12: false });
 

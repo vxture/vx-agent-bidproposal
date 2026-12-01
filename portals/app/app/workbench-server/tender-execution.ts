@@ -14,6 +14,7 @@ import { WorkbenchError, samePrincipal, type Principal } from "./identity";
 import { tenderTaskProgress } from "./tender-task-progress";
 import { VerificationRecovery, verificationRecoveryKey } from "./verification-recovery";
 import { TenderAutomaticReview } from "./tender-automatic-review";
+import { TenderJobRecovery } from "./tender-job-recovery";
 const PRODUCT = "bidproposal",
   AUTH = "runtime_auth_tender_execution";
 type Command = {
@@ -35,12 +36,14 @@ export class TenderWorkflows {
   private readonly versionOnlyPolicy: string;
   readonly verificationRecovery: VerificationRecovery;
   readonly automaticReview: TenderAutomaticReview;
+  readonly jobRecovery: TenderJobRecovery;
   constructor(
     private service: BidRuntime,
     contract: unknown,
   ) {
     this.verificationRecovery = new VerificationRecovery(service);
     this.automaticReview = new TenderAutomaticReview(service);
+    this.jobRecovery = new TenderJobRecovery(service);
     this.policy = createHash("sha256")
       .update(JSON.stringify({ contract, parser: "reader-v1", schema: 1 }))
       .digest("hex");
@@ -120,6 +123,13 @@ export class TenderWorkflows {
         job, await service.runtime.listTaskInstances(pid), service.tasks,
       )?.current,
       stopJob: (jobId: string) => this.stopForRetry(pid, jobId, "inactivity_timeout"),
+      assertRestart: async (ids: string[]) => {
+        const run = saved && JSON.parse(saved.markdown);
+        if (this.automaticReview.busy(pid) || (run?.automaticReviews || []).some((review: {operationId?:string}) =>
+          review.operationId && this.automaticReview.read(pid, review.operationId)?.state === "processing"))
+          throw new WorkbenchError(409, "TASK_STILL_SETTLING", "\u4e0a\u4e00\u6b21\u81ea\u52a8\u590d\u6838\u5c1a\u672a\u786e\u8ba4\u7ed3\u675f\uff0c\u8bf7\u5148\u6838\u5bf9\u6267\u884c\u8bb0\u5f55");
+        await this.jobRecovery.assertSettled(pid, ids);
+      },
       recoverVerification: principal ? (job: Parameters<VerificationRecovery["recover"]>[1]) => this.verificationRecovery.recover(pid, job, principal) : undefined,
       automaticReview: principal ? (plan: Parameters<TenderAutomaticReview["review"]>[1], objective: string, constraints: string[], id?: string) =>
         this.automaticReview.review(pid,plan,objective,constraints,principal,id) : undefined,
@@ -206,8 +216,8 @@ export class TenderWorkflows {
           if (method === "GET")
             value =
               parts.length === 1
-                ? { items: service.jobs.list(pid, PRODUCT) }
-                : service.jobs.get(pid, PRODUCT, parts[1]!);
+                ? { items: this.jobRecovery.list(pid) }
+                : this.jobRecovery.get(pid, parts[1]!);
           else if (method === "POST" && parts.length === 1 && principal) {
             const steps = body?.steps as { taskId: string }[];
             if (
@@ -243,13 +253,14 @@ export class TenderWorkflows {
               return { ok: true, status: 200, body: value };
             }
             if (["retry", "resume"].includes(String(body?.action)))
-              service.reauthorizeJob(pid, parts[1]!, principal);
-            value = await service.jobs.control(
+              service.reauthorizeJob(pid, this.jobRecovery.effectiveId(pid, parts[1]!), principal);
+            await service.jobs.control(
               pid,
               PRODUCT,
-              parts[1]!,
+              this.jobRecovery.effectiveId(pid, parts[1]!),
               body?.action as never,
             );
+            value = this.jobRecovery.get(pid, parts[1]!);
           }
         }
         return value === undefined
@@ -273,19 +284,20 @@ export class TenderWorkflows {
   async stopOwnedJobs(pid: string, ids: string[], allowed: string[]) {
     const tasks = await this.service.runtime.listTaskInstances(pid);
     for (const id of new Set(ids)) {
-      const job = this.service.jobs.get(pid, PRODUCT, id);
+      const job = this.jobRecovery.get(pid, id);
       if (!job || ["completed", "cancelled"].includes(job.state) || !job.steps.every((step) => allowed.includes(step.taskId))) continue;
       const current = job.steps.find((step) => step.state !== "done"), task = tasks.find((task) => task.id === current?.taskInstanceId);
       if (task && ["created", "selecting", "executing", "verifying", "finalizing", "suspended"].includes(task.state)) await this.stopForRetry(pid, id, "startup_paused");
-      else if (!job.paused && job.state !== "error") await this.service.jobs.control(pid, PRODUCT, id, "pause");
+      else if (!job.paused && job.state !== "error") await this.service.jobs.control(pid, PRODUCT, this.jobRecovery.effectiveId(pid, id), "pause");
     }
   }
   private async stopForRetry(pid: string, id: string, reason: TaskStopReason) {
-    let job = this.service.jobs.get(pid, PRODUCT, id);
+    const effectiveId = this.jobRecovery.effectiveId(pid, id);
+    let job = this.jobRecovery.get(pid, id);
     if (!job) throw new WorkbenchError(404, "JOB_NOT_FOUND", "Job unavailable");
     if (["completed", "cancelled"].includes(job.state)) return job;
-    if (job.state !== "error" && !job.paused) await this.service.jobs.control(pid, PRODUCT, id, "pause");
-    job = this.service.jobs.get(pid, PRODUCT, id)!;
+    if (job.state !== "error" && !job.paused) await this.service.jobs.control(pid, PRODUCT, effectiveId, "pause");
+    job = this.jobRecovery.get(pid, id)!;
     const step = job.steps.find((step) => step.state !== "done");
     if (step?.taskInstanceId) {
       const task = (await this.service.runtime.listTaskInstances(pid)).find((task) => task.id === step.taskInstanceId);
@@ -293,25 +305,47 @@ export class TenderWorkflows {
         await this.service.stopTask(pid, task.id, reason);
     }
     // Public tick observes a cancelled task as job error; retry never accepts cancelled jobs.
-    await this.service.jobs.tick(pid, PRODUCT, id);
-    return this.service.jobs.get(pid, PRODUCT, id)!;
+    await this.service.jobs.tick(pid, PRODUCT, effectiveId);
+    return this.jobRecovery.get(pid, id)!;
   }
-  private async retryJob(pid: string, id: string, principal: Principal, allowed: string[]) {
-    const job = this.service.jobs.get(pid, PRODUCT, id);
+  private async retryJob(pid: string, id: string, principal: Principal, allowed: string[]): Promise<NonNullable<ReturnType<TenderJobRecovery["get"]>>> {
+    const job = this.jobRecovery.get(pid, id);
     if (!job || job.steps.some((step) => !allowed.includes(step.taskId)))
       throw new WorkbenchError(403, "TENDER_TASK_REQUIRED", "This goal cannot retry an unrelated job");
-    this.service.reauthorizeJob(pid, id, principal);
+    if (job.state === "cancelled" || job.recoveryPending) {
+      const recovered = await this.jobRecovery.recover(pid, id, principal);
+      // An accepted residual may have been paused before the original response arrived.
+      // Finish that same intent, then apply this explicit retry through ordinary controls.
+      if (["error", "paused"].includes(recovered.state)) return this.retryJob(pid, id, principal, allowed);
+      return recovered;
+    }
+    const effectiveId = this.jobRecovery.effectiveId(pid, id);
+    this.service.reauthorizeJob(pid, effectiveId, principal);
     const step = job.steps.find((step) => step.state !== "done");
     const task = step?.taskInstanceId && (await this.service.runtime.listTaskInstances(pid)).find((task) => task.id === step.taskInstanceId);
+    if (task && !this.service.tasks.isRunning(task.id) && !this.service.tasks.isQueued(task.id) &&
+        !job.cancelRequested && job.paused && task.state === "waiting_human" &&
+        pendingCheckpoint(task)?.kind === "context_confirm" && !Object.keys(task.capabilityOutputs).length &&
+        job.contextApproval?.requestHash === job.requestHash && job.contextApproval.contractHash === job.contractHash) {
+      // No model work has started. The runtime rechecks the exact approved context before continuing.
+      await this.service.jobs.control(pid, PRODUCT, effectiveId, "resume");
+      return this.jobRecovery.get(pid, id)!;
+    }
     if (task && (this.service.tasks.isRunning(task.id) || this.service.tasks.isQueued(task.id) ||
         task.state !== "suspended" && !["completed", "failed", "cancelled"].includes(task.state)))
       throw new WorkbenchError(409, "TASK_STILL_SETTLING", "\u4e0a\u4e00\u6279\u4ecd\u5728\u505c\u6b62\u6216\u7b49\u5f85\u786e\u8ba4\uff0c\u8bf7\u5148\u67e5\u770b\u4efb\u52a1\u8bb0\u5f55");
     const settled = await this.stopForRetry(pid, id, "explicit_retry");
     if (settled.state === "completed") return settled;
-    if (settled.state === "error") return this.service.jobs.control(pid, PRODUCT, id, "retry");
+    if (settled.state === "error") {
+      await this.service.jobs.control(pid, PRODUCT, effectiveId, "retry");
+      return this.jobRecovery.get(pid, id)!;
+    }
     if (settled.state === "paused" && !settled.cancelRequested) {
       const pending = settled.steps.find((step) => step.state !== "done");
-      if (!pending?.taskInstanceId) return this.service.jobs.control(pid, PRODUCT, id, "resume");
+      if (!pending?.taskInstanceId) {
+        await this.service.jobs.control(pid, PRODUCT, effectiveId, "resume");
+        return this.jobRecovery.get(pid, id)!;
+      }
     }
     throw new WorkbenchError(409, "TASK_STILL_SETTLING", "\u8be5\u4f5c\u4e1a\u6682\u65f6\u65e0\u6cd5\u91cd\u8bd5\uff0c\u8bf7\u6838\u5bf9\u5b9e\u9645\u505c\u6b62\u72b6\u6001");
   }
@@ -320,7 +354,7 @@ export class TenderWorkflows {
     return this.withProgress(pid, await this.controller(pid).view());
   }
   private async withProgress(pid: string, value: Awaited<ReturnType<TenderExecution["view"]>>) {
-    const jobs = this.service.jobs.list(pid, PRODUCT);
+    const jobs = this.jobRecovery.list(pid);
     const readings = this.service.readings.list(pid, PRODUCT);
     const tasks = (await this.service.runtime.listTaskInstances(pid)).map((task) => {
       const saved = this.document(pid, taskFailureKey(task.id));
@@ -488,7 +522,7 @@ export class TenderWorkflows {
         const ids = new Set([...(run.files || []).flatMap((file) => [file.analysisId, file.reviewId]), ...relationshipJobIds(run.relationship)].filter((id): id is string => !!id));
         const tasks = await this.service.runtime.listTaskInstances(project.id);
         for (const id of ids) {
-          const job = this.service.jobs.get(project.id, PRODUCT, id), step = job?.steps.find((step) => step.state !== "done");
+          const job = this.jobRecovery.get(project.id, id), step = job?.steps.find((step) => step.state !== "done");
           const task = tasks.find((task) => task.id === step?.taskInstanceId);
           if (task && ["created", "selecting", "executing", "verifying", "finalizing", "suspended"].includes(task.state))
             await this.stopForRetry(project.id, id, run.issues?.some((issue) => issue.type === "timeout" && issue.state === "open" && issue.jobId === id) ? "inactivity_timeout" : "startup_paused");
@@ -496,7 +530,7 @@ export class TenderWorkflows {
       }
       for (const issue of run.issues || []) {
         if (issue.type !== "timeout" || issue.state !== "open") continue;
-        const job = this.service.jobs.get(project.id, PRODUCT, issue.jobId);
+        const job = this.jobRecovery.get(project.id, issue.jobId);
         if (!job || ["completed", "cancelled"].includes(job.state)) continue;
         await this.stopForRetry(project.id, job.id, "inactivity_timeout");
       }

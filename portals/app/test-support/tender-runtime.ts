@@ -77,12 +77,18 @@ export function syntheticRuntime(
           "This isolated acceptance runtime does not render documents",
         );
       }),
-    gateway: gateway || {
-      turn: async (request) => {
+    gateway: gateway || syntheticGateway({ conflict, manuscript, transform }),
+  });
+}
+
+/** Deterministic model fixture, also served over the actual Atlas SSE wire in Q3. */
+export function syntheticGateway({ conflict = false, manuscript = false, transform = undefined as undefined | ((request: any, result: any) => Promise<any> | any) } = {}) {
+  return {
+      turn: async (request: any) => {
         if (request.capability.startsWith("verify:"))
           return transform ? transform(request, { kind: "verdict", passed: true }) : { kind: "verdict", passed: true };
         const context = request.context.find(
-          (item) => item.origin.kind === "connector",
+          (item: any) => item.origin.kind === "connector",
         );
         const input = JSON.parse((context?.content as { text: string }).text);
         let result;
@@ -224,13 +230,12 @@ export function syntheticRuntime(
                   ]
                 : [],
           };
-        else if (input.policy==='source-exception-v1') result={inputDigest:input.inputDigest,decisions:input.issues.map((issue:{id:string})=>({
+        else if (/^source-exception-v[12]$/.test(input.policy)) result={inputDigest:input.inputDigest,decisions:input.issues.map((issue:{id:string})=>({
           id:issue.id,action:'human',kind:'missing_material',scope:'uncertain',reason:'Synthetic review retains the source question for actual evidence',references:[]
         }))};
         else if (!result) throw Error("Unexpected synthetic task input");
         const output = { kind: "content", content: JSON.stringify(result) } as const;
         return transform ? transform(request, output) : output;
       },
-    },
-  });
+    };
 }

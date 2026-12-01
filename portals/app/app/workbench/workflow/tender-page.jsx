@@ -282,11 +282,11 @@ export function TenderReviewQueue({session}) {
   const queue=tenderReviewQueue(session.tender),[shown,setShown]=useState(10);
   const files=session.tender?.run?.files || [];
   return <div className="jadera-tender-requests" data-review-queue>
-    <div className="grid grid-cols-3 gap-md" aria-label={'\u590d\u6838\u5904\u7406\u6982\u51b5'}>
-      {[["\u81ea\u52a8\u5904\u7406",queue.automatic.length],["\u5df2\u81ea\u52a8\u5904\u7406",queue.processed.length],["\u9700\u8981\u4f60\u51b3\u5b9a",queue.groups.length]].map(([title,count])=>
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-md" aria-label={'\u590d\u6838\u5904\u7406\u6982\u51b5'}>
+      {[["\u5f85\u81ea\u52a8\u590d\u6838",queue.pendingAutomatic.length],["\u6b63\u5728\u590d\u6838",queue.activeAutomatic.length],["\u5df2\u81ea\u52a8\u5904\u7406",queue.processed.length],["\u9700\u8981\u4f60\u51b3\u5b9a",queue.groups.length]].map(([title,count])=>
         <Card key={title} className="min-w-0 p-md"><span className="text-body-sm text-muted-foreground">{title}</span><p className="font-mono text-xl tabular-nums">{count}</p></Card>)}
     </div>
-    {queue.automatic.length ? <p role="status">{'\u5c0f\u745c\u5c06\u81ea\u52a8\u8865\u8bfb\u76f8\u90bb\u9875\u548c\u8868\u683c\u4f9d\u636e\uff0c\u5b8c\u6210\u540e\u4fdd\u7559\u5f15\u7528\u548c\u5904\u7406\u8bb0\u5f55\u3002'}</p> : null}
+    {queue.pendingAutomatic.length ? <p role="status">{queue.activeAutomatic.length ? '\u5176\u4f59\u7591\u70b9\u6b63\u5728\u7b49\u5f85\u81ea\u52a8\u590d\u6838' : '\u81ea\u52a8\u590d\u6838\u5c1a\u672a\u542f\u52a8\u6216\u5df2\u505c\u6b62\uff0c\u8bf7\u6839\u636e\u5f53\u524d\u4efb\u52a1\u72b6\u6001\u7ee7\u7eed\u6216\u660e\u786e\u91cd\u542f'}</p> : null}
     {queue.system.length ? <details open><summary className="cursor-pointer rounded-md p-md hover:bg-muted/50 focus-visible:outline-2">{'\u7cfb\u7edf\u5f85\u5904\u7406\uff08'+queue.system.length+'\uff09'}</summary>
       <p className="text-body-sm text-muted-foreground">{'\u6267\u884c\u6216\u6838\u9a8c\u5f02\u5e38\uff0c\u4e0d\u4ee3\u8868\u9700\u8981\u4f60\u4f5c\u4e1a\u52a1\u53d6\u820d\u3002\u539f\u95ee\u9898\u548c\u7ed3\u679c\u5747\u4fdd\u7559\u3002'}</p>
       {queue.system.map(issue=><RequestCard key={issue.id} issue={issue} session={session}/>)}</details> : null}
