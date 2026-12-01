@@ -77,7 +77,10 @@ export class TenderAutomaticReview {
       const generated = await this.service.gateway.turn(request);
       if (this.closed) return;
       if (generated.kind!=='content' || Buffer.byteLength(generated.content)>100000) throw Error('REVIEW_RESULT_INVALID');
-      record.content=generated.content; record.phase='verification'; record.attempts=0; this.save(pid,record);
+      record.content=generated.content; this.save(pid,record);
+      // Deterministic format/source failures need no additional paid verdict.
+      await this.validateOutput(pid,plan,generated.content);
+      record.phase='verification'; record.attempts=0; this.save(pid,record);
       const review: Request = {...request,capability:'verify:tender_exception_check',messages:[{role:'assistant',content:generated.content}]};
       for (let attempt=0;attempt<2;attempt++) {
         if (this.closed || !this.authorized(pid,plan,principal)) throw Error('REVIEW_SCOPE_CHANGED');
@@ -97,11 +100,28 @@ export class TenderAutomaticReview {
       if (this.closed) return;
       record.state='blocked';
       const message=(error as Error).message;
-      record.code=/^REVIEW_[A-Z_]+$/.test(message) ? message : 'REVIEW_CALL_FAILED';
+      const local=automaticReviewFailure(error).code;
+      record.code=/^REVIEW_[A-Z_]+$/.test(message) ? message : local!=='REVIEW_VALIDATION_FAILED' ? local : 'REVIEW_CALL_FAILED';
       this.save(pid,record);
     }
   }
   isActive(id: string) { return this.active.has(id); }
+  private async validateOutput(pid: string,plan: Plan & {readingId?:string},content: string) {
+    const raw=this.service.documents.get(pid,PRODUCT,'bid_tender_execution');
+    const run=raw && JSON.parse(raw.markdown);
+    const file=run?.files.find((item:{id:string})=>item.id===plan.fileId);
+    const manifest=file?.analysisManifest && this.service.documents.get(pid,PRODUCT,file.analysisManifest);
+    if(!manifest || plan.goalId!==run.id || plan.basisDigest!==run.basisDigest || file.hash!==plan.sourceHash)
+      throw Error('Automatic review plan changed');
+    const configuration=await versionConfiguration(this.service,pid);
+    const scope=(configuration.value.scopeMode || 'all')==='all' ? 'All tender lots and common requirements' : configuration.value.lot;
+    const transport=this.service.tender.transport(pid);
+    const bridge={request:(method:string,path:string)=>{
+      if(method!=='GET')throw Error('Diagnostic reads cannot mutate data');
+      return transport(method,path);
+    }};
+    await validateAutomaticReview(content,plan,{bridge,analysis:JSON.parse(manifest.markdown),plan:{target:scope}});
+  }
   /** Explicit diagnostic read: no generation, adoption, private document export or writes. */
   async diagnose(pid: string, id: string) {
     await this.service.checkProject(pid);
@@ -112,21 +132,10 @@ export class TenderAutomaticReview {
     const savedPlan=entry && this.service.documents.get(pid,PRODUCT,'bid_tender_auto_'+entry.id);
     if (!entry || !op || !savedPlan) throw new WorkbenchError(404,'NOT_FOUND','Review record unavailable');
     const plan=JSON.parse(savedPlan.markdown);
-    const file=run.files.find((item:{id:string})=>item.id===plan.fileId);
-    const manifest=file?.analysisManifest && this.service.documents.get(pid,PRODUCT,file.analysisManifest);
     let validation:{valid:boolean;code?:string;issueId?:string;referenceIndex?:number}|undefined;
-    if (op.content && manifest) {
+    if (op.content) {
       try {
-        const configuration=await versionConfiguration(this.service,pid);
-        const scope=(configuration.value.scopeMode || 'all')==='all' ? 'All tender lots and common requirements' : configuration.value.lot;
-        if(plan.goalId!==run.id || plan.basisDigest!==run.basisDigest || file.hash!==plan.sourceHash)
-          throw Error('Automatic review plan changed');
-        const transport=this.service.tender.transport(pid);
-        const bridge={request:(method:string,path:string)=>{
-          if(method!=='GET')throw Error('Diagnostic reads cannot mutate data');
-          return transport(method,path);
-        }};
-        await validateAutomaticReview(op.content,plan,{bridge,analysis:JSON.parse(manifest.markdown),plan:{target:scope}});
+        await this.validateOutput(pid,plan,op.content);
         validation={valid:true};
       } catch(error) { validation={valid:false,...automaticReviewFailure(error)}; }
     }

@@ -104,7 +104,7 @@ for (const mode of ['pass','wrong-quote','negative','pause']) test(`durable sour
       assert.equal(reviews,count);assert.equal(JSON.stringify((await view()).run.issues),before);
     } else {
       assert.ok(issues.every((i:any)=>i.state==='open'));
-      assert.equal(verifications,mode==='pause'?0:1);
+      assert.equal(verifications,['pause','wrong-quote'].includes(mode)?0:1);
       if(mode==='pause')assert.equal(state.run.state,'paused');
       else {
         assert.ok(issues.every((i:any)=>i.review?.state==='blocked'));

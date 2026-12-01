@@ -103,3 +103,7 @@ Add allowlisted field/count details so shape limits and empty quotations are
 distinguishable without exporting text. Make existing limits and the already
 supported empty reference list for human dispositions explicit in the prompt.
 No acceptance threshold, genuine conflict or quote-matching rule is relaxed.
+Run the same deterministic result/source validation before independent AI
+verification, retaining the generation even when invalid. A malformed generation
+must consume no verifier call. Both local and independent acceptance remain
+required, followed by the existing current-source check before adoption.
