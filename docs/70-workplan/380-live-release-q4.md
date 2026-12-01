@@ -46,6 +46,22 @@ decision rather than silently rewrite it. Supplier identity, qualifications,
 price and signatures remain user-provided facts. Real model calls have not
 started in this checkout's Q4 run.
 
+## Q4 table evidence follow-up
+
+Read-only inspection of the selected DOCX found four tables with no gridSpan or
+vMerge entries. The canonical reader currently adds merged-table-grid-needs-review
+to every DOCX table. The product keeps that raw extraction warning, but its AI
+context currently drops the reader's original cell-position/anchor metadata.
+
+Carry exact cell anchors and an evidence-derived merged/unmerged/unknown summary
+into new extraction contexts and source exception plans. Existing paid extraction
+and verification records remain unchanged; a future targeted review can hydrate
+anchors from the same immutable reading units. Do not edit the mirrored reader,
+shared packages or originals. Keep missing/ambiguous anchors unknown, all raw
+warnings, source flags and strict quotation checks. Bound the added context by
+the existing byte budgets. Deterministic regressions must cover plain tables,
+actual merges, incomplete anchors and hydration of old saved segment plans.
+
 ## Live acceptance and read-only fault replay
 
 v0.3.30 / main94b33a01 was published through PR88 and protected deployment
