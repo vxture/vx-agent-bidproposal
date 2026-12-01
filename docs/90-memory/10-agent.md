@@ -1,3 +1,18 @@
+IMPLEMENTED/DRAFT PR84: https://github.com/vxture/vx-agent-bidproposal/pull/84 .
+494app/172model/7desktop local tests and types/static guards pass; one additional
+in-flight restart refusal case is included in final CI. Exact final
+CI/fivechecks/Sonar/realWriter must finish; initial timer-dependent A1 test driver
+failed on Linux and is now explicit/deterministic. Local compile passes but
+standalone symlinks are Windows EPERM; Linux CI build passed on initial head.
+ActualReact/DS wide+372px queue geometry inspected using isolated SSR fixture,
+NOT full authenticated interactive acceptance. Temp preview removed. Recovery
+is typed, exact-input-bound and bounded; original generation/source jobs stay.
+Automatic source second review uses existing gateway, no new kernel contracts,
+with immutable result docs/citations, actual reviewer, lazy grouped human queue.
+Current relationship job page settles before source adoption changes. Current
+production and real checkpoint/config remain untouched. HOLD release for owner
+consolidated acceptance and separate publication approval. No merge/tag/deploy.
+
 ACTIVE2026-12-01: owner approves A1 -> A2 -> A3 implementation; batch340/design30
 registered before code. SAME checkout D:\MyWebSite\vxtureagents\.jadera-brand-review,
 branch codex/tender-autonomous-review from a2de2d8. No agents/newworktree/RUYIN

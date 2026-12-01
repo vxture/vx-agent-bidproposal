@@ -120,6 +120,7 @@ export class VerificationRecovery {
       this.service.reauthorizeTask(pid, record.taskId, principal);
       try {
         const reply = await this.service.gateway.turn(request);
+        if (this.closed) return;
         if (reply.kind === "verdict") {
           record.state = reply.passed ? "passed" : "blocked";
           record.code = reply.passed ? undefined : "REVIEW_REJECTED";
@@ -130,6 +131,7 @@ export class VerificationRecovery {
         if (record.attempts >= 2) { record.state = "blocked"; record.code = "REVIEW_FORMAT_REQUIRED"; }
         this.save(pid, record);
       } catch {
+        if (this.closed) return;
         record.state = "blocked"; record.code = "REVIEW_CALL_FAILED"; this.save(pid, record); break;
       }
     }

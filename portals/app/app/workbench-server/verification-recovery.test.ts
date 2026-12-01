@@ -11,8 +11,8 @@ import { dispatch } from "./dispatch";
 import { verificationRecoveryKey } from "./verification-recovery";
 import type { BidRuntime } from "./service";
 
-for (const mode of ["pass", "negative", "prose", "restart", "changed", "paused", "wrong-owner"]) {
-  test(`verification-only recovery preserves the generated output: ${mode}`, async () => {
+for (const mode of ["pass", "negative", "prose", "restart", "inflight-restart", "changed", "paused", "wrong-owner"]) {
+  test(`verification-only recovery preserves the generated output: ${mode}`, async (t) => {
     const root = mkdtempSync(join(tmpdir(), "bid-review-only-"));
     let service: BidRuntime, stopped = false, repairCalls = 0, release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
@@ -22,12 +22,14 @@ for (const mode of ["pass", "negative", "prose", "restart", "changed", "paused",
       if (request.capability !== "verify:tender_relation_check") return result;
       if (!stopped) { stopped = true; return {kind:"content",content:"A relationship JSON instead of a verdict"}; }
       repairCalls++;
-      if (["changed", "paused"].includes(mode)) await gate;
+      if (["changed", "paused", "inflight-restart"].includes(mode)) await gate;
       if (mode === "negative") return {kind:"verdict",passed:false,reason:"Source does not support the result"};
       if (mode === "prose") return {kind:"content",content:"Looks fine"};
       return {kind:"verdict",passed:true,reason:"Pinned evidence supports the saved result"};
     }};
     service = syntheticRuntime(root, options);
+    const manualDriver = () => t.mock.method(service.tender as unknown as {schedule:()=>void},'schedule',()=>{});
+    manualDriver();
     const call = (path: string[], method="GET", body?: unknown) => service.run(access, () => dispatch(service, access, path,
       new Request("https://local.test/api/workbench/" + path.join("/"), {method,...(body ? {headers:{"content-type":"application/json"},body:JSON.stringify(body)} : {})})));
     try {
@@ -57,14 +59,24 @@ for (const mode of ["pass", "negative", "prose", "restart", "changed", "paused",
         .flatMap(j => j.steps.map(s => [s.taskInstanceId,service.documents.get(pid,"bidproposal",s.resultDocument!)!.markdown]));
       const count = generated.length;
       const recover = () => service.projectMutation(pid, () => service.tender.verificationRecovery.recover(pid,waiting,mode === "wrong-owner" ? {...principal,sub:"other"} : principal));
-      if (mode === "restart") {
+      if (mode === "inflight-restart") {
+        assert.equal((await recover())?.state,"processing");
+        for(let i=0;i<100 && !repairCalls;i++)await new Promise(resolve=>setTimeout(resolve,5));
+        assert.equal(repairCalls,1);
+        const old=service.tender.verificationRecovery;
+        service.close();service=syntheticRuntime(root,options);manualDriver();
+        assert.equal((await recover())?.code,'REVIEW_INTERRUPTED');
+        release();await old.settled();
+      } else if (mode === "restart") {
         assert.equal((await recover())?.state,"processing");
         await service.tender.verificationRecovery.settled();
         for (let i=0;i<100 && service.tasks.isRunning(taskId);i++) await new Promise(resolve => setTimeout(resolve,5));
         service.close(); service = syntheticRuntime(root, options);
+        manualDriver();
       } else {
         const status = await recover();
         assert.equal(status?.state, mode === "wrong-owner" ? undefined : "processing",JSON.stringify(originalTask));
+        if(mode==='pass')await Promise.all([recover(),recover()]);
         if (["changed","paused"].includes(mode)) {
           const doc = service.documents.get(pid,"bidproposal","bid_tender_execution")!;
           const run = JSON.parse(doc.markdown);

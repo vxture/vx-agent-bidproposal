@@ -80,7 +80,7 @@ acceptance and publication approval; do not mutate the current live checkpoint.
 
 ## Local implementation evidence
 
-Full application suite:494 tests pass. Shared model suite:171 pass; desktop
+Full application suite:494 tests pass. Shared model suite:172 pass; desktop
 adapter suite:7 pass. Workspace types and docs/data/placeholder/port/ruleset/SCA
 consistency guards pass. Latest affected review/queue/progress cases also pass.
 The application compiles and generates its static pages locally, but Windows
@@ -107,3 +107,20 @@ Reading, extraction and source verification remain intact. Missing context or a
 review transport/format failure remains visible rather than being auto-approved.
 Actual model quality and the reduction of the real253-item queue are not yet
 accepted: production has not been changed by this batch.
+
+Draft PR: https://github.com/vxture/vx-agent-bidproposal/pull/84 . Initial Linux
+build/governance-security checks/Sonar pass; initial recovery fixtures relied
+on timer-driven job progression and correctly failed before reaching their
+target phase on CI. Explicit job ticks and an isolated controller scheduler now
+make those tests deterministic. All11 recovery/source-operation cases pass after
+the change; the PR requires fresh exact-head checks and real Writer validation.
+
+Visual inspection used the actual React/DS progress and queue components rendered
+with an isolated fixture: wide content plus360px sidebar and a narrow372px content
+area. Counts, grouped headings and processed-record summaries fit without overlap.
+This is component geometry evidence, not authenticated whole-page interaction
+or real-project business acceptance. The temporary server/script were removed.
+Groups render forms on first expansion, retain drafts on collapse and reveal
+six more items at a time. Review failures offer an explicit bounded source-review
+retry without replaying extraction; prior failure records remain. Obsolete doubts
+are reopened with history when a current-scope review raises them again.

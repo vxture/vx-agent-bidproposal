@@ -71,6 +71,7 @@ export class TenderAutomaticReview {
     try {
       record.attempts++; this.save(pid,record);
       const generated = await this.service.gateway.turn(request);
+      if (this.closed) return;
       if (generated.kind!=='content' || Buffer.byteLength(generated.content)>100000) throw Error('REVIEW_RESULT_INVALID');
       record.content=generated.content; record.phase='verification'; record.attempts=0; this.save(pid,record);
       const review: Request = {...request,capability:'verify:tender_exception_check',messages:[{role:'assistant',content:generated.content}]};
@@ -78,6 +79,7 @@ export class TenderAutomaticReview {
         if (this.closed || !this.authorized(pid,plan,principal)) throw Error('REVIEW_SCOPE_CHANGED');
         record.attempts++; this.save(pid,record);
         const reply = await this.service.gateway.turn(review);
+        if (this.closed) return;
         if (reply.kind==='verdict') {
           if (!reply.passed) throw Error('REVIEW_REJECTED');
           record.verified=true; record.state='completed'; break;
@@ -87,6 +89,7 @@ export class TenderAutomaticReview {
       if (!this.authorized(pid,plan,principal)) throw Error('REVIEW_SCOPE_CHANGED');
       this.save(pid,record);
     } catch (error) {
+      if (this.closed) return;
       record.state='blocked';
       const message=(error as Error).message;
       record.code=/^REVIEW_[A-Z_]+$/.test(message) ? message : 'REVIEW_CALL_FAILED';
