@@ -930,3 +930,23 @@ platform changes. Test an actual legacy Harness recovery without re-extraction,
 active/failed-job refusal, current/newer/conflicting snapshots and no empty-loop
 retry after recurrence. Publish only through exact-code/main required checks,
 Sonar, actual Writer and protected deployment, then verify actual live progress.
+
+Publication and actual recovery2026-12-01: PR82 merged01ebc069, exactmain
+CI46603516836 passed646tests(481app+158models+7desktop), fivechecks/Sonar,
+realoriginal conversion andLinuxWriter DOCX/PDF/templatepreview/renderedpages.
+v0.3.28 protecteddeploy46604259790/deployment8190002052 succeeded at
+16:21:39Asia/Shanghai withrequiredreviewer approval under explicitownerauthority.
+Image sha-01ebc06 digest208c6c70c0f7d5b5df27ee8973c27233c834a68a8cb4124b26b7d2b0770bada1;
+7finalimageWriter checks and29public checks/18assets passed. Primaryregistry
+pull timedout; theexistingACRfallback deliveredthesamedigest. DB/RedisRunning,
+onlyappRecreated. Release https://github.com/vxture/vx-agent-bidproposal/releases/tag/v0.3.28 .
+
+Normal authenticated UI retry reopened/resolved the actual controller incident,
+retainingoldresolutionhistory, then upgraded theprojectthrough existingruntime
+APIto1.17.3 withrelationshiptaskpresent. SamePDF/12extraction/17reviewresults
+remain. Realfirstpairtaskti_2c6b9a98fe4f468fb053ec6d51c807e5 receivedAtlas200,
+request6d53d720-0931-486f-bc46-fb32d3a125e1, savedoutput andpassed independent
+review at16:26:32. At16:27:07UIshows1/253pairscompleted andsecondpairreceiving
+realoutput.253sourcequestionsremainuntouched. This isverifiedrecovery/automatic
+nextbatch, NOT completedrelations orfullbusiness/DOCX/PDFacceptance. No later
+productionrestartwhilethisrealrunisactive; sourcequestionsneedgroundeddecisions.

@@ -1,3 +1,25 @@
+CURRENT2026-12-01: v0.3.28 LIVE01ebc069, PR82merged; exactmainCI46603516836
+passes646tests/fivechecks/Sonar/actualWriter; finalimage7/public29/18assets pass.
+Protecteddeploy46604259790/deployment8190002052 successful16:21:39Asia/Shanghai.
+Image sha-01ebc06 digest208c6c70c0f7d5b5df27ee8973c27233c834a68a8cb4124b26b7d2b0770bada1.
+Ownerauthorizedrequiredreviewerapproved; DB/RedisRunning/appRecreated. Release
+https://github.com/vxture/vx-agent-bidproposal/releases/tag/v0.3.28 . Earlier
+pending/unreleased/accessunavailable paragraphsbelow arehistorical checkpoints.
+Browserworks: iab2/tab1, authenticated realprojectprj_7cf5e662ce53d3834fb5845d238cf5a3.
+MainPDFrestoredsamehash,12/12extraction/17/17reviewretained. Realcausewasold
+projectcontract1.17.2missingrelationshiptask. NarrowexistingupgradeProjectnow
+addsrequestedmissingtask/contextonly,retainsolddefinitions,requiressettledtasks/
+no unfinishedorretryablejobs; exactversion-onlytenderpolicykeepsoldsavedIDs.
+Globalfailurecardreopenswithhistory/stops emptyloops. RealUIretryworked,
+project1.17.3/relationshiptaskconfirmed. Firstrealpairti_2c6b9a98fe4f468fb053ec6d51c807e5,
+Atlas200request6d53d720-0931-486f-bc46-fb32d3a125e1, independentlyverified16:26:32;
+16:27:07UI1/253pairsdone,secondpairreceivingrealoutput.253sourcequestionsnot
+bulkresolved. Actualworkflow NOTcomplete. Avoidnewproductionrestartwhileactive.
+Source questionsrequireactualevidence/ownerbusinessdecisions; neverinventfacts.
+Samecheckout D:\MyWebSite\vxtureagents\.jadera-brand-review; noagents/newworktree.
+GitHTTPSreset; GitDataAPIsyncedexacttree,main signedobject reconstructed/hash
+verified locally01ebc069, original local36bf8e7 preservedinrefs/codex/evidence.
+Current docs-onlyevidencebranchfromexactmain; no newapplicationrelease needed.
 LIVE/RECOVERY2026-12-01: v0.3.27 at7173420d successfully deployed via protected
 run46595890775/deployment8188846835,15:14:25 Asia/Shanghai. Image sha-7173420,
 digest4a4e4e2f23fe6acfbe4946b63b8344761c5904fd0051d35d6ca0c7a568ee59af,
@@ -965,4 +987,3 @@ Never display internal UUIDs as product information, document numbers or user
 labels. Resources use a persisted business number, shown first in resource
 information; short names drive cards and document titles. Keep UUIDs internal to
 storage and authenticated transport. Resource browser routes use business numbers.
-
