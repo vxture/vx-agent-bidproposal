@@ -47,13 +47,14 @@ export function syntheticRuntime(
       | ConstructorParameters<typeof BidRuntime>[0]["layout"]
       | undefined,
     transform = undefined as undefined | ((request: any, result: any) => Promise<any> | any),
+    contract = runtimeContract(),
   } = {},
 ) {
   return new BidRuntime({
     root,
     masterHex: "ac".repeat(32),
     principal: tenderPrincipal,
-    contract: runtimeContract(),
+    contract,
     layoutCacheVersion: "de".repeat(32),
     storageAccess: async () => tenderAccess.entitlement,
     reportStorage: async (observation) => ({ ...observation, applied: true }),

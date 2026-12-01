@@ -1,3 +1,21 @@
+LIVE/RECOVERY2026-12-01: v0.3.27 at7173420d successfully deployed via protected
+run46595890775/deployment8188846835,15:14:25 Asia/Shanghai. Image sha-7173420,
+digest4a4e4e2f23fe6acfbe4946b63b8344761c5904fd0051d35d6ca0c7a568ee59af,
+636tests/fivechecks/Sonar/Writer/image7/public29passed. Release entry published.
+Authenticated browser now works. Explicit continuation restored same mainPDF
+ID/hash with12/12extraction and17/17source verification retained. Actualphase5
+failure: Task not declared by this product. Oldprojectcontract1.17.2 lacks
+reconcile_tender_requirements;33tasks settled,253pairs planned,none started.
+Resolved global failureID hides newerrors/causes repeatedemptyattempts. Do not
+claim business completion or resolve253source questions without evidence.
+Batch330s33/design30 registeredbeforecode. Branchcodex/legacy-relationship-contract
+fromexactorigin/main7173420d in samecheckout. NarrowupgradeProject supplement,
+settled-only/unfinishedjobguards, version-only compatiblepolicy keeping old
+plan/task/result IDs, repeatedfailurehistory/reopening/schedulerstop implemented.
+Focused legacyactualHarnessrestart completes newrelationwithoutsource replay;
+7upgradeguards and28controller tests pass. Fulltests/types/CI/publication pending.
+Noagents/newworktree/platform/source/credentials/config/DDL changes. Owner
+publication/recovery authorization remains valid; all protectedgates retained.
 # Agent entry point
 
 RELEASEAUTHORIZED2026-12-01: owner explicitly approves publishing PR81 and
@@ -719,7 +737,7 @@ acceptance remain unverified; owner framework review and DOM checks are narrower
 Read batch 200 for digest, rollback snapshot and remaining acceptance scope.
 
 Owner common-page baseline, 2026-11-26: Vxtpl common product page kit v2.0.0
-at `D:/stonesomker/OneDrive/Vxtpl-通用产品页面套件-v2.0.0`. Read its README,
+at `D:/stonesomker/OneDrive/Vxtpl-????????-v2.0.0`. Read its README,
 docs 01-05 and examples/README. Manifest checksum matches release.lock.json.
 Batch 200 registers its framework, content geometry, container adaptation,
 stable editor/drawer behavior, header/cards and gate recovery requirements.
@@ -856,7 +874,7 @@ Workbench token for Bid identity. Keep original dirty checkouts and project data
 Read the current release tracker first; older template and milestone statements
 below must not be treated as present production state.
 
-This is `bidproposal`, the platform product code of 标书方案智能体 (Proposal
+This is `bidproposal`, the platform product code of ??????? (Proposal
 Writing Agent). The repo is that product's **cloud capability surface** for the
 RUYIN desktop runtime (ADR-001 of this repo; vxture-ruyin ADR-009 / ADR-020):
 four endpoints under `portals/app/app/api/products/[product]/`. It was copied
@@ -947,3 +965,4 @@ Never display internal UUIDs as product information, document numbers or user
 labels. Resources use a persisted business number, shown first in resource
 information; short names drive cards and document titles. Keep UUIDs internal to
 storage and authenticated transport. Resource browser routes use business numbers.
+

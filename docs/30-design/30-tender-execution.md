@@ -538,3 +538,39 @@ project basis, recording the owner command and re-opening its obsolete doubts.
 Reuse saved reading/extraction/review identities; never re-upload or replay.
 Generic scoped continue must resolve an existing goal deterministically or
 explain ambiguity, not merely generate an answer pretending to have acted.
+
+## Legacy project task compatibility and repeated controller failures (2026-12-01)
+
+Registered before code after authenticated live diagnosis. v0.3.27 is deployed
+at7173420d (run46595890775); the same immutable main PDF is restored with12/12
+extraction and17/17 source review intact. The saved run explicitly reports
+Task not declared by this product. Its1.17.2 project snapshot lacks
+reconcile_tender_requirements;33 tasks are settled. The253-pair compact plan
+exists but no relation job started. A resolved global failure ID was reused,
+leaving the new incident hidden and causing repeated controller attempts.
+
+Use the existing ProjectRuntime.upgradeProject API, not direct storage/DDL.
+Before creating a job needing missing current task declarations, supplement
+only the requested missing tasks and their missing context types from the
+installed contract. Preserve all prior task definitions, policies and evidence.
+Use product contract1.17.3. Refuse newer/unknown conflicting declarations,
+archived projects, unsettled tasks and any unfinished/retryable job. Never
+change an active job's contract binding or replay paid work. Existing tender
+goals whose policy exactly matches the current contract with only the former
+1.17.2 version retain that exact policy/digest and all saved plan/task IDs.
+Any semantic contract change still invalidates through the existing policy rule.
+
+A repeated global controller failure reopens its current card, retains the
+prior resolution in history, refreshes the safe code/detail, and stops further
+scheduler attempts until an explicit continuation. Migrate the live legacy
+waiting/error/resolved-card combination once through the same rule. Success
+clears stale error diagnostics. Chinese missing-task/upgrade-blocked guidance
+must distinguish this pre-model failure from model or permission failure.
+
+Acceptance: reproduce the exact old project snapshot, complete earlier source
+jobs, restart on the new host, then run relationship review through real Harness
+without replaying prior task/result bytes. Refuse upgrades with pending jobs or
+unsettled tasks, preserve old definitions, test conflicting and current snapshots,
+and test recurrent failures/history/no-repeat behavior. Keep the existing five
+checks, Sonar, Writer/image checks and production reviewer gate. Live recovery
+remains separate from synthetic software checks and source-doubt decisions.

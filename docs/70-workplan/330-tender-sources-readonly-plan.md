@@ -909,3 +909,24 @@ and the existing reviewer gate. No source replacement/adoption/config/credential
 or DDL changes. Live recovery must use normal authenticated continuation and
 only the matching immutable main file; unresolved source decisions stay open.
 Browser control remains unavailable, so no live restoration is claimed yet.
+
+## 33. Real legacy snapshot recovery after v0.3.27
+
+Registered before code. Owner authorizes publication and continued recovery.
+v0.3.27 protected deployment46595890775/deployment8188846835 succeeded at
+2026-12-01T07:14:25Z; image sha-7173420 digest
+sha256:4a4e4e2f23fe6acfbe4946b63b8344761c5904fd0051d35d6ca0c7a568ee59af.
+Exact-main636tests/fivechecks/Sonar/Writer and29public checks passed.
+Authenticated live continuation restores matching mainPDF, keeping12/12 and
+17/17 results. Actual run error is Task not declared by this product: the old
+1.17.2 contract lacks relationship task,33tasks settled,253pairs planned and
+no relation job started. No business doubt was silently resolved.
+
+Implement narrow supported contract supplement for missing requested tasks,
+settled-only safeguards, version-only policy compatibility preserving exact
+old digests, repeated global failure reopening/history and scheduler stop.
+Use existing upgradeProject; no direct production DB, source, credential or
+platform changes. Test an actual legacy Harness recovery without re-extraction,
+active/failed-job refusal, current/newer/conflicting snapshots and no empty-loop
+retry after recurrence. Publish only through exact-code/main required checks,
+Sonar, actual Writer and protected deployment, then verify actual live progress.

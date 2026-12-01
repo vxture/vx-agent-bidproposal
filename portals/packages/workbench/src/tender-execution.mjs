@@ -270,6 +270,16 @@ export class TenderExecution {
     }
     return issue;
   }
+  executionIssue() {
+    const issue = this.issue("failure-" + this.value.id, "failure",
+      "\u9700\u8981\u5904\u7406\u6267\u884c\u95ee\u9898", this.value.error, ["retry"]);
+    if (issue.state !== "open") {
+      const { history, ...prior } = issue;
+      issue.history = [...(history || []), { ...prior, reopenedAt: now() }];
+      for (const key of ["choice", "note", "resolvedBy", "resolvedAt"]) delete issue[key];
+    }
+    Object.assign(issue, { state: "open", detail: this.value.error, code: this.value.failure.code });
+  }
   async updateBasis() {
     const snapshot = await this.ports.snapshot();
     const source = snapshot.files
@@ -411,6 +421,13 @@ export class TenderExecution {
       return;
     }
     if (!this.value || ["paused", "cancelled", "failed"].includes(this.value.state)) return;
+    // Repair an older resolved incident that hid a later deterministic failure.
+    if (this.value.state === "waiting" && this.value.error && this.value.failure &&
+        !this.value.issues.some(issue => issue.type === "failure" && !issue.jobId && issue.state === "open")) {
+      this.value.failure = tenderFailure(this.value.error, this.value.phase);
+      this.executionIssue();
+      await this.save(); return;
+    }
     if (this.value.files.some(file => file.role === 'tender' && file.excluded)) {
       this.value.state = 'waiting';
       this.value.error = '\u4e3b\u62db\u6807\u6587\u4ef6\u88ab\u6392\u9664\uff0c\u8bf7\u6062\u590d\u540c\u4e00\u4efd\u4e3b\u6587\u4ef6\u4f9d\u636e\u540e\u7ee7\u7eed\uff1b\u5df2\u5b8c\u6210\u7ed3\u679c\u4fdd\u7559';
@@ -464,6 +481,8 @@ export class TenderExecution {
         this.value.completedAt = now();
       } else this.value.state = open.some((issue) => issue.type === "failure" && issue.jobId || issue.type === "checkpoint") ? "waiting" : working ? "running" : open.length ? "waiting" : "running";
       this.value.attempts = 0;
+      delete this.value.error;
+      delete this.value.failure;
       await this.save();
     } catch (error) {
       if (this.value.issues.some((i) => i.type === "timeout" && i.state === "open" && !i.stopRequested)) {
@@ -477,14 +496,7 @@ export class TenderExecution {
       const retryable = this.ports.transient?.(error) && this.value.attempts < 3;
       if (!retryable) {
         this.value.state = "waiting";
-        this.issue(
-          "failure-" + this.value.id,
-          "failure",
-          "\u9700\u8981\u5904\u7406\u6267\u884c\u95ee\u9898",
-          this.value.error,
-          ["retry"],
-          { code: this.value.failure.code },
-        );
+        this.executionIssue();
       }
       await this.save();
     }

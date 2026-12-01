@@ -30,12 +30,20 @@ export class TenderWorkflows {
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   private closed = false;
   readonly policy: string;
+  private readonly versionOnlyPolicy: string;
   constructor(
     private service: BidRuntime,
     contract: unknown,
   ) {
     this.policy = createHash("sha256")
       .update(JSON.stringify({ contract, parser: "reader-v1", schema: 1 }))
+      .digest("hex");
+    // Exactly the previous contract with only its product version changed. Semantic
+    // changes cannot match this fingerprint and still invalidate the old goal.
+    const previous = structuredClone(contract) as { product: { version: string } };
+    previous.product.version = "1.17.2";
+    this.versionOnlyPolicy = createHash("sha256")
+      .update(JSON.stringify({ contract: previous, parser: "reader-v1", schema: 1 }))
       .digest("hex");
   }
   private document(pid: string, key: string) {
@@ -66,8 +74,11 @@ export class TenderWorkflows {
   }
   private controller(pid: string, principal?: Principal) {
     const service = this.service;
+    const saved = this.document(pid, TENDER_EXECUTION);
+    const policy = saved && JSON.parse(saved.markdown).policy === this.versionOnlyPolicy
+      ? this.versionOnlyPolicy : this.policy;
     return new TenderExecution({
-      policy: this.policy,
+      policy,
       load: async () => this.document(pid, TENDER_EXECUTION),
       save: async (markdown: string, revision: number) =>
         this.put(pid, TENDER_EXECUTION, markdown, revision),
@@ -442,7 +453,9 @@ export class TenderWorkflows {
       );
   }
   private shouldAdvance(run: { state: string; issues?: { type: string; state: string; stopRequested?: boolean }[] }) {
-    return !["cancelled", "failed"].includes(run.state) && (run.state !== "paused" ||
+    const blocked = run.state === "waiting" && run.issues?.some(issue =>
+      issue.type === "failure" && issue.state === "open" && !(issue as {jobId?: string}).jobId);
+    return !blocked && !["cancelled", "failed"].includes(run.state) && (run.state !== "paused" ||
       !!run.issues?.some((issue) => issue.type === "timeout" && issue.state === "open" && !issue.stopRequested));
   }
   /** Honour durable timeout stops before the generic startup sweep can recover paid work. */

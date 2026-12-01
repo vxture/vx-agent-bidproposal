@@ -19,6 +19,8 @@ export const tenderStates = {
 };
 export function tenderMessage(message) {
   if (!message) return "";
+  if (message === "Task not declared by this product")
+    return "\u65e7\u9879\u76ee\u5c1a\u672a\u5305\u542b\u672c\u73af\u8282\u7684\u4efb\u52a1\u5b9a\u4e49\uff0c\u9700\u8981\u517c\u5bb9\u5347\u7ea7\u540e\u7ee7\u7eed\uff1b\u5c1a\u672a\u53d1\u8d77 AI \u8bf7\u6c42\uff0c\u5df2\u5b8c\u6210\u7ed3\u679c\u4fdd\u7559";
   if (/^(terminated|AI response connection was interrupted)$/.test(message))
     return "AI \u54cd\u5e94\u8fde\u63a5\u4e2d\u65ad\uff0c\u672c\u6279\u672a\u5b8c\u6210\uff1b\u5df2\u5b8c\u6210\u6279\u6b21\u4fdd\u7559\uff0c\u8bf7\u6838\u5bf9\u540e\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21";
   if (["A requirement is too large for bounded relationship review", "Relationship review exceeds the current capacity; narrow the response scope without dropping evidence", "Relationship input exceeds the saved task budget"].includes(message))
