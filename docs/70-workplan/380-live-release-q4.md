@@ -68,3 +68,14 @@ acceptance rule. No private source/model output belongs in the public repository
 Owner decided the test draft follows detailed scores20/50/30 while retaining the
 original40/30/30 conflict explicitly. This is a draft decision, not a change to
 the external original or permission to invent missing supplier facts.
+
+## Independent exception-verdict contract
+
+The generic verification system prompt rejects unresolved missing evidence and
+material conflicts, while exception-review constraints explicitly allow a human
+disposition that preserves them. For tender_exception_check only, independently
+judge whether each disposition is justified, including a correct human result.
+Reject unsupported automatic resolutions, invented facts and waived conflicts.
+All final-production/source-coverage verification retains its stricter admission
+rule. This resolves the instruction conflict; it does not certify the old
+negative verdict's reason, which was not retained, or authorize a paid retry.
