@@ -43,6 +43,16 @@ function fixture() {
   return { bridge, docs, jobs, renders, put, json, matrix, plan, draft, input, report, requests };
 }
 const by = (status, id) => status.items.find(item => item.id === id);
+
+test('cancelled analysis is blocked with an explicit restart explanation, not active model work', async () => {
+  const f = fixture();
+  f.json('bid_tender_execution', {state:'cancelled',issues:[],files:[]});
+  const before = structuredClone([...f.docs]);
+  const status = await inspectWorkflow(f.bridge), stage = by(status,'analysis');
+  assert.equal(stage.valid,false); assert.equal(stage.state,'blocked'); assert.equal(stage.execution,'idle');
+  assert.match(stage.reason,/\u5df2\u53d6\u6d88.*\u91cd\u542f/);
+  assert.deepEqual([...f.docs],before);
+});
 test('current progress ignores old six-complete history after a requirement change and survives reopen', async () => {
   const f = fixture();
   assert.equal((await inspectWorkflow(f.bridge)).complete, true);

@@ -1,3 +1,16 @@
+Q1 ACTIVE2026-12-01: owner approved implementation/testing only, batch350.
+Use explicit checkout C:\Users\stonesomker\.codex\worktrees\bid-shared-runtime\vxture-ruyin,
+restored as a standalone clone from deployed v0.3.29(772e5d9), branch
+codex/q1-execution-recovery. Do not touch primary checkout modifications.
+No agents/new linked worktree. No merge/tag/deploy/live project mutations.
+Linked cancelled-goal restart preserves full protected history and verified steps
+through public residual jobs. Durable parent/child intent survives lost response,
+pause and host restart. Current first-lot/common basis is activated; scope-neutral
+reading/extraction stays. Whole production uses aggregate child counts; eligible
+automatic doubts are pending unless an actual operation is active. Batch350 has
+test evidence and limitations. Live cancelled run remains unchanged; real-project
+and publication acceptance are separate. Older status paragraphs below are history.
+
 IMPLEMENTED/DRAFT PR84: https://github.com/vxture/vx-agent-bidproposal/pull/84 .
 Final495app/174model/7desktop local tests and types/static guards pass;
 12final focusedcases include in-flight restart refusal. Exact final

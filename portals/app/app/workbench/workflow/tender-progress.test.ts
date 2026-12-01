@@ -140,6 +140,19 @@ test("an unstarted production goal has no introductory card in content or Xiaoyu
     assert.equal(html, "");
   }
 });
+
+test("cancelled-child recovery renders one explicit action and aggregated counts in both panels", () => {
+  const session = { production: { run: {state:"waiting",phase:"analysis"},files:[],title:"Analysis",
+    recovery:{action:"restart-analysis",label:"\u91cd\u542f\u89e3\u8bfb\u5e76\u7ee7\u7eed"},
+    phaseProgress:{completed:13,total:253,label:"\u4e2a\u6761\u6b3e\u6838\u5bf9\u6279\u6b21\u5df2\u5b8c\u6210"},
+    progress:[{completed:13,total:21,current:{driver:"idle"}}] } };
+  for (const detailed of [false,true]) {
+    const html = renderToStaticMarkup(createElement(ProductionProgressContent,{session,snapshot:{},detailed}));
+    assert.match(html,/13 \/ 253/); assert.doesNotMatch(html,/13 \/ 21/);
+    assert.match(html,/\u91cd\u542f\u89e3\u8bfb\u5e76\u7ee7\u7eed/); assert.doesNotMatch(html,/\u5904\u7406\u540e\u7ee7\u7eed|AI \u8c03\u7528\u6b63\u5728\u6267\u884c/);
+  }
+  assert.equal(tenderPrimaryAction({run:{state:"cancelled",files:[],issues:[]}}).action,"restart");
+});
 test("recovery incidents for one job share one action and retain independent source decisions", () => {
   const data = fixture() as any;
   data.run.issues = [
