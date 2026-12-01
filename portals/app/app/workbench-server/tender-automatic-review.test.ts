@@ -24,12 +24,14 @@ for (const mode of ['pass','wrong-quote','negative','pause']) test(`durable sour
       value.issues=[{segmentId:input.segments[0].id,detail:'Neighboring page contains table continuation'},
         {segmentId:input.segments[0].id,detail:'Missing image needs original material'}];
     } else if(input.reviewId) value.reviews.forEach((r:any)=>{r.scope='uncertain';r.support='needs_review';});
-    else if(input.policy==='source-exception-v1') {
+    else if(input.policy==='source-exception-v2') {
       reviews++;entered();if(mode==='pause')await gate;
       value.decisions=input.issues.map((issue:any)=>({id:issue.id,action:issue.detail.includes('Missing image')?'human':'resolve',
         kind:issue.detail.includes('Missing image')?'missing_material':issue.type==='source'?'scope':'structure',
         scope:issue.detail.includes('Missing image')?'uncertain':'shared',reason:'The exact common clause is supported by the original evidence',
-        references:issue.detail.includes('Missing image')?[]:[{segmentId:issue.segmentId,quote:mode==='wrong-quote'?'invented 500 hours':'Monitoring must run for 24 hours.'}]}));
+        ...(issue.type==='source' ? {scopeBasis:{kind:'common_rule',segmentId:issue.segmentId,quote:'Common rules apply to all bidders.'}} : {}),
+        references:issue.detail.includes('Missing image')?[]:[{segmentId:issue.segmentId,quote:mode==='wrong-quote'?'invented 500 hours':'Monitoring must run for 24 hours.'},
+          ...(issue.type==='source'?[{segmentId:issue.segmentId,quote:'Common rules apply to all bidders.'}]:[])]}));
     }
     return{kind:'content',content:JSON.stringify(value)};
   }};
@@ -38,7 +40,7 @@ for (const mode of ['pass','wrong-quote','negative','pause']) test(`durable sour
     new Request('https://local.test/api/workbench/'+path.join('/'),{method,...(body?{headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})})));
   try{
     const created=await(await call(['projects'],'POST',{requestId:randomUUID(),project:{...EMPTY_PROPOSAL,name:'Automatic source review',ownerId:principal.sub},version:firstVersion(principal.sub),
-      inputs:{selections:[],files:[{name:'Tender.md',role:'tender',base64:Buffer.from('Monitoring must run for 24 hours.').toString('base64')}]}})).json();
+      inputs:{selections:[],files:[{name:'Tender.md',role:'tender',base64:Buffer.from('Common rules apply to all bidders. Monitoring must run for 24 hours.').toString('base64')}]}})).json();
     const pid=created.selectedId,view=()=>service.run(access,()=>service.tender.view(pid));
     const command=async(action:string)=>call(['projects',pid,'tender-execution'],'POST',{requestId:randomUUID(),revision:(await view()).revision,action});
     await command('start');
@@ -63,7 +65,7 @@ for (const mode of ['pass','wrong-quote','negative','pause']) test(`durable sour
     const planDocument='bid_tender_auto_'+state.run.automaticReviews[0].id;
     await assert.rejects(call(['projects',pid,'documents',planDocument],'PUT',{markdown:'{}',revision:1}),/owns/);
     if(mode==='pass') {
-      assert.equal(issues.filter((i:any)=>i.resolvedBy==='xiaoyu:source-exception-v1').length,2);
+      assert.equal(issues.filter((i:any)=>i.resolvedBy==='xiaoyu:source-exception-v2').length,2);
       const human=issues.find((i:any)=>i.review?.state==='human');
       assert.equal(human.state,'open');assert.equal(human.review.kind,'missing_material');
       assert.ok(issues.filter((i:any)=>i.state==='resolved').every((i:any)=>i.review.references.length));

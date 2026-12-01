@@ -1,3 +1,18 @@
+Q2 ACTIVE2026-12-01: owner approved AI/evidence reliability, batch360, no release.
+Explicit checkout C:\Users\stonesomker\.codex\worktrees\bid-shared-runtime\vxture-ruyin,
+branch codex/q2-ai-evidence-reliability from772e5d9(origin/main/v0.3.29).
+Q1 draftPR85 remains independent and held; no primary checkout edits/newworktree/
+agents/platform/kernel changes. Q2 source-exception-v2 requires original scope
+basis and disputed quote, blocks material conflicts/incomplete evidence, retains
+actor/policy/citations. Pendingv1 plans blocked; completed history not rewritten.
+Atlas malformedUTF8 is typed; refusal correlation retained; six-minute thinking
+clock/HTTP negative/prose/invalid verdict/disconnect/quota tests pass without
+unknown replay. Source-review ordering fixes interleaved candidate capacity.
+Synthetic89p/634candidate baseline and localHTTPmetrics are retained by CI as
+ai-reliability-baseline; no live-model cost/speed claims. Local508app/183model/
+7desktop pass; Q1+Q2 integration and final Linux/fivechecks/Writer pending.
+No merge/tag/deploy/restart/live project checkpoint or original file changes.
+
 IMPLEMENTED/DRAFT PR84: https://github.com/vxture/vx-agent-bidproposal/pull/84 .
 Final495app/174model/7desktop local tests and types/static guards pass;
 12final focusedcases include in-flight restart refusal. Exact final

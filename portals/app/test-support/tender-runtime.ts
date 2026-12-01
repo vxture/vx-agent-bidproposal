@@ -224,7 +224,7 @@ export function syntheticRuntime(
                   ]
                 : [],
           };
-        else if (input.policy==='source-exception-v1') result={inputDigest:input.inputDigest,decisions:input.issues.map((issue:{id:string})=>({
+        else if (/^source-exception-v[12]$/.test(input.policy)) result={inputDigest:input.inputDigest,decisions:input.issues.map((issue:{id:string})=>({
           id:issue.id,action:'human',kind:'missing_material',scope:'uncertain',reason:'Synthetic review retains the source question for actual evidence',references:[]
         }))};
         else if (!result) throw Error("Unexpected synthetic task input");

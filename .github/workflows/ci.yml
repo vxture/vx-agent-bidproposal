@@ -208,6 +208,18 @@ jobs:
       - name: Run tests
         run: pnpm --filter @bidproposal/app test
 
+      - name: Record synthetic AI planning baseline
+        working-directory: portals/app
+        run: node --import tsx test-support/q2-ai-baseline.ts --write-report
+
+      - name: Retain AI reliability baseline
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ai-reliability-baseline
+          path: portals/app/test-results/q2
+          retention-days: 7
+
       - name: Install isolated original-preview regression dependencies
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libreoffice-writer python3-uno python3-lxml poppler-utils fonts-noto-cjk fonts-crosextra-carlito
 
