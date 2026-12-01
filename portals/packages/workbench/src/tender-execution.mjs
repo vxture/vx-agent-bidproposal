@@ -32,6 +32,7 @@ export class TenderExecution {
   async load() {
     const saved = await this.ports.load();
     this.value = saved ? plain(saved) : null;
+    this.savedMarkdown = saved?.markdown;
     this.savedValue = this.value ? JSON.stringify(this.value) : null;
     this.revision = saved?.revision || 0;
     if (this.value && this.value.schemaVersion !== 1) throw Error("Unsupported tender execution");
@@ -157,10 +158,39 @@ export class TenderExecution {
   }
   async command(input, actor) {
     await this.load();
-    if (!this.assertCommand(input)) return this.view();
-    if (!["start", "resume", "pause", "cancel", "retry"].includes(input.action))
+    if (!this.assertCommand(input)) {
+      if (input.action === "restart" && this.value.restartPending) {
+        if (this.value.owner !== actor.sub) throw Object.assign(Error("Only the goal owner can recover this execution"), { status: 403 });
+        this.value.state = "running"; await this.save();
+        await this.finishRestart();
+      }
+      return this.view();
+    }
+    if (!["start", "restart", "resume", "pause", "cancel", "retry"].includes(input.action))
       throw Error("Unknown tender action");
+    if (input.action === "restart") {
+      if (!this.value || this.value.state !== "cancelled")
+        throw Object.assign(Error("Only a cancelled goal can be restarted"), { status: 409 });
+      if (this.value.owner !== actor.sub)
+        throw Object.assign(Error("Only the goal owner can restart this execution"), { status: 403 });
+      await this.ports.assertRestart?.([...this.jobIds()]);
+      checked(await this.bridge.request("PUT", "/documents/bid_tender_history_" + this.value.id,
+        { revision: 0, markdown: this.savedMarkdown }));
+      const previousGoalId = this.value.id;
+      this.value = { ...clone(this.value), id: crypto.randomUUID(), previousGoalId,
+        state: "running", phase: "basis", createdAt: now(), events: [], commands: [], attempts: 0,
+        history: [...(this.value.history || []), { id: previousGoalId, state: "cancelled", at: this.value.updatedAt }].slice(-30),
+        restartPending: true, authorization: { by: actor.sub, at: now(), purpose: "Explicit linked analysis restart" } };
+      for (const key of ["error", "failure", "completedAt", "batchWatch"]) delete this.value[key];
+      this.remember(input, actor);
+      // Commit the linked identity before basis changes or any paid job dispatch.
+      await this.save();
+      await this.finishRestart();
+      return this.view();
+    }
     if (input.action === "start") {
+      if (this.value?.state === "cancelled")
+        throw Object.assign(Error("\u8bf7\u660e\u786e\u9009\u62e9\u91cd\u542f\u89e3\u8bfb\uff1b\u5df2\u5b8c\u6210\u7ed3\u679c\u5c06\u4fdd\u7559"), { status: 409 });
       if (this.value && !["completed", "cancelled", "failed"].includes(this.value.state))
         throw Object.assign(Error("This version already has a tender goal"), { status: 409 });
       const reusable=this.value?.state==='completed'?this.value:undefined;
@@ -235,6 +265,27 @@ export class TenderExecution {
     this.remember(input, actor);
     await this.save();
     return this.view();
+  }
+  async finishRestart() {
+    if (!this.value.restartPending) return;
+    await this.updateBasis();
+    const ids = this.jobIds();
+    for (const id of ids) {
+      const response = await this.bridge.request("GET", "/jobs/" + id);
+      if (!response.ok) { if (response.status !== 404) checked(response); continue; }
+      if (["cancelled", "error"].includes(response.body.state) || response.body.recoveryPending)
+        checked(await this.bridge.request("POST", "/jobs/" + id + "/control", { action: "retry" }));
+      else if (response.body.paused && response.body.state !== "completed")
+        checked(await this.bridge.request("POST", "/jobs/" + id + "/control", { action: "resume" }));
+    }
+    // Close only technical incidents from the archived goal, never source doubts or decisions.
+    for (const issue of this.value.issues)
+      if (["failure", "timeout"].includes(issue.type) && issue.state === "open") {
+        issue.state = "obsolete"; issue.supersededBy = this.value.id;
+      }
+    delete this.value.restartPending;
+    this.event("restart", "Explicit linked restart; verified results retained");
+    await this.save();
   }
   async restoreMainBasis(actor) {
     const basis = await this.ports.snapshot();
@@ -425,6 +476,15 @@ export class TenderExecution {
   }
   async tick() {
     await this.load();
+    if (this.value?.restartPending && this.value.state === "running") {
+      try { await this.finishRestart(); }
+      catch (error) {
+        this.value.state = "waiting"; this.value.error = errorText(error);
+        this.value.failure = tenderFailure(error, this.value.phase);
+        this.executionIssue(); await this.save();
+      }
+      return;
+    }
     const interruptedStop = this.value?.issues.find((i) => i.type === "timeout" && i.state === "open" && !i.stopRequested);
     if (interruptedStop) {
       try { await this.stopTimedOutJob(interruptedStop); } catch { /* The durable intent is retried by the existing server tick. */ }

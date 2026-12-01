@@ -16,7 +16,7 @@ export function ProductionProgressContent({ session, snapshot, detailed = false 
   const data = session.production, run = data?.run;
   if (!run) return null;
   const blocked = snapshot.busy || snapshot.dirty, index = stages.findIndex(([id]) => id === run?.phase);
-  const current = data.progress?.find((entry) => entry.current);
+  const current = data.phaseProgress || data.progress?.find((entry) => entry.current);
   const command = (action) => session.productionCommand(action);
   const download = (file) => session.perform(async () => {
     const ticket = checked(await session.runtime.request("POST", file.requestPath, {}));
@@ -27,11 +27,12 @@ export function ProductionProgressContent({ session, snapshot, detailed = false 
     <>
       <ol className="jadera-tender-progress-flow">{stages.map(([id, title], n) => <li key={id} data-state={run.state === "completed" || n < index ? "done" : n === index ? "current" : "pending"}><span>{n + 1}</span><strong>{title}</strong></li>)}</ol>
       <p role="status">{run.message || data.title}</p>
-      {current ? <><Progress value={current.completed / Math.max(current.total, 1) * 100} aria-label={data.title}/><p>{current.completed + " / " + current.total + " \u4e2a\u4efb\u52a1\u5df2\u4fdd\u5b58"}</p><p>{current.current.reason || (current.current.driver === "running" ? "AI \u8c03\u7528\u6b63\u5728\u6267\u884c" : current.current.driver === "queued" ? "\u7b49\u5f85\u8c03\u5ea6" : "\u6b63\u5728\u6838\u5bf9\u4efb\u52a1\u72b6\u6001")}</p></> : null}
+      {current ? <><Progress value={current.completed / Math.max(current.total, 1) * 100} aria-label={data.title}/><p>{current.completed + " / " + current.total + " " + (current.label || "\u4e2a\u4efb\u52a1\u5df2\u4fdd\u5b58")}</p>{current.current && run.state === "running" ? <p>{current.current.reason || (current.current.driver === "running" ? "AI \u8c03\u7528\u6b63\u5728\u6267\u884c" : current.current.driver === "queued" ? "\u7b49\u5f85\u8c03\u5ea6" : "\u6b63\u5728\u6838\u5bf9\u4efb\u52a1\u72b6\u6001")}</p> : null}</> : null}
       <div className="jadera-tender-controls">
         {run.state === "running" ? <Button variant="secondary" disabled={blocked} onClick={() => command("pause")}>{"\u6682\u505c"}</Button> : null}
-        {["paused", "waiting"].includes(run.state) ? <Button disabled={blocked} onClick={() => command("resume")}>{"\u5904\u7406\u540e\u7ee7\u7eed"}</Button> : null}
-        {run.state === "error" ? <Button disabled={blocked} onClick={() => command("retry")}>{"\u6838\u5bf9\u540e\u91cd\u8bd5"}</Button> : null}
+        {data.recovery ? <Button disabled={blocked} onClick={() => command(data.recovery.action)}>{data.recovery.label}</Button> : null}
+        {!data.recovery && ["paused", "waiting"].includes(run.state) ? <Button disabled={blocked} onClick={() => command("resume")}>{"\u5904\u7406\u540e\u7ee7\u7eed"}</Button> : null}
+        {!data.recovery && run.state === "error" ? <Button disabled={blocked} onClick={() => command("retry")}>{"\u6838\u5bf9\u540e\u91cd\u8bd5"}</Button> : null}
         {data.files.map((file) => <Button key={file.format} disabled={blocked} onClick={() => download(file)}><Icon name="download" size="sm"/>{file.format.toUpperCase()}</Button>)}
         {!detailed ? <Button variant="ghost" onClick={() => session.runtime.openAssistant?.()}>{"\u67e5\u770b\u8be6\u7ec6\u8fdb\u5c55"}</Button> : null}
       </div>

@@ -96,7 +96,8 @@ export class WritingWorkspaceSession {
     if (this.snapshot.dirty || this.snapshot.busy) return;
     this.runtime.openAssistant?.();
     await this.perform(async () => {
-      if (this.productionPending?.action !== action) this.productionPending = { action, requestId: crypto.randomUUID(), revision: this.production?.revision || 0 };
+      if (this.productionPending?.action !== action) this.productionPending = { action,
+        requestId: this.production?.recovery?.action === action && this.production.recovery.requestId || crypto.randomUUID(), revision: this.production?.revision || 0 };
       const response = await this.runtime.request("POST", "/production-execution", this.productionPending);
       if (response.status === 409) { this.productionPending = null; await this.loadProduction(); }
       this.production = checked(response); this.productionPending = null;
@@ -257,7 +258,7 @@ export class WritingWorkspaceSession {
       });
       return;
     }
-    if (["start", "resume", "retry", "decision"].includes(action)) this.runtime.openAssistant?.();
+    if (["start", "restart", "resume", "retry", "decision"].includes(action)) this.runtime.openAssistant?.();
     await this.perform(async () => {
       this.emit({ tenderAction: action });
       try {

@@ -68,7 +68,7 @@ export class VerificationRecovery {
     const owned = new Set([...(goal.files || []).flatMap((f: {analysisId?:string;reviewId?:string}) => [f.analysisId, f.reviewId]),
       goal.relationship?.id, ...(goal.relationship?.pages || []).map((p: {id:string}) => p.id),
       ...(goal.automaticReviews || []).map((p: {id:string}) => p.id)]);
-    const job = this.service.jobs.get(pid, PRODUCT, jobId);
+    const job = this.service.tender.jobRecovery.get(pid, jobId);
     if (!owned.has(jobId) || !job || job.paused || job.cancelRequested || job.state !== "waiting" || !job.contextApproval) return;
     const step = job.steps.find(s => s.state !== "done");
     const task = (await this.service.runtime.listTaskInstances(pid)).find(t => t.id === step?.taskInstanceId);

@@ -630,3 +630,15 @@ to avoid storing the same source pages in many interleaved batches. This changes
 neither candidate IDs/text nor any saved old job. Relationship review still
 examines every group pair. CI retains a synthetic 89-page/634-candidate planning
 baseline and local HTTP metrics; these do not claim live model quality or cost.
+## Q1 execution recovery and shared status (2026-12-01)
+
+Owner-approved batch350 defines the state/action matrix before implementation.
+Whole production must report an actionable blocked state when its child is
+cancelled. Explicit restart creates a linked goal and preserves the cancelled
+snapshot, original files and exact completed results. It must settle old calls
+and activate the current response scope before dispatch. Residual jobs may carry
+independently verified completed steps through product-owned mappings; public
+runtime job/task state is immutable. Repeated commands use durable recovery intent.
+Whole-flow and phase progress share aggregated page counts and distinguish pending
+automatic review from active execution. No new runtime contract or scheduler is
+introduced. Q1 is held for software acceptance and separate publication approval.

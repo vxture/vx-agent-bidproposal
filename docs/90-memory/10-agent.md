@@ -12,6 +12,22 @@ Synthetic89p/634candidate baseline and localHTTPmetrics are retained by CI as
 ai-reliability-baseline; no live-model cost/speed claims. Local508app/183model/
 7desktop pass; Q1+Q2 integration and final Linux/fivechecks/Writer pending.
 No merge/tag/deploy/restart/live project checkpoint or original file changes.
+Q1 IMPLEMENTED/DRAFT PR85: https://github.com/vxture/vx-agent-bidproposal/pull/85 .
+Local505app/175model/7desktop tests pass, zero failures/skips. Types/static/staged
+gitleaks pass. Next compile passes; Windows standalone symlinks fail EPERM.
+Final-head Linux/fivecontexts/realWriter checks remain required. No publication.
+Owner approved implementation/testing only, batch350.
+Use explicit checkout C:\Users\stonesomker\.codex\worktrees\bid-shared-runtime\vxture-ruyin,
+restored as a standalone clone from deployed v0.3.29(772e5d9), branch
+codex/q1-execution-recovery. Do not touch primary checkout modifications.
+No agents/new linked worktree. No merge/tag/deploy/live project mutations.
+Linked cancelled-goal restart preserves full protected history and verified steps
+through public residual jobs. Durable parent/child intent survives lost response,
+pause and host restart. Current first-lot/common basis is activated; scope-neutral
+reading/extraction stays. Whole production uses aggregate child counts; eligible
+automatic doubts are pending unless an actual operation is active. Batch350 has
+test evidence and limitations. Live cancelled run remains unchanged; real-project
+and publication acceptance are separate. Older status paragraphs below are history.
 
 IMPLEMENTED/DRAFT PR84: https://github.com/vxture/vx-agent-bidproposal/pull/84 .
 Final495app/174model/7desktop local tests and types/static guards pass;

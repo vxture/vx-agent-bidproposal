@@ -7,12 +7,18 @@ export const reviewKinds = {
 };
 export function tenderReviewQueue(data) {
   const issues=(data?.run?.issues || []).filter(i=>i.state!=='obsolete');
-  const automatic=[],human=[],system=[],processed=[];
+  const automatic=[],pendingAutomatic=[],activeAutomatic=[],human=[],system=[],processed=[];
+  const live=['running','waiting'].includes(data?.run?.state);
+  const activeIds=new Set((data?.run?.automaticReviews || []).filter(review=>review.basisDigest===data.run.basisDigest &&
+    (data?.progress?.automatic || []).some(op=>op.id===review.id && op.state==='processing' && op.active)).flatMap(review=>review.issueIds));
   for (const issue of issues) {
     if (issue.state==='resolved') { if (issue.resolvedBy?.startsWith('xiaoyu:')) processed.push(issue); continue; }
     if (issue.state!=='open') continue;
     if (issue.systemReview?.state==='processing' || issue.review?.state==='processing' ||
-        data?.progress?.autoReviewEnabled && ['source','coverage'].includes(issue.type) && !issue.review) automatic.push(issue);
+        data?.progress?.autoReviewEnabled && ['source','coverage'].includes(issue.type) && !issue.review) {
+      automatic.push(issue);
+      (live && activeIds.has(issue.id) ? activeAutomatic : pendingAutomatic).push(issue);
+    }
     else if (['failure','timeout'].includes(issue.type) || issue.systemReview || issue.review?.state==='blocked') system.push(issue);
     else human.push(issue);
   }
@@ -23,5 +29,5 @@ export function tenderReviewQueue(data) {
       fileName:data?.run?.files?.find(f=>f.id===issue.fileId)?.name,items:[]});
     groups.get(key).items.push(issue);
   }
-  return {automatic,human,system,processed,groups:[...groups.values()]};
+  return {automatic,pendingAutomatic,activeAutomatic,human,system,processed,groups:[...groups.values()]};
 }
