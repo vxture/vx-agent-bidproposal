@@ -26,6 +26,7 @@ AI owns interpretation and drafting; humans supply facts and material choices.
 | L05 | Child goal says waiting for human while a real relationship verification is streaming | Users cannot tell what AI is doing | Actual driver activity precedes human-queue copy |
 | L06 | Parent source count stays at1/1 while child advances relationship batches | Different units appear to contradict each other | Both surfaces use the current phase meter; applying uses requirements |
 | L07 | A real model resolution lacks a direct quotation of the disputed source block | Whole bounded review is correctly rejected | Explicit per-resolution instruction added; source safety check retained |
+| L08 | The saved summary counts38 admitted requirements separately from two pending requirements, but UI shows38/38 | A full bar hides unresolved requirements | Include pending rows in the display denominator; no evidence state changes |
 
 Validate diagnostics/labels without exposing model reasoning. Check AI progress,
 remaining decisions, navigation persistence and final actual DOCX/PDF downloads.

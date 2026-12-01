@@ -28,8 +28,10 @@ test('selected recovery is explicit beside a paused parent and never offers whol
   assert.equal(tenderPrimaryAction(session.tender).action,'pause');
 });
 test('the completed-source stage shows consolidated requirement counts rather than another source count',()=>{
-  const data=fixture() as any;Object.assign(data.run,{phase:'applying',summary:{confirmed:37,total:38}});
-  assert.equal(tenderProgress(data)!.meter.completed,37);assert.equal(tenderProgress(data)!.meter.total,38);
+  const data=fixture() as any;Object.assign(data.run,{phase:'applying',appliedDigest:'fixed',summary:{confirmed:38,total:38,pending:2}});
+  const progress=tenderProgress(data)!;
+  assert.equal(progress.meter.completed,38);assert.equal(progress.meter.total,40);
+  assert.notEqual(progress.steps.find(step=>step.id==='applying')!.state,'done');
 });
 test('paused review retains actual in-flight evidence and says stopping until its call settles',()=>{
   const data={run:{state:'paused',phase:'source-review',files:[],issues:[]},progress:{automatic:[

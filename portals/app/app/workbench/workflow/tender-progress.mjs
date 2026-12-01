@@ -133,6 +133,7 @@ export function tenderProgress(data) {
   if(['paused','cancelled'].includes(run.state) && automatic?.active)
     state='\u5df2\u8bf7\u6c42\u505c\u6b62\uff0c\u7b49\u5f85\u5f53\u524d\u590d\u6838\u8c03\u7528\u7ed3\u675f';
   const queue=tenderReviewQueue(data);
+  const requirementTotal=run.summary ? run.summary.total+(run.summary.pending || 0) : 0;
   const count = (done, total, unit) => done + "/" + total + " " + unit;
   const all = (n) => files.length > 0 && n === files.length;
   const steps = tenderStages.map(([id, title]) => {
@@ -143,7 +144,7 @@ export function tenderProgress(data) {
     if (id === "verification") { done = all(verified); detail = verification.known ? count(verification.completed, verification.total, "\u6279\u6b21") : detail; }
     if (id === 'source-review') {done=all(verified) && !queue.automatic.length;detail=queue.processed.length+' \u9879\u5df2\u81ea\u52a8\u5904\u7406';}
     if (id === "relationships") { done = relations?.state === "completed" || (!!run.appliedDigest && run.appliedDigest === run.basisDigest); detail = relations ? count(relations.completed, relations.total, "\u6279\u6b21") : detail; }
-    if (id === "applying") { done = !!run.appliedDigest && run.appliedDigest === run.basisDigest; detail = run.summary ? count(run.summary.confirmed, run.summary.total, "\u9879\u5df2\u6838\u9a8c") : detail; }
+    if (id === "applying") { done = !!run.appliedDigest && run.appliedDigest === run.basisDigest && !run.summary?.pending; detail = run.summary ? count(run.summary.confirmed, requirementTotal, "\u9879\u5df2\u6838\u9a8c") : detail; }
     return { id, title, detail, state: done ? "done" : run.phase === id ? "current" : "pending" };
   });
   return {
@@ -170,7 +171,7 @@ export function tenderProgress(data) {
       : run.phase === "verification" && verification.total ? { ...verification, label: "\u4e2a\u539f\u6587\u6838\u9a8c\u6279\u6b21\u5df2\u5b8c\u6210" }
       : run.phase === "relationships" && relations?.total ? { ...relations, label: "\u4e2a\u6761\u6b3e\u6838\u5bf9\u6279\u6b21\u5df2\u5b8c\u6210" }
       : run.phase === "reading" ? { completed: read, total: files.length, label: "\u4efd\u539f\u6587\u5df2\u8bfb\u53d6" }
-      : run.phase === 'applying' && run.summary ? {completed:run.summary.confirmed,total:run.summary.total,label:'\u9879\u9700\u6c42\u5df2\u6838\u9a8c'}
+      : run.phase === 'applying' && run.summary ? {completed:run.summary.confirmed,total:requirementTotal,label:'\u9879\u9700\u6c42\u5df2\u6838\u9a8c'}
       : { completed: verified, total: files.length, label: "\u4efd\u4f9d\u636e\u5df2\u5b8c\u6210\u6838\u9a8c" },
     issues: tenderRequests(data).length,
   };
