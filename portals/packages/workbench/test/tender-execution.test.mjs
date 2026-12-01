@@ -356,6 +356,23 @@ test('a current-basis review reopens obsolete doubts without applying their prev
   assert.equal(controller.value.issues.length,1);
 });
 
+test('a scope change invalidates previously resolved scope decisions and preserves structural review evidence',async()=>{
+  const f=fixture();await start(f);await drive(f);
+  const saved=f.docs.get(TENDER_EXECUTION),run=JSON.parse(saved.markdown);
+  run.issues.push({id:'old-source-scope',fileId:'file-main',type:'source',state:'resolved',choice:'other',note:'Previous target',review:{kind:'scope',state:'resolved'}});
+  run.issues.push({id:'old-structure',fileId:'file-main',type:'coverage',state:'resolved',review:{kind:'structure',state:'resolved'}});
+  run.issues.push({id:'old-relation',type:'relation',state:'resolved',choice:'keep-both'});
+  f.docs.set(TENDER_EXECUTION,{...saved,revision:saved.revision+1,markdown:JSON.stringify(run)});
+  f.ports.snapshot=async()=>({revision:2,scope:'First lot and common clauses',files:f.files});
+  const controller=f.create();await controller.load();await controller.updateBasis();
+  assert.equal(controller.value.issues.find(i=>i.id==='old-source-scope').state,'obsolete');
+  assert.equal(controller.value.issues.find(i=>i.id==='old-source-scope').choice,'other');
+  assert.equal(controller.value.issues.find(i=>i.id==='old-relation').state,'obsolete');
+  assert.equal(controller.value.issues.find(i=>i.id==='old-structure').state,'resolved');
+  assert.equal(controller.value.files[0].readingId,run.files[0].readingId);
+  assert.equal(controller.value.files[0].analysisId,run.files[0].analysisId);
+});
+
 test('changed scope reuses original reading but renews source verification before confirming requirements',async()=>{
   const f=fixture();await start(f);let state=await drive(f);const old=state.requirements.map(r=>r.id);
   f.ports.snapshot=async()=>({revision:2,scope:'Lot one only',files:f.files});

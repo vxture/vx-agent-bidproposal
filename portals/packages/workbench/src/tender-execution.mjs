@@ -322,6 +322,9 @@ export class TenderExecution {
         for (const issue of this.value.issues)
           if (issue.fileId === old.id && issue.state === "open") issue.state = "obsolete";
       }
+    if (scopeChanged)
+      for (const issue of this.value.issues)
+        if (['source','relation'].includes(issue.type) || issue.review?.kind==='scope') issue.state='obsolete';
     if (this.value.basisDigest) {
       const matrix = new Requirements(this.bridge);
       await matrix.load();
