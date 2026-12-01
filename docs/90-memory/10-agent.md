@@ -1,5 +1,95 @@
 # Agent entry point
 
+RELEASEAUTHORIZED2026-12-01: owner explicitly approves publishing PR81 and
+continuing real-project recovery. This revokes the earlier publication hold.
+Finalcode2349e74b5fbdf0a02cca491607db2b9dff48efcf passed exactCI46593511686:
+636tests(473app+156models+7desktop), allfivechecks/Sonar and actual original
+conversion/LinuxWriter Word/PDF downloads. Tagv0.3.27 onlyafter exactmain gates;
+keep requiredproductionreviewer andimageWriter checks. No sourcereplacement,
+adoptionchange,credential/config/DDL changes. Restore onlymatchingmainID/hash
+through normal authenticated continuation; keep allpriorresults and source
+doubts/history. CUAstillunavailable/SSHtimeout: actualexcludedmain not restored
+yet, no real262issue decisionperformed. Do notclaim realacceptance from public
+health. Release notes must record actual main/tag/deploy/digest/public evidence.
+
+Currentphase5candidate2026-12-01: code39a0e95f passed Sonar after the initial
+13fd09ab null-page/complexity findings were repaired; remaining exactchecks
+stillrunning. Latest small safetyfix keeps excludedmain's paidfailedjobs in
+ownership/recovery checks: genericresume cannot hide failures/replay paidcalls;
+explicitretry restoresmatchingmain then retries onlyunfinishedtask. Model156
+andUI13 focused cases pass; finalCIrequired. Live13/17/0screenshots are owner
+evidence only; no browser/SSH access, no live recovery. PR81 draft/HOLD remains.
+
+Activephase5repair2026-12-01 extends draftPR81 on samecheckout/branch. Owner
+authorizes handling stalledphase5/262requests. Latest screenshot after typing
+onlycontinueexecution shows main tender EXCLUDED and0/0. Exact live cause
+unknown; generic chat has no mutationtools and phrase wasn't an exactintent.
+CUA stillunavailable/ordinarySSHtimeout; no production state mutation performed.
+Design30/batch330s32 registeredbeforecode. Changes now local: compactschema2
+relationshipgroup/pairmanifest, deterministic sequential<=800KB/80step pages,
+same14KBitem/18KBgroup/900KBdoc bounds, allpaircoverage. Legacy schema1 retained.
+Aggregatepageprogress/jobownership/cancel/retrystops coverallpages. Main exclusion
+rejected; explicitresume can restore ONLY unchangedcurrentmainID/hash, reopen
+obsolete/excluded doubts, retain olddecisionhistory andall saved taskoutputs.
+Generic exactcontinue selects one savedgoal orreturns ambiguity; no inferred
+business decisions. UIretains saved12/12,17/17 counts instead offalse0/0.
+Safecontrollerfailurecodes/counts added. Local262longrows reproducesold8group
+error;newcoverage/budgets/legacy tests pass. ActualHarness240rows multipage
+failednextpage,restart/explicitretry preserves priorIDs/bytes andcompletes.
+Actualchat restore/noreplay passes. Baselinefull634(473app+154models+7desktop),
+types/guards pass; finalfocus/CIstillneeded afterlatestsmallrefinements.
+HOLD publication remains explicit: no merge/tag/deploy until releaseinstruction.
+Neverclaim livefixed/recovered or262issuesresolved. No agents/newworktrees.
+
+Final held candidate2026-12-01: PR81 draft, code head26b19d382d292f2db131926ab2848444209439f3,
+treea868b8fe045119058b96b5fd8015ae19c669d98c. Local622tests(469app+146models+7desktop),
+types/frozeninstall/staticguards passed. Exact-head CI46575847819 five required
+checks plus Sonar passed; originalconversion and actual Linux Writer Word/PDF
+production/download acceptance steps passed. cross-spawn7.1.0 fixes the initial
+critical audit block. Final documentation-only checkpoint follows this code.
+Owner explicitly requests HOLD publication: no merge/tag/deploy/restart. Live
+remainsv0.3.26db56ca53. Real screenshots confirm12/12extraction and17/17source
+verification complete, but phase5relationships hasnotstarted with262requests
+andgenericerror. Exact livecontrollercause/inputsize UNKNOWN; static capacity
+limits are possible, not proven. Do not autoacknowledge source doubts, invent
+larger budgets or claim end-to-end completion. Browser control unavailable.
+PR81 body/checks hold final evidence; earlier checkpoints below are historical.
+
+Current2026-12-01: v0.3.26 LIVEdb56ca53; protected46564611523/deployment8184873030,
+digest23dcbbf0532f74bb53ed5f9da8966ec04f58c91b805bd8dae0362b17ca03fb5c;
+exact-main fivechecks/Sonar/616tests/Writer/29publicchecks passed. Earlier
+unreleased statements below are historical. Real extraction advanced past5/6
+and finished12 batches; source verification17batches later stopped. Old failed
+verify task shows `terminated`; do not confuse it with the latest stop. Owner
+manually resumed: batch6 ti_1d96f8fc26494377b71601dc6b461874, request09e3dc81-e281-41fb-a72d-9ebf7eff394e
+receiving realoutput11:49:04. Owner navigated to home to inspect cards. Design30
+and batch330s31 register disconnect classification, safe Chinese explanations,
+source-verification recovery and no-page-polling/navigation audit beforecode.
+Branchcodex/atlas-stream-disconnect-recovery from exactorigin/maindb56ca53.
+Owner now explicitly says finishchecks and HOLD publication: real task still
+running. Latest screenshots show sourceverification13/17done, batch14 receiving
+realoutput12:04:38. No deploy/restart/tag for this repair until later instruction.
+Full repair/testing authorization continues. No agents,
+newworktree, platform/config/credentials/original/adoption changes.
+Local621 distincttests/types/sevenstaticguards pass. Real HTTP socketclose
+regressions failold/passfix; noUIpolling fixture completes12 extraction/first4
+reviews, fails5th once on confirmedpartialstream loss, explicitretry completes
+samejob with priorIDs/bytesunchanged. Chinese taskprojection retains history;
+future explanatoryfields Chinese; knownlegacybookmark neutralgloss with exact
+original retained. CI/Sonar/Writer pending. Owner latestbatch14 is independently
+verifying, requeste1cf05bd-a3a4-4d1b-a4f7-193ee8d081a6, realreasoning12:06:32.
+Later ownerbatch17 reached independentreview, then screenshot confirms12/12
+extraction and17/17sourceverification DONE. Phase5relationships notstarted,
+262requests plusgenericoperationerror. Actualcontrollererror/inputsize unknown;
+donotclaim ordinaryhumanwait only or all262failures. Static8group/900KBplan
+capacity limits can rejectbeforeAI; do notguessbiggerlimits ortruncatesources.
+Knowncapacityerrors get Chinese explanation andexecutionissues sortfirst; no
+source decisions autoacknowledged. PR81 initial60b97f4 build/Sonar/Writer/tests
+pass but audit blocked cross-spawn7.0.6 criticalGHSA-ghv9-86vm-4v8m. Registered
+patched7.1.0 override andregenerated/frozeninstalledlock. Exactfinalgates needed.
+GitAPI sync verifiedsource tree4e7e95dd; localnow60b97f4originalcfbf4db preserved
+inrefs/codex/evidence/disconnect-local-cfbf4dbf. PR81 draft, no merge/tag/deploy.
+
 PR79 merged7e631384 after exact checks/Sonar/615tests/Writer. NOv0.3.26 tag.
 Main46562183504 initial existingF3 stale-revision failure; rerun615 passed then
 actualWriter failed output waiting withcompletedrender. Investigating readiness

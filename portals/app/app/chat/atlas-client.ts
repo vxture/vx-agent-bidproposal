@@ -135,9 +135,7 @@ async function throwAtlasError(res: Response): Promise<never> {
 // endpointCode - the same choice /v1/embed and /v1/rerank would make.
 export const DEFAULT_ENDPOINT_CODE = "chat/default";
 
-// Matched production requests succeeded after 137-174s while the former 90s
-// client bound abandoned them and retried paid work. Bound the complete reply,
-// not only headers, with margin below the documented 300s proxy idle limit.
+// Generic one-shot debug chat only. Business calls stream without a total limit.
 export const ATLAS_CALL_TIMEOUT_MS = 240_000;
 const PROBE_TIMEOUT_MS = 10_000;
 
@@ -151,11 +149,22 @@ export class AtlasTransportError extends Error {
   // After dispatch, a client abort says nothing about the upstream outcome.
   // Only a failed identity exchange is safe for automatic retry here.
   get retryable(): boolean { return this.plane === "identity"; }
-  constructor(readonly requestId: string, readonly phase: AtlasCallPhase, aborted = false) {
-    super("The AI transport did not complete within its bounded request");
+  constructor(readonly requestId: string, readonly phase: AtlasCallPhase, reason: "timeout" | "aborted" | "disconnected" = "timeout") {
+    super(reason === "disconnected" ? "AI response connection was interrupted" : "The AI transport did not complete within its bounded request");
     this.plane = phase === "exchanging" ? "identity" : "atlas";
-    this.code = phase === "exchanging" ? aborted ? "TOKEN_EXCHANGE_ABORTED" : "TOKEN_EXCHANGE_TIMEOUT" : aborted ? "CALL_ABORTED" : "CALL_TIMEOUT";
+    this.code = reason === "disconnected" ? "CALL_CONNECTION_LOST" : phase === "exchanging"
+      ? reason === "aborted" ? "TOKEN_EXCHANGE_ABORTED" : "TOKEN_EXCHANGE_TIMEOUT"
+      : reason === "aborted" ? "CALL_ABORTED" : "CALL_TIMEOUT";
   }
+}
+
+/** Native fetch rejects body/socket loss with TypeError, not AbortError. */
+function connectionFailure(error: unknown): "timeout" | "disconnected" | undefined {
+  if (!(error instanceof TypeError)) return;
+  const cause = error.cause;
+  const code = isRecord(cause) && typeof cause.code === "string" ? cause.code : "";
+  if (["UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT", "UND_ERR_CONNECT_TIMEOUT", "ETIMEDOUT"].includes(code)) return "timeout";
+  if (["UND_ERR_SOCKET", "ECONNRESET", "ECONNREFUSED", "EPIPE", "ENOTFOUND", "EAI_AGAIN"].includes(code) || error.message === "terminated") return "disconnected";
 }
 
 interface ChatCompletionResponse {
@@ -339,7 +348,9 @@ export async function fetchChatCompletion(
   } catch (error) {
     if (error instanceof AtlasStreamError) throw new AtlasError(status ?? 200, { code: error.code, message: error.message, retryable: error.retryable, requestId });
     if (error instanceof DOMException && ["TimeoutError", "AbortError"].includes(error.name))
-      throw new AtlasTransportError(requestId, phase, error.name === "AbortError");
+      throw new AtlasTransportError(requestId, phase, error.name === "AbortError" ? "aborted" : "timeout");
+    const lost = phase !== "exchanging" && connectionFailure(error);
+    if (lost) throw new AtlasTransportError(requestId, phase, lost);
     throw error;
   } finally { idle?.dispose(); }
 }

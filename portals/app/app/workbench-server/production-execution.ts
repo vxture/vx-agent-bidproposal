@@ -2,6 +2,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { pendingCheckpoint } from "@vxture/ruyin-core";
 import { parseChapter, EvidenceSession } from "@bidproposal/workbench/models";
 import type { BidRuntime } from "./service";
+import { relationshipJobIds } from "@bidproposal/workbench/tender";
 import { samePrincipal, WorkbenchError, type Principal } from "./identity";
 import { tenderTaskProgress } from "./tender-task-progress";
 import { taskTraceKey } from "./execution-trace";
@@ -58,7 +59,7 @@ export class ProductionWorkflows {
       if (value.spec?.id) ids.add(value.spec.id);
       if (key === "bid_tender_execution") {
         for (const file of value.files || []) for (const id of [file.analysisId, file.reviewId]) if (id) ids.add(id);
-        if (value.relationship?.id) ids.add(value.relationship.id);
+        for (const id of relationshipJobIds(value.relationship)) ids.add(id);
       }
     }
     return this.service.jobs.list(pid, PRODUCT).filter((job) => ids.has(job.id));
@@ -134,7 +135,8 @@ export class ProductionWorkflows {
       if (action === "retry") { delete run.started.output; delete run.renderId; }
       return;
     }
-    const childAction = action === "resume" && view.run?.state !== "paused" ? undefined : action;
+    const needsAnalysisResume = run.phase === 'analysis' && (view.run?.state === 'waiting' || view.run?.files?.some((file:{role:string;excluded?:boolean})=>file.role==='tender'&&file.excluded));
+    const childAction = action === "resume" && view.run?.state !== "paused" && !needsAnalysisResume ? undefined : action;
     if (view.run && !["completed", "cancelled"].includes(view.run.state) && childAction) {
       const chapterId = "writing" in view ? view.writing.find((item: { state: string }) => item.state === "error")?.id : undefined;
       const effective = childAction === "retry" && "writing" in view && view.run.phase === "writing" && !chapterId ? "resume" : childAction;

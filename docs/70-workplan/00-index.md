@@ -1,5 +1,28 @@
 # 70-workplan - Build plan and batch tracker
 
+Owner2026-12-01 explicitly approves PR81 publication and actualproject recovery,
+revoking the earlier hold. Exactcode2349e74b passes636tests, fivechecks/Sonar
+and realoriginal/Writer Word/PDF acceptance (CI46593511686). Releasev0.3.27 after
+exactmain gates and existingproductionapproval. No source/config/DDL changes.
+Real excluded-main restoration and business acceptance remain unverified while
+normal authenticated browser control is unavailable. Batch330s32 has scope.
+
+Held candidate2026-12-01: draftPR81 code26b19d38,622tests/types/frozeninstall,
+exact CI46575847819 five checks/Sonar and real original-preview/Writer Word/PDF
+acceptance passed. Security patchcross-spawn7.1.0 included. Final documentation
+checkpoint follows that code. Owner says retain unpublished: no merge/tag/deploy.
+Production staysv0.3.26. Actual extraction12/12 and sourceverification17/17done;
+phase5relationships notstarted,262requests andgenericerror, exactcauseunknown.
+Do not confuse this held repair's software checks with real business completion.
+
+Current2026-12-01: v0.3.26 LIVEdb56ca53, protected46564611523,616tests/Writer/
+public checks passed. Earlier unreleased statements below are historical.
+Batch330s31 registers stream-loss classification, Chinese failure presentation
+and server-owned execution/navigation acceptance. Owner explicitly requests
+finish checks and HOLD publication while the real task runs. Latest screenshot
+shows source verification13/17 completed, batch14 receiving real reasoning.
+Do not restart production or cut a release tag for this repair yet.
+
 Owner superseded the240s proposal before release. PR78 merged but was NOT
 published; v0.3.25 remains live. Batch330s29 registers actual Atlas SSE contract,
 no total deadline while real output continues,120s real-data inactivity,

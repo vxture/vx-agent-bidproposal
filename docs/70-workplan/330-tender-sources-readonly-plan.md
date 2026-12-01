@@ -742,3 +742,170 @@ Deterministic regression passed corrected ordering in10.1s and rejected the
 unchanged old source in10.0s (staleRead true, expected false); corrected source
 was restored in finally. App types/docs/diff passed. Actual Linux Writer and
 the full exact-head/main checks remain mandatory for publication.
+
+## 31. Verification stream interruption and navigation audit
+
+Registered before implementation on2026-12-01. v0.3.26 is LIVE atdb56ca53,
+protected run46564611523/deployment8184873030, image digest
+23dcbbf0532f74bb53ed5f9da8966ec04f58c91b805bd8dae0362b17ca03fb5c.
+Exact-main five checks/Sonar,616 tests, real Linux Writer and29 public checks
+passed. These supersede earlier unreleased checkpoints; authenticated business
+quality remains separate.
+
+Owner reports source verification stopped. Screenshot has an older failed task
+with `terminated` and a replacement then running. New manual continuation shows
+batch6/taskti_1d96f8fc26494377b71601dc6b461874 receiving real output, request
+09e3dc81-e281-41fb-a72d-9ebf7eff394e. Owner left execution for home-card progress.
+Audit navigation/server job ownership and home projection; do not infer the
+latest failure cause from an older row. Classify actual fetch disconnects with
+safe correlation, Chinese failure presentation and no implicit paid replay.
+Test abrupt real HTTP stream loss, no-page-polling execution and explicit source
+verification recovery preserving prior extraction/review outputs. Keep original
+issues and historical evidence; future model explanations use Chinese without
+changing quotations/IDs. Standing repair/testing/protected-publication authority
+applies. No platform/config/credentials/material/adoption changes.
+
+Owner subsequently explicitly requests complete checks and retain this repair
+UNPUBLISHED while the real run continues. No production restart or release tag.
+New screenshots show13/17 source-review batches completed and batch14 receiving
+reasoning at12:04:38; an earlier no-record snapshot then updated to actual
+execution. This is evidence of resumed progress, not final business acceptance.
+
+Local result:621 distinct tests passed (468app+146models+7desktop), all workspace
+types and seven static guardrails/diff checks passed. Native local HTTP socket
+loss before headers/after output failed against old code and passes the typed
+Atlas correlation repair. No total deadline/model route/config change. Actual
+Harness+HTTP test runs without any execution-page poll:12 extraction batches and
+first4 source reviews finish; home overview reads show running; confirmed partial
+stream receipt then socket destruction fails once without saving partial output.
+Explicit retry finishes the same review job, preserving all extraction task IDs
+and saved bytes plus the first4 review IDs/bytes. Task API Chinese projection
+does not rewrite persisted history. Scheduler cadence is accelerated only in
+the isolated fixture. Initial fixture bounds/buffer-delivery assumptions were
+corrected; they are not evidence of a production scheduler fault.
+
+Future AI explanatory fields request Chinese while quotes/JSON/IDs remain exact.
+The known legacy bookmark issue has a neutral Chinese presentation with its
+exact original retained, never automatically acknowledged or dismissed. Other
+legacy English explanations remain available with an explicit language notice.
+Real source-verification batch14 is now in independent source_scope_review,
+requeste1cf05bd-a3a4-4d1b-a4f7-193ee8d081a6, HTTP200, real reasoning14,431chars
+at12:06:32 (owner-supplied). Browser control remains unavailable in this chat.
+Actual latest-stop cause/final business quality are not established. CI/Sonar/
+real Linux Writer remain required; hold deployment as explicitly requested.
+
+PR81 exact initial head60b97f4 passed build/static/quality/gitleaks/Sonar, but
+audit blocked on newly reported GHSA-ghv9-86vm-4v8m (cross-spawn7.0.6, critical
+9.2, fixed7.1.0). Register the required dependency repair before editing it:
+pin the patched7.1.0 in the existing pnpm override policy, regenerate the lock
+and rerun frozen install/types/tests/CI/Writer. Public registry metadata confirms
+the same three dependencies and Node>=8. Do not suppress the advisory or weaken
+the audit gate. Git transport failed; Git Data API synced the exact verified
+source tree4e7e95dd, and local60b97f4 now matches remote with originalcfbf4dbf
+preserved at refs/codex/evidence/disconnect-local-cfbf4dbf. No production changes.
+
+Latest owner screenshot: extraction12/12 and source verification17/17 are now
+complete. Phase5 relationships has not started,262 requests and a generic
+operation-error banner. This may be a controller error as well as human source
+requests; do not claim all262 are failures or automatically acknowledge them.
+Static audit finds explicit relationship item/group/plan budgets (14KB/item,
+18KB/group,8groups,900KBplan). They can reject input before any model call;
+the exact live error/input size remains unavailable. Scope this follow-up to
+honest Chinese messages for these exact known legacy errors and prioritizing
+execution failures before source questions in Xiaoyu. Do not guess new limits,
+silently truncate evidence, launch more paid tasks or alter business decisions.
+Record larger-scale relationship planning as unresolved until real input and
+failure evidence are obtained. Publication remains on hold.
+
+Final software result: code head26b19d382d292f2db131926ab2848444209439f3,
+treea868b8fe045119058b96b5fd8015ae19c669d98c;622 distinct local tests passed
+(469app+146models+7desktop), all workspace types/frozen install passed. Exact
+CI46575847819 passed quality-gate/build/test-coverage/audit/gitleaks plus Sonar.
+Its real original conversion and automatic Linux Writer Word/PDF download checks
+also passed. The patched dependency passes audit without exception. DraftPR81
+retains the candidate; no merge/tag/deploy/production restart. Final docs-only
+checkpoint records these verified code checks. Actual phase5 cause and business
+quality remain open, separately from this repaired transport/UI/security scope.
+
+## 32. Owner-authorized phase5 handling and compact relationship jobs
+
+Registered before code. Owner authorizes handling the stopped phase5 and262
+pending requests. Browser API still unavailable; normal SSH read times out.
+No source doubt can be resolved without its real evidence; no token/DB bypass.
+Repair the reproducible relationship expansion defect without claiming it is
+the proven live cause. Use canonical groups+pair indices in schema2, stable
+page job identities, <=800KB job requests/<=80steps, unchanged14KB item/18KB
+group/900KB document limits and exact all-pair coverage. Sequential pages keep
+prior completed outputs, cancellation/scope/whole-production controls and
+global progress. Preserve existing schema1 jobs. Add safe Chinese controller
+diagnostics and honest phase5 pending status. Validate a262-row long fixture,
+all-pair/budget bounds, real Harness page recovery and legacy compatibility.
+Keep PR81/current worktree; no agents/newworktree/platform changes. The owner's
+publication hold remains in force pending explicit release instruction.
+
+Priority correction: owner reports0/0 plus main tender excluded after typing
+only 'continue execution'. Cause unknown: current exact intent matcher does
+not handle that phrase and generic chat has no write tools. Confirmed design
+defect is file-wide exclude offered on main-source doubts. Add server main-file
+exclusion guard and view filtering; explicit scoped resume restores only an
+unchanged current main ID/hash, reopens obsolete source doubts and reuses saved
+jobs/bytes. Add grounded generic continuation for one existing goal, preserve
+explicit paid recovery requirements and return accurate errors. No automatic
+business choices or production mutation until normal access is available.
+
+Implementation evidence: old planner fails the262-long-row fixture at its
+eight-group cap. Compact schema2 passes exhaustive pair coverage,900KB manifest,
+800KB/80step page request and context bounds. A real Harness synthetic-model
+fixture with240rows completes12 extraction batches, multiple relationship job
+pages, then a settled next-page failure. Pause/restart/explicit retry completes
+the same jobs while every prior task/result byte stays identical; existing
+schema1 contexts/job identities also pass unchanged. Cross-page pause/cancel
+and whole-production ownership are covered. Exhaustive review can require more
+bounded model turns than the old8-group ceiling; no pair is silently skipped.
+
+Main-source exclusion is now server-rejected even for forged legacy choices.
+Explicit continuation restores only matching immutable ID/hash and reopens
+its unresolved doubts, retaining historical exclusion decisions separately.
+Actual scoped chat test continues the saved goal, preserves original file/task
+records and rejects ambiguity without an inferred model reply. Historical
+progress remains12/12 and17/17 in the UI while restoration is needed; state is
+waiting, not active model work. The actual production incident remains unread.
+
+Local baseline full suite634 distinct tests (473app+154models+7desktop) and
+workspace types/static guards pass; final focused/CI/Writer follow latest small
+refinements. No publication or live source changes. These are software/synthetic
+acceptance, not a claim that the real262 requests are resolved.
+
+Final focused19 application cases and all workspace types passed after source
+history/whole-production refinements; final25 controller model cases pass.
+The main tender cannot be demoted to reference either. A never-started schema1
+plan with no request/job can upgrade its derived manifest to schema2; once a
+request/job exists its source revision/context/result binding remains exact.
+Both migration boundaries are tested. Historical exclude decisions move to an
+append-only issue history when explicit continuation reopens the source doubt.
+
+Initial head13fd09ab passed required build/audit/static/gitleaks, but Sonar
+correctly blocked reliability on a possibly missing page reference and two
+new complex functions. Refactor grouping/paging and main-issue restoration,
+initialize the page explicitly and precompute deterministic page IDs through
+independent hashes. Model155 cases pass, including unchanged deterministic
+page identities/budgets. Do not override the failed gate; exact updated head
+must pass normal CI/Sonar/Writer before this is a release candidate.
+
+Sonar39a0e95f passes. Final safety audit retains an excluded main's task jobs
+in ownership checks, so ordinary continuation cannot hide a failed paid call.
+Explicit failed-batch retry may restore the unchanged main and reuse completed
+steps; it never turns generic resume into paid retry. Model156 andUI13 focused
+cases pass, including this exclusion/failure combination. Final-head full gates
+and real Writer remain required. Publication hold and live-access limitations
+remain unchanged; no actual source doubts or production records were modified.
+
+Owner now explicitly approves publication and continued real-project recovery,
+revoking the hold. Exactcode2349e74b passed all five checks/Sonar at46593511686,
+636tests (473app+156models+7desktop), real read-only original conversion and
+actual Linux Writer Word/PDF production/download checks. Releasev0.3.27 through
+exact-main checks, protected tag deploy and final-image Writer; keep rollback
+and the existing reviewer gate. No source replacement/adoption/config/credential
+or DDL changes. Live recovery must use normal authenticated continuation and
+only the matching immutable main file; unresolved source decisions stay open.
+Browser control remains unavailable, so no live restoration is claimed yet.

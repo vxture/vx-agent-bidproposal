@@ -72,6 +72,7 @@ import { taskTraceKey, taskStopKey, type TaskStopReason } from "./execution-trac
 import { executionGateway } from "./execution-gateway";
 import { StorageAccounting } from "./storage-accounting";
 import { AssistantSessions } from "./assistant";
+import { continueGoal, isContinueCommand } from './continue-goal';
 import { TenderWorkflows } from "./tender-execution";
 import { ProductionWorkflows, productionIntent } from "./production-execution";
 import { ManuscriptWorkflows } from "./manuscript-execution";
@@ -602,6 +603,8 @@ export class BidRuntime {
         return result.content;
       },
       async (message, principal, projectId) => {
+        if (isContinueCommand(message)) return projectId ? continueGoal(this,projectId,principal)
+          : '\u8bf7\u5148\u6253\u5f00\u9700\u8981\u7ee7\u7eed\u7684\u6807\u4e66\u7248\u672c\uff0c\u4ee5\u786e\u8ba4\u672c\u6b21\u64cd\u4f5c\u8303\u56f4';
         const productionAction = productionIntent(message);
         if (productionAction && projectId)
           return this.projectMutation(projectId, async () => {

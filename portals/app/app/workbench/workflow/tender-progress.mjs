@@ -19,10 +19,22 @@ export const tenderStates = {
 };
 export function tenderMessage(message) {
   if (!message) return "";
+  if (/^(terminated|AI response connection was interrupted)$/.test(message))
+    return "AI \u54cd\u5e94\u8fde\u63a5\u4e2d\u65ad\uff0c\u672c\u6279\u672a\u5b8c\u6210\uff1b\u5df2\u5b8c\u6210\u6279\u6b21\u4fdd\u7559\uff0c\u8bf7\u6838\u5bf9\u540e\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21";
+  if (["A requirement is too large for bounded relationship review", "Relationship review exceeds the current capacity; narrow the response scope without dropping evidence", "Relationship input exceeds the saved task budget"].includes(message))
+    return "\u6761\u6b3e\u5173\u7cfb\u6838\u5bf9\u7684\u8d44\u6599\u8d85\u51fa\u5f53\u524d\u7cfb\u7edf\u5206\u6279\u5bb9\u91cf\uff0c\u5c1a\u672a\u53d1\u8d77 AI \u6838\u5bf9\u8bf7\u6c42\u3002\u9700\u8981\u4fee\u6b63\u7cfb\u7edf\u5206\u6279\u65b9\u5f0f\uff1b\u5df2\u5b8c\u6210\u7684\u63d0\u53d6\u548c\u539f\u6587\u6838\u9a8c\u7ed3\u679c\u4fdd\u7559";
   if (/changed; refresh|conflict|revision/i.test(message))
     return "\u5de5\u4f5c\u8fdb\u5ea6\u5df2\u66f4\u65b0\uff0c\u8bf7\u5237\u65b0\u72b6\u6001\u5e76\u6838\u5bf9\u540e\u91cd\u65b0\u63d0\u4ea4";
   if (/[\u3400-\u9fff]/.test(message)) return message;
   return "\u6682\u65f6\u65e0\u6cd5\u5b8c\u6210\u64cd\u4f5c\uff0c\u8bf7\u5237\u65b0\u5de5\u4f5c\u72b6\u6001\u540e\u91cd\u8bd5\u3002\u5df2\u4fdd\u5b58\u5185\u5bb9\u4e0d\u53d8";
+}
+/** A presentation gloss only; keep the exact historical explanation available. */
+export function tenderSourceExplanation(message = "") {
+  if (!/^[A-Za-z]/.test(message) || (message.match(/[A-Za-z]+/g) || []).length < 4) return { text: message };
+  const bookmark = /table of contents/i.test(message) && message.includes("\u9519\u8bef\uff01\u672a\u5b9a\u4e49\u4e66\u7b7e\u3002");
+  return { text: bookmark
+    ? "\u76ee\u5f55\u4e2d\u5b58\u5728\u201c\u9519\u8bef\uff01\u672a\u5b9a\u4e49\u4e66\u7b7e\u3002\u201d\u63d0\u793a\uff0c\u8bf7\u6838\u5bf9\u5bf9\u5e94\u6761\u76ee\u548c\u5b9e\u9645\u9875\u7801"
+    : "\u8fd9\u6761\u539f\u6587\u7591\u70b9\u7684\u5386\u53f2\u8bf4\u660e\u4e3a\u82f1\u6587\uff0c\u8bf7\u7ed3\u5408\u539f\u4ef6\u6838\u5bf9\uff1b\u5c55\u5f00\u53ef\u67e5\u770b\u539f\u59cb\u8bf4\u660e", original: message };
 }
 export const extractionFlags = {
   "images-not-transcribed": "\u542b\u672a\u8f6c\u5199\u56fe\u7247",
@@ -38,7 +50,9 @@ export function tenderRequests(data) {
     const prior = recovery.get(issue.jobId);
     if (!prior || issue.type === "timeout" || prior.code === "TASK_SUSPENDED" && issue.type === "failure") recovery.set(issue.jobId, issue);
   }
-  return open.filter((issue) => !["failure", "timeout"].includes(issue.type) || !issue.jobId || recovery.get(issue.jobId) === issue);
+  const priority = issue => ["failure", "timeout", "checkpoint"].includes(issue.type) ? 0 : 1;
+  return open.filter((issue) => !["failure", "timeout"].includes(issue.type) || !issue.jobId || recovery.get(issue.jobId) === issue)
+    .sort((a, b) => priority(a) - priority(b));
 }
 export function canStartProduction(session) {
   return session.production && !session.production.run &&
@@ -60,6 +74,7 @@ export function tenderPrimaryAction(data) {
   const current = progress?.current;
   if (failure && !["running", "queued"].includes(current?.driver)) return { action: "recover", label: "\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21", issueId: failure.id };
   if (failure || ["suspended", "failed", "cancelled"].includes(current?.taskState)) return { action: "inspect", label: "\u67e5\u770b\u6545\u969c\u4efb\u52a1" };
+  if (progress?.missingMain) return { action:'resume',label:'\u6062\u590d\u4e3b\u6587\u4ef6\u5e76\u7ee7\u7eed' };
   if (run.state === "running") return { action: "pause", label: "\u6682\u505c" };
   if (run.state !== "paused" && issues.length) return { action: "inspect", label: "\u5904\u7406\u5f85\u529e" };
   return { action: "resume", label: "\u7ee7\u7eed\u81ea\u52a8\u5904\u7406" };
@@ -67,7 +82,8 @@ export function tenderPrimaryAction(data) {
 export function tenderProgress(data) {
   const run = data?.run;
   if (!run) return null;
-  const files = (run.files || []).filter((f) => !f.excluded && !f.reference && !["reference", "template"].includes(f.role));
+  const missingMain = (run.files || []).some(file => file.role === 'tender' && file.excluded);
+  const files = (run.files || []).filter((f) => (!f.excluded || missingMain && f.role === 'tender') && !f.reference && !["reference", "template"].includes(f.role));
   const facts = files.map((file) => ({ ...file, work: data.progress?.files?.find((p) => p.fileId === file.id) }));
   const jobCount = (key) => {
     const jobs = facts.map((f) => f.work?.[key]).filter(Boolean);
@@ -75,7 +91,7 @@ export function tenderProgress(data) {
   };
   const read = facts.filter((f) => f.work?.reading?.state === "completed" || ["analyzing", "verifying", "verified"].includes(f.state)).length;
   const analyzed = facts.filter((f) => ["verifying", "verified"].includes(f.state) || f.work?.analysis?.state === "completed").length;
-  const verified = facts.filter((f) => f.state === "verified").length;
+  const verified = facts.filter((f) => f.state === "verified" || missingMain && f.work?.verification?.state === 'completed').length;
   const analysis = jobCount("analysis"), verification = jobCount("verification"), relations = data.progress?.relationships;
   const activeJobs = run.phase === "relationships" ? [relations].filter(Boolean)
     : ["analysis", "verification"].includes(run.phase) ? facts.map((file) => file.work?.[run.phase]).filter(Boolean) : [];
@@ -95,6 +111,7 @@ export function tenderProgress(data) {
   else if (run.state === "running" && current && current.driver !== "running") state = "\u6b63\u5728\u51c6\u5907\u5f53\u524d\u6279\u6b21";
   else if (run.state === "running" && !current && ["analysis", "verification", "relationships"].includes(run.phase)) state = activeJob?.state === "completed" ? "\u672c\u9636\u6bb5\u6279\u6b21\u5df2\u4fdd\u5b58\uff0c\u7b49\u5f85\u6838\u9a8c" : "\u5c1a\u672a\u83b7\u53d6\u5f53\u524d\u4efb\u52a1\u8bb0\u5f55";
   if (timeout) state = stopping ? "\u672c\u6279\u5df2\u8d85\u65f6\uff0c\u6b63\u5728\u5b89\u5168\u505c\u6b62" : "\u672c\u6279\u5df2\u8d85\u65f6\u505c\u6b62";
+  if (missingMain) state = '\u4e3b\u62db\u6807\u6587\u4ef6\u5f85\u6062\u590d\uff0c\u5df2\u5b8c\u6210\u7ed3\u679c\u4fdd\u7559';
   const count = (done, total, unit) => done + "/" + total + " " + unit;
   const all = (n) => files.length > 0 && n === files.length;
   const steps = tenderStages.map(([id, title]) => {
@@ -110,7 +127,8 @@ export function tenderProgress(data) {
   return {
     title: tenderStages.find(([id]) => id === run.phase)?.[1] || tenderStates[run.state],
     state,
-    stateKey: timeout ? stopping ? "stopping" : "timed_out" : run.state !== "running" ? run.state
+    missingMain,
+    stateKey: missingMain ? 'waiting' : timeout ? stopping ? "stopping" : "timed_out" : run.state !== "running" ? run.state
       : current?.taskState === "suspended" ? "suspended"
       : stopped ? "waiting"
       : idle ? "unclaimed"
@@ -120,8 +138,8 @@ export function tenderProgress(data) {
     watch: run.batchWatch,
     currentTotal: activeJob?.total,
     lastCompletedAt: activeJob?.lastCompletedAt,
-    processing: run.state === "running" && !timeout && !stopped && !idle && (current?.driver === "running" || ["basis", "reading"].includes(run.phase)),
-    blocked: !!timeout || !!stopped || !!idle,
+    processing: run.state === "running" && !missingMain && !timeout && !stopped && !idle && (current?.driver === "running" || ["basis", "reading"].includes(run.phase)),
+    blocked: missingMain || !!timeout || !!stopped || !!idle,
     steps, files: facts, verified, total: files.length,
     meter: run.phase === "analysis" && analysis.total ? { ...analysis, label: "\u4e2a\u63d0\u53d6\u6279\u6b21\u5df2\u5b8c\u6210" }
       : run.phase === "verification" && verification.total ? { ...verification, label: "\u4e2a\u539f\u6587\u6838\u9a8c\u6279\u6b21\u5df2\u5b8c\u6210" }

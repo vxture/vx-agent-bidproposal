@@ -7,8 +7,10 @@ import {
 } from "./source-verification.mjs";
 import { Requirements } from "./requirements.mjs";
 import { BackgroundRequest, checked } from "./background.mjs";
-import { relationshipPlan, parseRelationships, tenderDigest } from "./tender-relations.mjs";
+import { relationshipPlan, relationshipBatch, relationshipPages, relationshipPageSpec, relationshipJobIds, parseRelationships, tenderDigest } from "./tender-relations.mjs";
+export { relationshipJobIds } from "./tender-relations.mjs";
 import { watchTenderBatch } from "./tender-timeout.mjs";
+import { tenderFailure } from './tender-failure.mjs';
 
 export const TENDER_EXECUTION = "bid_tender_execution";
 const terminal = (job) => !job || ["completed", "error", "cancelled", "failed"].includes(job.state);
@@ -46,10 +48,15 @@ export class TenderExecution {
     const basis = await this.ports.snapshot();
     const matrix = new Requirements(this.bridge);
     await matrix.load();
+    const run = this.value ? clone(this.value) : null;
+    if (run?.error && !run.failure) run.failure = tenderFailure(run.error,run.phase);
+    for (const issue of run?.issues || [])
+      if (run.files.some(file => file.id === issue.fileId && file.role === 'tender'))
+        issue.choices = issue.choices.filter(choice => !['exclude','reference'].includes(choice));
     return {
       schemaVersion: 1,
       revision: this.revision,
-      run: this.value ? clone(this.value) : null,
+      run,
       basis,
       requirements: clone(matrix.rows),
       matrixRevision: matrix.revision,
@@ -207,6 +214,7 @@ export class TenderExecution {
           if (["error", "cancelled", "failed"].includes(response.body.state) || ["suspended", "failed", "cancelled"].includes(activity?.taskState)) failed = true;
         }
         if (failed) throw Object.assign(Error("\u5f53\u524d\u6279\u6b21\u5df2\u505c\u6b62\uff0c\u8bf7\u660e\u786e\u9009\u62e9\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21\uff1b\u5df2\u5b8c\u6210\u7ed3\u679c\u4fdd\u7559"), { status: 409, code: "TENDER_RECOVERY_REQUIRED" });
+        await this.restoreMainBasis(actor);
       }
       delete this.value.batchWatch;
       this.value.state =
@@ -214,6 +222,7 @@ export class TenderExecution {
       if (["resume", "retry"].includes(input.action)) {
         this.value.attempts = 0;
         delete this.value.error;
+        delete this.value.failure;
         for (const issue of this.value.issues)
           if (issue.type === "failure" && !issue.jobId && issue.state === "open") issue.state = "resolved";
       }
@@ -224,6 +233,31 @@ export class TenderExecution {
     this.remember(input, actor);
     await this.save();
     return this.view();
+  }
+  async restoreMainBasis(actor) {
+    const basis = await this.ports.snapshot();
+    for (const file of this.value.files.filter(file => file.excluded && file.role === 'tender')) {
+      if (!basis.files.some(current => current.id === file.id && current.hash === file.hash && current.role === 'tender'))
+        throw Object.assign(new Error('\u4e3b\u62db\u6807\u6587\u4ef6\u4f9d\u636e\u5df2\u53d8\u5316\uff0c\u4e0d\u80fd\u6062\u590d\u65e7\u5feb\u7167'), { code:'MAIN_SOURCE_CHANGED' });
+      delete file.excluded;
+      file.state = 'pending';
+      if (file.analysisId) file.state = 'analyzing';
+      if (file.analysisManifest && file.candidateCount) file.state = 'verifying';
+      this.reopenMainIssues(file.id);
+      delete this.value.appliedDigest;
+      this.event('main-source-restored', '\u6839\u636e\u8d1f\u8d23\u4eba\u7ee7\u7eed\u6307\u4ee4\u6062\u590d\u540c\u4e00\u4e3b\u62db\u6807\u6587\u4ef6\u4f9d\u636e');
+      this.value.mainSourceRecovery = { by:actor.sub, at:now(), fileId:file.id, hash:file.hash };
+    }
+  }
+  reopenMainIssues(fileId) {
+    for (const issue of this.value.issues) {
+      if (issue.fileId !== fileId || issue.state !== 'obsolete' && issue.choice !== 'exclude') continue;
+      if (issue.choice === 'exclude') {
+        issue.history = [...(issue.history || []), {choice:issue.choice,note:issue.note,resolvedBy:issue.resolvedBy,resolvedAt:issue.resolvedAt,reopenedAt:now(),reason:'main-source-restored'}];
+        for (const key of ['choice','note','resolvedBy','resolvedAt']) delete issue[key];
+      }
+      issue.state = 'open';
+    }
   }
   event(kind, message) {
     this.value.events = [...this.value.events, { kind, message, at: now() }].slice(-100);
@@ -335,8 +369,8 @@ export class TenderExecution {
   jobIds() {
     return new Set(
       [
-        ...this.value.files.filter((file) => !file.excluded && file.role !== "reference").flatMap((f) => [f.analysisId, f.reviewId]),
-        this.value.relationship?.id,
+        ...this.value.files.filter((file) => file.role === 'tender' || !file.excluded && file.role !== "reference").flatMap((f) => [f.analysisId, f.reviewId]),
+        ...relationshipJobIds(this.value.relationship),
       ].filter(Boolean),
     );
   }
@@ -377,6 +411,11 @@ export class TenderExecution {
       return;
     }
     if (!this.value || ["paused", "cancelled", "failed"].includes(this.value.state)) return;
+    if (this.value.files.some(file => file.role === 'tender' && file.excluded)) {
+      this.value.state = 'waiting';
+      this.value.error = '\u4e3b\u62db\u6807\u6587\u4ef6\u88ab\u6392\u9664\uff0c\u8bf7\u6062\u590d\u540c\u4e00\u4efd\u4e3b\u6587\u4ef6\u4f9d\u636e\u540e\u7ee7\u7eed\uff1b\u5df2\u5b8c\u6210\u7ed3\u679c\u4fdd\u7559';
+      await this.save(); return;
+    }
     try {
       const changed = await this.updateBasis();
       if (this.value.state === "completed" && !changed) return;
@@ -434,6 +473,7 @@ export class TenderExecution {
       }
       this.value.attempts = (this.value.attempts || 0) + 1;
       this.value.error = errorText(error);
+      this.value.failure = tenderFailure(error,this.value.phase);
       const retryable = this.ports.transient?.(error) && this.value.attempts < 3;
       if (!retryable) {
         this.value.state = "waiting";
@@ -443,7 +483,7 @@ export class TenderExecution {
           "\u9700\u8981\u5904\u7406\u6267\u884c\u95ee\u9898",
           this.value.error,
           ["retry"],
-          { code: error.code || "EXECUTION_FAILED" },
+          { code: this.value.failure.code },
         );
       }
       await this.save();
@@ -774,57 +814,62 @@ export class TenderExecution {
       historical: !!historical,
       sourceProvenance:file.provenance||null,
     }));
-    if (!this.value.relationship) {
-      const plan = await relationshipPlan(items, this.value.scope, this.ports.policy);
-      this.value.relationship = { id: plan.id, digest: plan.digest };
-      await this.save();
-    }
-    const plan = await relationshipPlan(
-      items,
-      this.value.scope,
-      this.ports.policy,
-      this.value.relationship.id,
-    );
-    if (plan.digest !== this.value.relationship.digest) {
+    if (!this.value.relationship) this.value.relationship = { id:crypto.randomUUID(), digest:await tenderDigest({items,scope:this.value.scope,policy:this.ports.policy}) };
+    const id = 'bid_tender_relation_' + this.value.relationship.id;
+    let doc = await this.bridge.request('GET', '/documents/' + id);
+    if (!doc.ok && doc.status !== 404) checked(doc);
+    let plan = doc.ok ? JSON.parse(doc.body.markdown) : await relationshipPlan(items,this.value.scope,this.ports.policy,this.value.relationship.id);
+    const currentDigest = await tenderDigest({items,scope:this.value.scope,policy:this.ports.policy});
+    if (plan.digest !== this.value.relationship.digest || currentDigest !== plan.digest) {
       delete this.value.relationship;
       await this.save();
       return;
     }
-    const request = new BackgroundRequest(this.bridge, "bid_tender_relations_" + plan.id);
+    if (plan.schema === 1) {
+      const job = await this.bridge.request('GET','/jobs/'+plan.id);
+      const request = await this.bridge.request('GET','/documents/bid_tender_relations_'+plan.id);
+      for (const response of [job,request]) if (!response.ok && response.status !== 404) checked(response);
+      // A never-started legacy plan may have failed when its repeated job context
+      // exceeded storage. Once a job/request exists, preserve its exact bindings.
+      if (job.status === 404 && request.status === 404) {
+        plan = await relationshipPlan(items,this.value.scope,this.ports.policy,plan.id);
+        doc = {ok:true,body:checked(await this.bridge.request('PUT','/documents/'+id,{revision:doc.body.revision,markdown:JSON.stringify(plan)}))};
+      }
+    }
+    if (!doc.ok) doc = {ok:true,body:checked(await this.bridge.request('PUT','/documents/'+id,{revision:0,markdown:JSON.stringify(plan)}))};
+    const pages = relationshipPages(plan), pageIndex = this.value.relationship.page || 0;
+    if (plan.schema === 2) Object.assign(this.value.relationship, { schema:2, pages, total:plan.batches.length });
+    const page = pages[pageIndex];
+    const request = new BackgroundRequest(this.bridge, "bid_tender_relations_" + page.id);
     await request.load();
     if (!request.value) {
-      const id = "bid_tender_relation_" + plan.id,
-        doc = checked(
-          await this.bridge.request("PUT", "/documents/" + id, {
-            revision: 0,
-            markdown: JSON.stringify(plan),
-          }),
-        );
-      await request.start({
-        id: plan.id,
-        label: "Tender cross-source relationships",
-        sources: [{ id, revision: doc.revision }],
-        steps: plan.batches.map((b) => ({
-          id: b.batchId,
-          taskId: "reconcile_tender_requirements",
-          context: { id: "bid_tender_relation_context", markdown: JSON.stringify(b) },
-        })),
-      });
+      await this.save();
+      await request.start(relationshipPageSpec(plan,pageIndex,{id,revision:doc.body.revision}));
       return;
     }
     await request.sync();
     if (await this.jobIssue(request.job)) return;
     if (request.job.state !== "completed") return;
+    if (pageIndex < pages.length - 1) {
+      this.value.relationship.page = pageIndex + 1;
+      await this.save();
+      return;
+    }
     const relations = [];
-    for (const step of request.job.steps) {
-      const raw = await request.result(step);
-      if (!raw?.verified) throw Error("Relationship review is unverified");
-      relations.push(
-        ...parseRelationships(
-          raw.content.requirement_analysis,
-          plan.batches.find((b) => b.batchId === step.id),
-        ),
-      );
+    for (const completedPage of pages) {
+      const saved = new BackgroundRequest(this.bridge,'bid_tender_relations_'+completedPage.id);
+      await saved.load(); await saved.sync({readOnly:true});
+      if (saved.job?.state !== 'completed') throw new Error('Relationship page is not complete');
+      for (const step of saved.job.steps) {
+        const raw = await saved.result(step);
+        if (!raw?.verified) throw Error("Relationship review is unverified");
+        relations.push(
+          ...parseRelationships(
+            raw.content.requirement_analysis,
+            relationshipBatch(plan,plan.batches.find((b) => b.batchId === step.id)),
+          ),
+        );
+      }
     }
     this.value.relations = [
       ...new Map(relations.map((r) => [JSON.stringify([r.from, r.to, r.kind]), r])).values(),
@@ -1002,6 +1047,8 @@ export class TenderExecution {
     )
       throw Error("Select a current decision and provide its reason");
     const file = this.value.files.find((f) => f.id === issue.fileId);
+    if (['exclude','reference'].includes(input.choice) && file?.role === 'tender')
+      throw Object.assign(new Error('\u4e3b\u62db\u6807\u6587\u4ef6\u662f\u6574\u4e2a\u9879\u76ee\u7684\u6838\u5fc3\u4f9d\u636e\uff0c\u4e0d\u80fd\u901a\u8fc7\u5f85\u529e\u6392\u9664\u3002\u8bf7\u6838\u5bf9\u539f\u6587\u6216\u8865\u5145\u8bf4\u660e'),{code:'MAIN_SOURCE_REQUIRED',status:409});
     if (input.choice === "retry-job" && issue.type !== "timeout" && this.value.issues.some((i) => i.type === "timeout" && i.jobId === issue.jobId && i.state === "open"))
       throw Object.assign(Error("\u8bf7\u4ece\u8d85\u65f6\u5f85\u529e\u786e\u8ba4\u91cd\u8bd5\uff0c\u4e0d\u80fd\u7ed5\u8fc7\u672c\u6b21\u505c\u6b62\u8bb0\u5f55"), { status: 409 });
     if (input.choice === "materials") {
@@ -1030,6 +1077,7 @@ export class TenderExecution {
       file.state = "analyzing";
     }
     if (input.choice === "retry-job") {
+      await this.restoreMainBasis(actor);
       checked(
         await this.bridge.request("POST", "/jobs/" + issue.jobId + "/control", { action: "retry" }),
       );

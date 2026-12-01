@@ -140,6 +140,7 @@ export function composeMessages(req: TurnRequest, capability: string): AtlasMess
   const lines: string[] = [];
   lines.push(`你是「${BRAND.fullName}」产品的 ${capability} 能力。只依据下面给出的资料作答，不得虚构企业能力。`);
   lines.push(`任务目标：${req.objective}`);
+  lines.push("\u9762\u5411\u7528\u6237\u7684\u89e3\u91ca\u3001\u7591\u70b9\u8bf4\u660e\u548c\u6838\u9a8c\u7406\u7531\u4f7f\u7528\u7b80\u4f53\u4e2d\u6587\uff08\u5982 detail\u3001reason\u3001summary\uff09\u3002\u4fdd\u6301 JSON \u952e\u540d\u3001\u679a\u4e3e\u503c\u3001\u6807\u8bc6\u7b26\u548c\u5f15\u6587\u539f\u6837\uff0c\u4e0d\u7ffb\u8bd1\u539f\u6587\u5f15\u8ff0\uff1b\u6b63\u6587\u4ecd\u6309\u4efb\u52a1\u8981\u6c42\u7684\u8bed\u8a00\u64b0\u5199\u3002");
   if (req.constraints.length) lines.push(`约束：\n- ${req.constraints.join("\n- ")}`);
   if (req.tools.length) {
     lines.push(
