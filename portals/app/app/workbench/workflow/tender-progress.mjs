@@ -21,6 +21,8 @@ export function tenderMessage(message) {
   if (!message) return "";
   if (/^(terminated|AI response connection was interrupted)$/.test(message))
     return "AI \u54cd\u5e94\u8fde\u63a5\u4e2d\u65ad\uff0c\u672c\u6279\u672a\u5b8c\u6210\uff1b\u5df2\u5b8c\u6210\u6279\u6b21\u4fdd\u7559\uff0c\u8bf7\u6838\u5bf9\u540e\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21";
+  if (["A requirement is too large for bounded relationship review", "Relationship review exceeds the current capacity; narrow the response scope without dropping evidence", "Relationship input exceeds the saved task budget"].includes(message))
+    return "\u6761\u6b3e\u5173\u7cfb\u6838\u5bf9\u7684\u8d44\u6599\u8d85\u51fa\u5f53\u524d\u7cfb\u7edf\u5206\u6279\u5bb9\u91cf\uff0c\u5c1a\u672a\u53d1\u8d77 AI \u6838\u5bf9\u8bf7\u6c42\u3002\u9700\u8981\u4fee\u6b63\u7cfb\u7edf\u5206\u6279\u65b9\u5f0f\uff1b\u5df2\u5b8c\u6210\u7684\u63d0\u53d6\u548c\u539f\u6587\u6838\u9a8c\u7ed3\u679c\u4fdd\u7559";
   if (/changed; refresh|conflict|revision/i.test(message))
     return "\u5de5\u4f5c\u8fdb\u5ea6\u5df2\u66f4\u65b0\uff0c\u8bf7\u5237\u65b0\u72b6\u6001\u5e76\u6838\u5bf9\u540e\u91cd\u65b0\u63d0\u4ea4";
   if (/[\u3400-\u9fff]/.test(message)) return message;
@@ -48,7 +50,9 @@ export function tenderRequests(data) {
     const prior = recovery.get(issue.jobId);
     if (!prior || issue.type === "timeout" || prior.code === "TASK_SUSPENDED" && issue.type === "failure") recovery.set(issue.jobId, issue);
   }
-  return open.filter((issue) => !["failure", "timeout"].includes(issue.type) || !issue.jobId || recovery.get(issue.jobId) === issue);
+  const priority = issue => ["failure", "timeout", "checkpoint"].includes(issue.type) ? 0 : 1;
+  return open.filter((issue) => !["failure", "timeout"].includes(issue.type) || !issue.jobId || recovery.get(issue.jobId) === issue)
+    .sort((a, b) => priority(a) - priority(b));
 }
 export function canStartProduction(session) {
   return session.production && !session.production.run &&

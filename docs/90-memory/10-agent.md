@@ -23,6 +23,17 @@ samejob with priorIDs/bytesunchanged. Chinese taskprojection retains history;
 future explanatoryfields Chinese; knownlegacybookmark neutralgloss with exact
 original retained. CI/Sonar/Writer pending. Owner latestbatch14 is independently
 verifying, requeste1cf05bd-a3a4-4d1b-a4f7-193ee8d081a6, realreasoning12:06:32.
+Later ownerbatch17 reached independentreview, then screenshot confirms12/12
+extraction and17/17sourceverification DONE. Phase5relationships notstarted,
+262requests plusgenericoperationerror. Actualcontrollererror/inputsize unknown;
+donotclaim ordinaryhumanwait only or all262failures. Static8group/900KBplan
+capacity limits can rejectbeforeAI; do notguessbiggerlimits ortruncatesources.
+Knowncapacityerrors get Chinese explanation andexecutionissues sortfirst; no
+source decisions autoacknowledged. PR81 initial60b97f4 build/Sonar/Writer/tests
+pass but audit blocked cross-spawn7.0.6 criticalGHSA-ghv9-86vm-4v8m. Registered
+patched7.1.0 override andregenerated/frozeninstalledlock. Exactfinalgates needed.
+GitAPI sync verifiedsource tree4e7e95dd; localnow60b97f4originalcfbf4db preserved
+inrefs/codex/evidence/disconnect-local-cfbf4dbf. PR81 draft, no merge/tag/deploy.
 
 PR79 merged7e631384 after exact checks/Sonar/615tests/Writer. NOv0.3.26 tag.
 Main46562183504 initial existingF3 stale-revision failure; rerun615 passed then

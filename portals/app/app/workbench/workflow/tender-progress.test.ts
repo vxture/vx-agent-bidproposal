@@ -22,6 +22,16 @@ test("old source explanations retain exact evidence and distinguish bookmark dou
   assert.match(tenderSourceExplanation("Other historical English explanation needs review").text, /\u5386\u53f2\u8bf4\u660e/);
   assert.match(tenderMessage("terminated"), /\u8fde\u63a5\u4e2d\u65ad.*\u4fdd\u7559/);
 });
+
+test("execution problems precede source questions and known capacity errors explain that no relationship call started", () => {
+  const source = { id: "source", type: "coverage", state: "open" };
+  const failure = { id: "execution", type: "failure", state: "open", choices: ["retry"] };
+  const data = { run: { issues: [source, failure] } }, saved = JSON.stringify(data);
+  assert.deepEqual(tenderRequests(data).map((issue: { id: string }) => issue.id), ["execution", "source"]);
+  assert.equal(JSON.stringify(data), saved, "presentation sorting never rewrites saved decisions");
+  for (const message of ["A requirement is too large for bounded relationship review", "Relationship review exceeds the current capacity; narrow the response scope without dropping evidence", "Relationship input exceeds the saved task budget"])
+    assert.match(tenderMessage(message), /\u5206\u6279\u5bb9\u91cf.*\u5c1a\u672a\u53d1\u8d77.*\u7ed3\u679c\u4fdd\u7559/);
+});
 test("progress uses actual bounded job counts and never presents a stage number as an overall percentage", () => {
   const data = fixture(), p = tenderProgress(data)!;
   assert.equal(p.meter.completed, 2); assert.equal(p.meter.total, 12);
@@ -127,7 +137,7 @@ test("recovery incidents for one job share one action and retain independent sou
   assert.deepEqual(tenderRequests(data).map((issue: { id: string }) => issue.id), ["failed", "source"]);
   assert.equal(tenderProgress(data)!.issues, 2);
   data.run.issues.push({ id: "timeout", state: "open", type: "timeout", jobId: "one-job" });
-  assert.deepEqual(tenderRequests(data).map((issue: { id: string }) => issue.id), ["source", "timeout"]);
+  assert.deepEqual(tenderRequests(data).map((issue: { id: string }) => issue.id), ["timeout", "source"]);
 });
 test("whole-flow start belongs to the existing action area and cannot advertise over an active or paused goal", () => {
   const session = { production: { run: null }, tender: { run: null }, planning: { run: null }, manuscript: { run: null } } as any;

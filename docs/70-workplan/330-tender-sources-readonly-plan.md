@@ -793,3 +793,26 @@ requeste1cf05bd-a3a4-4d1b-a4f7-193ee8d081a6, HTTP200, real reasoning14,431chars
 at12:06:32 (owner-supplied). Browser control remains unavailable in this chat.
 Actual latest-stop cause/final business quality are not established. CI/Sonar/
 real Linux Writer remain required; hold deployment as explicitly requested.
+
+PR81 exact initial head60b97f4 passed build/static/quality/gitleaks/Sonar, but
+audit blocked on newly reported GHSA-ghv9-86vm-4v8m (cross-spawn7.0.6, critical
+9.2, fixed7.1.0). Register the required dependency repair before editing it:
+pin the patched7.1.0 in the existing pnpm override policy, regenerate the lock
+and rerun frozen install/types/tests/CI/Writer. Public registry metadata confirms
+the same three dependencies and Node>=8. Do not suppress the advisory or weaken
+the audit gate. Git transport failed; Git Data API synced the exact verified
+source tree4e7e95dd, and local60b97f4 now matches remote with originalcfbf4dbf
+preserved at refs/codex/evidence/disconnect-local-cfbf4dbf. No production changes.
+
+Latest owner screenshot: extraction12/12 and source verification17/17 are now
+complete. Phase5 relationships has not started,262 requests and a generic
+operation-error banner. This may be a controller error as well as human source
+requests; do not claim all262 are failures or automatically acknowledge them.
+Static audit finds explicit relationship item/group/plan budgets (14KB/item,
+18KB/group,8groups,900KBplan). They can reject input before any model call;
+the exact live error/input size remains unavailable. Scope this follow-up to
+honest Chinese messages for these exact known legacy errors and prioritizing
+execution failures before source questions in Xiaoyu. Do not guess new limits,
+silently truncate evidence, launch more paid tasks or alter business decisions.
+Record larger-scale relationship planning as unresolved until real input and
+failure evidence are obtained. Publication remains on hold.
