@@ -1,5 +1,13 @@
 # 70-workplan - Build plan and batch tracker
 
+Current2026-12-01: v0.3.28 LIVE01ebc069, PR82merged;646tests/fivechecks/Sonar,
+realWriter/image7/public29passed; protecteddeploy46604259790success16:21:39.
+Batch330s33 records oldprojectmissingtask diagnosisandnarrowcompatibleupgrade.
+Realprojectrestored:12/12extractionand17/17reviewretained;1/253relationshippairs
+passed at16:26:32andsecondpairautomaticallyreceivingoutput.253sourcequestions
+remain. Recoveryverified, wholebusinessworkflowNOTcomplete. No production
+restartwhiletherealrunisactive. Olderhold/accesslimitationsbelowarehistorical.
+
 Owner2026-12-01 explicitly approves PR81 publication and actualproject recovery,
 revoking the earlier hold. Exactcode2349e74b passes636tests, fivechecks/Sonar
 and realoriginal/Writer Word/PDF acceptance (CI46593511686). Releasev0.3.27 after
