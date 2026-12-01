@@ -467,7 +467,7 @@ const projectHandlers: Record<
     if (method === "GET") return json(await service.production.view(pid));
     if (method === "POST") {
       const raw = await jsonBody(request, 4096);
-      if (["start", "resume", "retry"].includes(String(raw.action))) paid(access);
+      if (["start", "resume", "retry", "restart-analysis"].includes(String(raw.action))) paid(access);
       return json(await service.production.command(pid, { action: text(raw, "action"), requestId: text(raw, "requestId"), revision: int(raw, "revision") }, access.principal));
     }
     return missing();
