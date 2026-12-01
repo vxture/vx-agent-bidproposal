@@ -46,6 +46,22 @@ decision rather than silently rewrite it. Supplier identity, qualifications,
 price and signatures remain user-provided facts. Real model calls have not
 started in this checkout's Q4 run.
 
+## Q4 table evidence follow-up
+
+Read-only inspection of the selected DOCX found four tables with no gridSpan or
+vMerge entries. The canonical reader currently adds merged-table-grid-needs-review
+to every DOCX table. The product keeps that raw extraction warning, but its AI
+context currently drops the reader's original cell-position/anchor metadata.
+
+Carry exact cell anchors and an evidence-derived merged/unmerged/unknown summary
+into new extraction contexts and source exception plans. Existing paid extraction
+and verification records remain unchanged; a future targeted review can hydrate
+anchors from the same immutable reading units. Do not edit the mirrored reader,
+shared packages or originals. Keep missing/ambiguous anchors unknown, all raw
+warnings, source flags and strict quotation checks. Bound the added context by
+the existing byte budgets. Deterministic regressions must cover plain tables,
+actual merges, incomplete anchors and hydration of old saved segment plans.
+
 ## Live acceptance and read-only fault replay
 
 v0.3.30 / main94b33a01 was published through PR88 and protected deployment
@@ -68,3 +84,26 @@ acceptance rule. No private source/model output belongs in the public repository
 Owner decided the test draft follows detailed scores20/50/30 while retaining the
 original40/30/30 conflict explicitly. This is a draft decision, not a change to
 the external original or permission to invent missing supplier facts.
+
+## Independent exception-verdict contract
+
+The generic verification system prompt rejects unresolved missing evidence and
+material conflicts, while exception-review constraints explicitly allow a human
+disposition that preserves them. For tender_exception_check only, independently
+judge whether each disposition is justified, including a correct human result.
+Reject unsupported automatic resolutions, invented facts and waived conflicts.
+All final-production/source-coverage verification retains its stricter admission
+rule. This resolves the instruction conflict; it does not certify the old
+negative verdict's reason, which was not retained, or authorize a paid retry.
+
+Deployed v0.3.31 replay confirmed the first failed group had a saved, independently
+verified output but failed local disposition shape validation on its first issue.
+The second group's saved output failed reference validation on a blank paragraph.
+Add allowlisted field/count details so shape limits and empty quotations are
+distinguishable without exporting text. Make existing limits and the already
+supported empty reference list for human dispositions explicit in the prompt.
+No acceptance threshold, genuine conflict or quote-matching rule is relaxed.
+Run the same deterministic result/source validation before independent AI
+verification, retaining the generation even when invalid. A malformed generation
+must consume no verifier call. Both local and independent acceptance remain
+required, followed by the existing current-source check before adoption.

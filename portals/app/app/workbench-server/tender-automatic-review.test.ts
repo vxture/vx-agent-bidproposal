@@ -10,7 +10,7 @@ import {firstVersion,EMPTY_PROPOSAL} from '@bidproposal/shared/proposal-configur
 import {dispatch} from './dispatch';
 import type {BidRuntime} from './service';
 
-for (const mode of ['pass','wrong-quote','negative','pause']) test(`durable source second review uses exact evidence without replaying extraction: ${mode}`,async()=>{
+for (const mode of ['pass','wrong-quote','negative','pause']) test(`durable source second review uses exact evidence without replaying extraction: ${mode}`,async t=>{
   const root=mkdtempSync(join(tmpdir(),'bid-auto-review-'));
   let service:BidRuntime,extractions=0,reviews=0,verifications=0,release!:()=>void,entered!:()=>void;
   const gate=new Promise<void>(resolve=>{release=resolve;}),started=new Promise<void>(resolve=>{entered=resolve;});
@@ -36,6 +36,10 @@ for (const mode of ['pass','wrong-quote','negative','pause']) test(`durable sour
     return{kind:'content',content:JSON.stringify(value)};
   }};
   service=syntheticRuntime(root,options);
+  // This suite advances the state machine explicitly. A concurrent host timer
+  // would race diagnostic read assertions; actual scheduling has browser tests.
+  const manual=()=>t.mock.method(service.tender as unknown as {schedule:()=>void},'schedule',()=>{});
+  manual();
   const call=(path:string[],method='GET',body?:unknown)=>service.run(access,()=>dispatch(service,access,path.map(part=>part.split('?')[0]!),
     new Request('https://local.test/api/workbench/'+path.join('/'),{method,...(body?{headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})})));
   try{
@@ -95,12 +99,12 @@ for (const mode of ['pass','wrong-quote','negative','pause']) test(`durable sour
       assert.ok(JSON.parse(saved.markdown).decisions.some((d:any)=>d.references.some((r:any)=>r.quote==='Monitoring must run for 24 hours.')));
       assert.equal(verifications,1);
       const before=JSON.stringify(issues),count=reviews;
-      service.close();service=syntheticRuntime(root,options);
+      service.close();service=syntheticRuntime(root,options);manual();
       await service.tender.advance(pid);
       assert.equal(reviews,count);assert.equal(JSON.stringify((await view()).run.issues),before);
     } else {
       assert.ok(issues.every((i:any)=>i.state==='open'));
-      assert.equal(verifications,mode==='pause'?0:1);
+      assert.equal(verifications,['pause','wrong-quote'].includes(mode)?0:1);
       if(mode==='pause')assert.equal(state.run.state,'paused');
       else {
         assert.ok(issues.every((i:any)=>i.review?.state==='blocked'));

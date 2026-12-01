@@ -19,6 +19,15 @@ test('validation diagnostics identify an exact check without leaking quotations 
   }
   assert.deepEqual(automaticReviewFailure(new Error('private raw server failure')), {code:'REVIEW_VALIDATION_FAILED'});
   assert.deepEqual(automaticReviewFailure(new SyntaxError('private raw model output')), {code:'REVIEW_JSON_INVALID'});
+  for(const [patch,field,count] of [
+    [{references:Array(9).fill(f.decision.references[0])},'references',{references:9}],
+    [{reason:'x'.repeat(1601)},'reason',{reasonChars:1601}],
+    [{references:[{segmentId:f.issue.segmentId,quote:''}]},'quote',{quoteChars:0}],
+  ]) {
+    try {await validateAutomaticReview(result(f.plan,[{...f.decision,...patch}]),f.plan,f.verifier);assert.fail('invalid output accepted');}
+    catch(error){const diagnostic=automaticReviewFailure(error);assert.equal(diagnostic.field,field);
+      for(const [key,value]of Object.entries(count))assert.equal(diagnostic.counts[key],value);}
+  }
 });
 
 async function fixture() {
@@ -48,6 +57,17 @@ async function fixture() {
   return{units,reading,verifier,run,file,issue,plan,decision,docs};
 }
 const result=(plan,decisions)=>JSON.stringify({inputDigest:plan.inputDigest,decisions});
+
+test('a targeted review hydrates anchors for legacy saved segments without replaying extraction',async()=>{
+  const f=await fixture();
+  const table=f.units[1].tables[0];table.cells=table.rows.map((row,r)=>row.map((_,c)=>({position:`r${r}c${c}`,anchor:r===2&&c===0?'r1c0':`r${r}c${c}`})));
+  const before=JSON.stringify([...f.verifier.segments.values()]);
+  const {plan}=await buildAutomaticReview(f.run,f.file,f.verifier,[f.issue]);
+  assert.equal(plan.segments.find(s=>s.kind==='text'&&s.unit===1).tableStructure[0].state,'merged');
+  assert.deepEqual(plan.segments.find(s=>s.kind==='table-row'&&s.unit===1&&s.row===2).cellAnchors,table.cells[2]);
+  assert.equal(JSON.stringify([...f.verifier.segments.values()]),before);
+  assert.ok(Buffer.byteLength(JSON.stringify(plan))<30000);
+});
 
 test('bounded second review includes neighboring pages and table rows and keeps exact original evidence',async()=>{
   const f=await fixture();
