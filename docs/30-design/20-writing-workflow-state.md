@@ -72,3 +72,27 @@ historical, not the time of inspection. No SQL or document schema migration.
 The saved last-view location is retained. The common frame suggests the next
 required action without changing the route automatically. Six stages remain
 freely viewable; actions continue enforcing their business prerequisites.
+
+## Q3 browser acceptance (2026-12-01)
+
+The current Web surface is the direct Next15 App Router/React/DS application;
+the retired iframe bridge above is historical and is not an implementation path.
+Q3 starts the actual application with signed local OIDC and isolated platform/
+Atlas fixtures, retaining server scheduling and file engines. Linux runs real
+Redis and Writer; Windows records its missing Writer capability explicitly.
+
+Long-lived runtime hosts may outlive a Next development module generation.
+Application errors crossing that boundary must retain their typed status/code
+using a non-JSON, process-global symbol brand plus strict field validation, not
+only a generation-specific constructor identity. Ordinary/untrusted JSON error
+objects remain generic failures. Failed progress reads retain the last accepted
+snapshot and visibly explain its staleness; successful reads clear that reason.
+No new product route, request/response shape or test authentication switch.
+When a paused analysis contains an explicitly retryable stopped batch, the
+existing production recovery descriptor advertises action `retry` and its model
+usage consequence. Plain resume remains blocked. The parent and assistant use
+that same descriptor, and retry keeps completed records rather than restarting.
+Responsive observation attaches when an asynchronously gated workspace actually
+mounts, and reattaches when its region changes. Narrow navigation collapses and
+the assistant becomes a modal drawer with existing focus management; no second
+page layout is introduced.

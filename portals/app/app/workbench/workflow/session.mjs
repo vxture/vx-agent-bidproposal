@@ -84,6 +84,7 @@ export class WritingWorkspaceSession {
     await this.loadProduction();
   }
   async loadProduction() {
+    const previousError = this.productionError;
     try {
       const response = await this.runtime.request("GET", "/production-execution");
       if (response.status === 404) return;
@@ -91,6 +92,7 @@ export class WritingWorkspaceSession {
       if (key !== this.productionKey) { this.production = value; this.productionKey = key; this.emit(); }
       this.productionError = "";
     } catch { this.productionError = "\u5168\u6d41\u7a0b\u8fdb\u5c55\u6682\u65f6\u65e0\u6cd5\u8bfb\u53d6"; }
+    if (previousError !== this.productionError) this.emit();
   }
   async productionCommand(action) {
     if (this.snapshot.dirty || this.snapshot.busy) return;

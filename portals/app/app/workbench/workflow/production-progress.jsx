@@ -27,6 +27,7 @@ export function ProductionProgressContent({ session, snapshot, detailed = false 
     <>
       <ol className="jadera-tender-progress-flow">{stages.map(([id, title], n) => <li key={id} data-state={run.state === "completed" || n < index ? "done" : n === index ? "current" : "pending"}><span>{n + 1}</span><strong>{title}</strong></li>)}</ol>
       <p role="status">{run.message || data.title}</p>
+      {data.recovery?.reason ? <p>{data.recovery.reason}</p> : null}
       {current ? <><Progress value={current.completed / Math.max(current.total, 1) * 100} aria-label={data.title}/><p>{current.completed + " / " + current.total + " " + (current.label || "\u4e2a\u4efb\u52a1\u5df2\u4fdd\u5b58")}</p>{current.current && run.state === "running" ? <p>{current.current.reason || (current.current.driver === "running" ? "AI \u8c03\u7528\u6b63\u5728\u6267\u884c" : current.current.driver === "queued" ? "\u7b49\u5f85\u8c03\u5ea6" : "\u6b63\u5728\u6838\u5bf9\u4efb\u52a1\u72b6\u6001")}</p> : null}</> : null}
       <div className="jadera-tender-controls">
         {run.state === "running" ? <Button variant="secondary" disabled={blocked} onClick={() => command("pause")}>{"\u6682\u505c"}</Button> : null}

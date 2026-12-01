@@ -10,6 +10,12 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { tenderProgress } from "../workbench/workflow/tender-progress.mjs";
 
 export const PRODUCTION_EXECUTION = "bid_production_execution";
+function retryableAnalysisIssue(view: any) {
+  return view?.run?.issues?.find((issue: any) => issue.state === "open" &&
+    issue.type === "timeout" && issue.choices?.includes("retry-job")) ||
+    view?.run?.issues?.find((issue: any) => issue.state === "open" &&
+      issue.type === "failure" && issue.choices?.includes("retry-job"));
+}
 const AUTH = "runtime_auth_production_execution", PRODUCT = "bidproposal";
 type Run = { schemaVersion: number; id: string; owner: string; state: string; phase: string; authorization: { by: string; at: string; policy: string }; commands: string[]; approvals: string[]; started: Record<string, boolean>; intent?: { phase: string; action: string; requestId: string; findingId?: string }; message?: string; renderId?: string; revisionRounds: number; updatedAt?: string; watch?: { token: string; since: string }; stopPending?: boolean };
 const words = { analysis: "\u62db\u6807\u89e3\u8bfb", planning: "\u7f16\u5199\u89c4\u5212", evidence: "\u8d44\u6599\u5339\u914d", writing: "\u6807\u4e66\u7f16\u5199", review: "\u5ba1\u6838\u4fee\u8ba2", output: "\u751f\u6210\u6210\u679c" };
@@ -84,7 +90,9 @@ export class ProductionWorkflows {
     const phase = child ? tenderProgress(child) : undefined;
     const tasks = run ? await this.tasksWithProgress(pid) : [];
     return { revision: this.doc(pid)?.revision || 0, run: run ? { ...run, ...(recovery ? { state: "waiting", message: recovery.reason } : {}) } : null,
-      recovery, phaseProgress: phase ? { ...phase.meter, current: phase.current } : null, title: words[run?.phase as keyof typeof words],
+      recovery: recovery || (run && !["completed", "cancelled", "running"].includes(run.state) && retryableAnalysisIssue(child)
+        ? { action: "retry", requestId: undefined, label: "\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21", reason: "\u4ec5\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21\uff0c\u53ef\u80fd\u4ea7\u751f\u6a21\u578b\u7528\u91cf\uff1b\u5df2\u4fdd\u5b58\u7ed3\u679c\u4fdd\u7559" } : null),
+      phaseProgress: phase ? { ...phase.meter, current: phase.current } : null, title: words[run?.phase as keyof typeof words],
       progress: run ? this.jobs(pid, run).map((job) => tenderTaskProgress(job, tasks, this.service.tasks)) : [],
       files: run?.state === "completed" && run.renderId ? ["docx", "pdf"].map((format) => ({ format, requestPath: `/renders/${run.renderId}/downloads/${format}` })) : [] };
   }
@@ -146,10 +154,7 @@ export class ProductionWorkflows {
     const host = run.phase === "analysis" ? this.service.tender : run.phase === "planning" ? this.service.planning : this.service.manuscript;
     const view = await host.view(pid);
     if (run.phase === "analysis") {
-      const recovery = view.run?.issues?.find((issue: { state: string; type: string; choices?: string[] }) =>
-        issue.state === "open" && issue.type === "timeout" && issue.choices?.includes("retry-job")) ||
-        view.run?.issues?.find((issue: { state: string; type: string; choices?: string[] }) =>
-          issue.state === "open" && issue.type === "failure" && issue.choices?.includes("retry-job"));
+      const recovery = retryableAnalysisIssue(view);
       if (recovery && action === "resume")
         throw new WorkbenchError(409, "TENDER_RECOVERY_REQUIRED", "\u5f53\u524d\u89e3\u8bfb\u6279\u6b21\u5df2\u505c\u6b62\uff0c\u8bf7\u6838\u5bf9\u540e\u660e\u786e\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21");
       if (recovery && action === "retry") {

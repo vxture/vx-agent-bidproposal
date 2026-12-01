@@ -1,5 +1,9 @@
 # 70-workplan - Build plan and batch tracker
 
+Active: [Q3 browser and delivery acceptance](370-browser-delivery-q3.md),
+approved2026-12-01. Integrated Q1+Q2 full-page/interaction/file validation.
+Publication and live recovery remain Q4; existing draft PR85/86 stay held.
+
 Active: [Q2 AI and source-evidence reliability](360-ai-evidence-reliability-q2.md),
 approved 2026-12-01. Atlas/evidence regressions, historical replay and performance
 baseline; implementation/testing only. Q1 draft PR85 remains held separately.

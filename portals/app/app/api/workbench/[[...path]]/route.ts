@@ -15,6 +15,7 @@ import {
   authorizeWorkbench,
   samePrincipal,
   WorkbenchError,
+  isWorkbenchError,
   type WorkbenchAccess,
 } from "../../../workbench-server/identity";
 import { runtimeFor } from "../../../workbench-server/host";
@@ -39,7 +40,7 @@ async function route(request: Request, context: Context): Promise<Response> {
       dispatch(service, access, path, request),
     );
   } catch (error) {
-    if (error instanceof WorkbenchError)
+    if (isWorkbenchError(error))
       return json(
         {
           code: error.code,

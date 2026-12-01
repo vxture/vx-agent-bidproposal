@@ -181,6 +181,56 @@ jobs:
       - name: Smoke the standalone product API artifact
         run: node scripts/guardrails/check-product-release.mjs
 
+  browser-delivery:
+    name: browser-delivery
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+      - name: Install actual document engines and browser
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-writer python3-uno python3-lxml python3-venv poppler-utils fonts-noto-cjk fonts-crosextra-carlito
+          python3 -m venv /tmp/q3-reader
+          /tmp/q3-reader/bin/pip install --require-hashes -r portals/app/node_modules/@vxture/ruyin-node-runtime/dist/requirements.lock
+          pnpm --filter @bidproposal/app exec playwright install --with-deps chromium
+          node portals/app/workbench/build.mjs
+          pnpm --filter @bidproposal/app prisma:generate
+          /tmp/q3-reader/bin/python portals/app/test-support/browser/template.py /tmp/q3-template.docx
+      - name: Build the actual production application for browser acceptance
+        run: pnpm build
+      - name: Actual application interactions and browser downloads
+        run: pnpm --filter @bidproposal/app test:browser
+        env:
+          Q3_REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
+          Q3_READER_PYTHON: /tmp/q3-reader/bin/python
+          Q3_TEMPLATE_PATH: /tmp/q3-template.docx
+      - name: Verify downloaded DOCX and PDF
+        working-directory: portals/app
+        run: /usr/bin/python3 -B test-support/browser/check-delivery.py
+      - name: Retain isolated browser and delivery evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-delivery-acceptance
+          path: portals/app/test-results/q3
+          retention-days: 7
+
   # -- Test coverage (required check): run the app unit tests (node:test + tsx).
   test-coverage:
     name: test-coverage
