@@ -65,3 +65,10 @@ regression is an additional gate. App type checking and strict docs numbering
 passed. Tests cover success/blocked return, restart-before-dispatch, request
 idempotency, same-file/size validation, busy refusal, parent pause preservation,
 no unselected issue changes and no relationship job creation.
+
+Main verification exposed an existing relationship-page test race: the test
+manually advances tender state while an accelerated host timer also advances it
+between the read revision and pause/retry command. The resulting legitimate409
+failed the test despite exact-tree PR acceptance. Give this manually driven
+test one scheduler owner, including after restart. Keep actual scheduling under
+the browser suite. Do not weaken optimistic concurrency or retry business writes.
