@@ -7,6 +7,7 @@
  */
 import { DocumentError } from './errors.mjs';
 import {sourceAttributes} from './tender-structure.mjs';
+import {withTableEvidence} from './source-table-evidence.mjs';
 const encoder = new TextEncoder(),
   bytes = (s) => encoder.encode(s).byteLength;
 const limit = 1048576;
@@ -66,29 +67,29 @@ export function buildTenderBatches(
   for (const u of units) {
     const base = { unit: u.index, location: u.location, flags: u.flags || [] };
     chunks(u.text || '').forEach((p, i) =>
-      segments.push({ ...base, id: 'u' + u.index + '-text-' + i, kind: 'text', ...p }),
+      segments.push(withTableEvidence({ ...base, id: 'u' + u.index + '-text-' + i, kind: 'text', ...p },u)),
     );
     (u.tables || []).forEach((t, ti) =>
       t.rows.forEach((row, ri) => {
         const ref = { ...base, table: ti, row: ri, bbox: t.bbox };
         if (bytes(JSON.stringify(row)) < 6000)
-          segments.push({
+          segments.push(withTableEvidence({
             ...ref,
             id: 'u' + u.index + '-t' + ti + '-r' + ri,
             kind: 'table-row',
             cells: row,
-          });
+          },u));
         else
           row.forEach((cell, ci) =>
             chunks(cell === null ? '' : cell).forEach((p, pi) =>
-              segments.push({
+              segments.push(withTableEvidence({
                 ...ref,
                 id: 'u' + u.index + '-t' + ti + '-r' + ri + '-c' + ci + '-' + pi,
                 kind: 'table-cell',
                 column: ci,
                 merged: cell === null,
                 ...p,
-              }),
+              },u)),
             ),
           );
       }),

@@ -33,6 +33,17 @@ async function fixture() {
 }
 const result=(plan,decisions)=>JSON.stringify({inputDigest:plan.inputDigest,decisions});
 
+test('a targeted review hydrates anchors for legacy saved segments without replaying extraction',async()=>{
+  const f=await fixture();
+  const table=f.units[1].tables[0];table.cells=table.rows.map((row,r)=>row.map((_,c)=>({position:`r${r}c${c}`,anchor:r===2&&c===0?'r1c0':`r${r}c${c}`})));
+  const before=JSON.stringify([...f.verifier.segments.values()]);
+  const {plan}=await buildAutomaticReview(f.run,f.file,f.verifier,[f.issue]);
+  assert.equal(plan.segments.find(s=>s.kind==='text'&&s.unit===1).tableStructure[0].state,'merged');
+  assert.deepEqual(plan.segments.find(s=>s.kind==='table-row'&&s.unit===1&&s.row===2).cellAnchors,table.cells[2]);
+  assert.equal(JSON.stringify([...f.verifier.segments.values()]),before);
+  assert.ok(Buffer.byteLength(JSON.stringify(plan))<30000);
+});
+
 test('bounded second review includes neighboring pages and table rows and keeps exact original evidence',async()=>{
   const f=await fixture();
   assert.deepEqual(new Set(f.plan.segments.map(s=>s.unit)),new Set([0,1,2]));
