@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {buildTenderBatches} from './batch-analysis.mjs';
 import {SourceVerification} from './source-verification.mjs';
 import {buildAutomaticReview,validateAutomaticReview,applyAutomaticDecision} from './source-auto-review.mjs';
+import {Requirements} from './requirements.mjs';
 
 async function fixture() {
   const units=[{index:0,text:'First lot: monitoring equipment. Common rules apply to all bidders.',location:{page:1},tables:[],flags:[]},
@@ -92,4 +93,20 @@ test('missing/extra/duplicate issue IDs and fabricated assistant exclusions are 
     await assert.rejects(validateAutomaticReview(result(f.plan,decisions),f.plan,f.verifier));
   const c=f.verifier.candidates[0];
   await assert.rejects(f.verifier.decide(c.id,{text:c.text,quote:'not in source',scope:'other',note:'Exclude by unsupported model claim',reviewer:'assistant'}));
+});
+
+test('a grounded other-lot disposition also retires a previously adopted row without deleting its original evidence',async()=>{
+  const f=await fixture(),candidate=f.verifier.candidates[0],matrix=new Requirements(f.verifier.bridge);
+  matrix.rows=[{id:'existing',category:'technical',text:candidate.text,quote:candidate.quote,location:'page 2',origin:'ai',confirmed:false,
+    evidence:{candidateId:candidate.id},structure:{schema:1,state:'pending',scope:'uncertain',attributes:[],relations:[]}}];
+  await matrix.save();
+  const issue={...f.issue,type:'source',candidateId:candidate.id};
+  const {plan}=await buildAutomaticReview(f.run,f.file,f.verifier,[issue]);
+  const decision={...f.decision,kind:'scope',scope:'other'};
+  await validateAutomaticReview(result(plan,[decision]),plan,f.verifier);
+  await applyAutomaticDecision(issue,decision,f.verifier,plan);
+  const next=new Requirements(f.verifier.bridge);await next.load();
+  assert.equal(next.rows.length,1);assert.equal(next.rows[0].text,candidate.text);assert.equal(next.rows[0].quote,candidate.quote);
+  assert.equal(next.rows[0].structure.state,'excluded');assert.equal(next.rows[0].structure.confirmation.kind,'automatic');
+  assert.equal(next.effectiveRows.length,0,'historical adoption must not return to downstream writing after exclusion');
 });
