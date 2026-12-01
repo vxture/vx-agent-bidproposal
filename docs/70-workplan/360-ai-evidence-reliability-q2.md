@@ -120,3 +120,31 @@ Existing historical completed v1 decisions remain historical and are not bulk
 rewritten by this release. The v2 rule applies to newly generated plans and blocks
 pending v1 review adoption. This is a conservative evidence guard plus independent
 semantic review, not proof that a live model will interpret every clause correctly.
+
+## Combined verification and review delivery
+
+Q1+Q2 local integration at59d789f combined Q1 fa020b4 and Q2 ee3d92d in this
+same checkout. Only documentation conflicts required joining; business code
+merged without conflicts. Full518app/184model/7desktop tests (709 total) and
+TypeScript passed, zero failures/skips. The cases include cancelled-goal recovery,
+accepted residual creation interrupted before response, pause/reopen, exact task
+reuse, server-only scheduling, new scope evidence and independent refusal paths.
+The temporary integration branch was not pushed; the checkout returned to Q2.
+This is compatibility evidence, not a merge of either PR into main.
+
+Draft PR86: https://github.com/vxture/vx-agent-bidproposal/pull/86 .
+Code head ee3d92dd0c1c5c19110223bf25432102c3b9e47b passed all five check contexts,
+Sonar, Linux standalone/API smoke, independent desktop artifact, real read-only
+source conversion and real Writer DOCX/PDF generation/download checks in run:
+https://github.com/vxture/vx-agent-bidproposal/actions/runs/46656561518 .
+Both ai-reliability-baseline and production-writer-acceptance artifacts were
+retained. Final documentation-only head must also receive its own checks.
+
+Git HTTPS push repeatedly reset while the authenticated GitHub API worked.
+The API transfer verified every blob and the exact complete tree; its canonical
+commit was reconstructed and hash-verified locally. Original local b6213d7 is
+retained in refs/codex/q2-original-local. No credentials/configuration changed.
+
+Q2 implementation and isolated software acceptance are complete, held for owner
+acceptance. Q1 remains separately held in PR85. No merge to main, tag, release,
+deployment, production restart, live inference or Qinling project mutation.
