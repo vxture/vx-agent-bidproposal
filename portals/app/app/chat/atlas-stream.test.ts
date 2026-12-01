@@ -172,6 +172,24 @@ test("reasoning-only progress stays alive beyond four minutes without storing pr
   assert.doesNotMatch(JSON.stringify(events),/private reasoning/);
 });
 
+test("explicit cancellation settles even when stream transport cleanup never resolves", async () => {
+  const abort = new AbortController(); let entered!: () => void, cleaned = false;
+  const ready = new Promise<void>(resolve => { entered = resolve; });
+  const body = new ReadableStream<Uint8Array>({
+    pull() { entered(); },
+    cancel() { cleaned = true; return new Promise<void>(() => {}); },
+  });
+  const pending = readAtlasStream(new Response(body, { headers: { "content-type": "text/event-stream" } }), () => {}, abort.signal);
+  await ready; abort.abort();
+  let timer: ReturnType<typeof setTimeout>;
+  try {
+    await assert.rejects(Promise.race([pending, new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Cancellation did not settle")), 200);
+    })]), (error: unknown) => error instanceof DOMException && error.name === "AbortError");
+    assert.equal(cleaned, true);
+  } finally { clearTimeout(timer!); }
+});
+
 for (const [code,status] of [["NOT_ENTITLED",403],["QUOTA_EXCEEDED",429],["MODEL_NOT_ROUTABLE",404]] as const)
   test(`explicit ${code} stops once with safe correlation`,async()=>{
     respond=res=>{res.statusCode=status;res.setHeader("content-type","application/json");res.end(JSON.stringify({code,retryable:false,message:"fixture refusal"}));};
