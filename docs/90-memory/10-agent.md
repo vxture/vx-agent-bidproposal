@@ -1,3 +1,31 @@
+IMPLEMENTED/DRAFT PR84: https://github.com/vxture/vx-agent-bidproposal/pull/84 .
+Final495app/174model/7desktop local tests and types/static guards pass;
+12final focusedcases include in-flight restart refusal. Exact final
+CI/fivechecks/Sonar/realWriter must finish; initial timer-dependent A1 test driver
+failed on Linux and is now explicit/deterministic. Local compile passes but
+standalone symlinks are Windows EPERM; Linux CI build passed on initial head.
+ActualReact/DS wide+372px queue geometry inspected using isolated SSR fixture,
+NOT full authenticated interactive acceptance. Temp preview removed. Recovery
+is typed, exact-input-bound and bounded; original generation/source jobs stay.
+Automatic source second review uses existing gateway, no new kernel contracts,
+with immutable result docs/citations, actual reviewer, lazy grouped human queue.
+Current relationship job page settles before source adoption changes. Current
+production and real checkpoint/config remain untouched. HOLD release for owner
+consolidated acceptance and separate publication approval. No merge/tag/deploy.
+
+ACTIVE2026-12-01: owner approves A1 -> A2 -> A3 implementation; batch340/design30
+registered before code. SAME checkout D:\MyWebSite\vxtureagents\.jadera-brand-review,
+branch codex/tender-autonomous-review from a2de2d8. No agents/newworktree/RUYIN
+or platform changes. Test and present consolidated acceptance, then request
+separate publication approval. NO deployment/restart/live checkpoint approval.
+Owner explicitly selects FIRST LOT AND COMMON clauses; live remains all lots.
+Current real stop is relation13 verification answered content instead of typed
+report_verdict: ti_8e552c9629c443d58072547212d16e03, cp_08538630662d4c5199dddd2320f5f637.
+Generated eight relations saved;12 prior pairs,12 extraction/17 source batches
+retained. Do not replay generation or bulkapprove253issues(182coverage/70source/
+1checkpoint). Separate reviewer system instruction, durable verification-only
+recovery, evidence-based second review and grouped human decision UI are scope.
+
 CURRENT2026-12-01: v0.3.28 LIVE01ebc069, PR82merged; exactmainCI46603516836
 passes646tests/fivechecks/Sonar/actualWriter; finalimage7/public29/18assets pass.
 Protecteddeploy46604259790/deployment8190002052 successful16:21:39Asia/Shanghai.

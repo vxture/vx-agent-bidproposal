@@ -22,10 +22,10 @@ export function TenderProgress({ session, detailed = false }) {
       </div>
       {progress ? <>
         <StreamActivity current={progress.current} />
-        <div className="jadera-tender-progress-metric"><strong>{progress.meter.completed}<small> / {progress.meter.total}</small></strong><span>{progress.meter.label}</span>{progress.issues ? <Badge variant="secondary">{progress.issues + " \u9879\u5f85\u5904\u7406"}</Badge> : null}</div>
+        <div className="jadera-tender-progress-metric"><strong>{progress.meter.completed}<small> / {progress.meter.total}</small></strong><span>{progress.meter.label}</span>{progress.queue?.groups.length ? <Badge variant="secondary">{progress.queue.groups.length + " \u7ec4\u9700\u8981\u4f60\u51b3\u5b9a"}</Badge> : null}</div>
         {progress.meter.total ? <Progress value={progress.meter.completed / progress.meter.total * 100} aria-label={progress.meter.label} /> : null}
         {progress.current ? <div className="jadera-tender-task-evidence" data-task-evidence>
-          <strong>{"\u5f53\u524d\u7b2c " + progress.current.batch + "/" + progress.currentTotal + " \u6279"}</strong>
+          <strong>{progress.current.operationId ? '\u6b63\u5728\u590d\u6838 '+progress.current.issues+' \u9879\u539f\u6587\u7591\u70b9' : "\u5f53\u524d\u7b2c " + progress.current.batch + "/" + progress.currentTotal + " \u6279"}</strong>
           <p>{progress.timeout?.detail || progress.current.reason || (progress.current.driver === "queued"
             ? "\u7b49\u5f85\u6267\u884c\u540d\u989d\uff0c\u6392\u961f\u4f4d\u7f6e " + progress.current.queuePosition
             : progress.current.driver === "running" ? "\u540e\u53f0\u6b63\u5728\u6267\u884c\u672c\u6279\u4efb\u52a1\uff0c\u7b49\u5f85\u6a21\u578b\u7ed3\u679c\u6216\u6838\u9a8c"
@@ -38,7 +38,7 @@ export function TenderProgress({ session, detailed = false }) {
             ? "\u6392\u961f\u6700\u591a\u7b49\u5f85 15 \u5206\u949f"
             : "\u672c\u6279 10 \u5206\u949f\u65e0\u72b6\u6001\u6216\u7ed3\u679c\u53d8\u5316\u5c06\u81ea\u52a8\u505c\u6b62"}</p> : null}
           {progress.current.outputs ? <p>{"\u672c\u6279\u5df2\u4fdd\u5b58 " + progress.current.outputs + " \u9879\u6a21\u578b\u8f93\u51fa\uff0c\u4ecd\u9700\u4ee5\u6700\u7ec8\u6838\u9a8c\u4e3a\u51c6"}</p> : null}
-          {detailed ? <TaskDiagnostics key={progress.current.taskInstanceId} current={progress.current} /> : null}
+          {detailed ? <TaskDiagnostics key={progress.current.taskInstanceId || progress.current.operationId} current={progress.current} /> : null}
         </div> : null}
         {progress.timeout?.timeout?.batch ? <p>{"\u8d85\u65f6\u53d1\u751f\u5728\u7b2c " + progress.timeout.timeout.batch + " \u6279\uff0c\u540e\u7eed\u6279\u6b21\u4fdd\u6301\u6682\u505c"}</p> : null}
         {inspectTask ? <Button variant="secondary" onClick={() => session.runtime.inspectTask?.(inspectTask)}>{"\u67e5\u770b\u5f53\u524d\u4efb\u52a1"}</Button> : null}

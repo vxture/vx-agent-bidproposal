@@ -573,6 +573,7 @@ export class SourceVerification {
       references = [],
       disposition = 'resolved',
       reviewer = 'user',
+      reviewBinding,
     },
   ) {
     const candidate = this.candidates.find((c) => c.id === id);
@@ -618,6 +619,7 @@ export class SourceVerification {
       references: references.map((r) => ({ segmentId: r.segmentId, quote: r.quote })),
       disposition,
       reviewer,
+      ...(reviewer === 'assistant' && typeof reviewBinding === 'string' && /^[a-f0-9]{64}$/.test(reviewBinding) ? {reviewBinding} : {}),
       target: this.plan?.target || this.analysis.name,
       at: new Date().toISOString(),
     };
@@ -628,7 +630,7 @@ export class SourceVerification {
       decision,
       this.segments,
     );
-    if (scope !== 'other' && !check.ok)
+    if ((scope !== 'other' || reviewer === 'assistant') && !check.ok)
       throw new Error(
         '\u4fee\u8ba2\u540e\u7684\u5f15\u6587\u5fc5\u987b\u5339\u914d\u6307\u5b9a\u6765\u6e90\u6bb5',
       );

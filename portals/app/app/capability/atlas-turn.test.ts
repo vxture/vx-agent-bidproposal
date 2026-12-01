@@ -79,12 +79,20 @@ test("agent calls Atlas directly with schemas, tool IDs and opaque continuation 
 
 test("verification is independent evidence review and requires a structured boolean", async () => {
   const req = request(); req.messages = [{ role: "assistant", content: "draft", toolCalls: calls.map(c => ({ id: c.id, tool: c.name, arguments: c.arguments })), reasoning }];
+  req.objective = "Return only a relationship JSON object, never call a tool";
+  req.constraints.push("Use the generation schema exactly");
   respond = () => response({ role: "assistant", content: "", toolCalls: [{ id: "verdict-1", name: "report_verdict", arguments: { passed: false, reason: "Missing requirement A" } }] }, "tool_calls");
   const resolver = new AtlasTurnResolver({ baseUrl: base });
   assert.deepEqual(await resolver.turn(req, "verify:coverage", caller), { kind: "verdict", passed: false, reason: "Missing requirement A" });
   assert.equal(seen[0].toolChoice, "auto");
   assert.deepEqual((seen[0].tools as Array<{ name: string }>).map(t => t.name), ["report_verdict"]);
   assert.doesNotMatch(JSON.stringify(seen[0].messages), /opaque-signature/);
+  const [system, data] = seen[0].messages as Array<{role:string;content:string}>;
+  assert.doesNotMatch(system!.content, /Return only a relationship JSON|Use the generation schema/);
+  assert.match(system!.content, /Do not regenerate/);
+  assert.equal(data!.role, "user");
+  assert.equal(JSON.parse(data!.content).objective, req.objective);
+  assert.deepEqual(JSON.parse(data!.content).constraints, req.constraints);
   respond = () => response({ role: "assistant", content: "It looks fine" });
   assert.deepEqual(await resolver.turn(req, "verify:coverage", caller), { kind: "content", content: "It looks fine" }, "prose must escalate in the Harness, never imply passed");
   respond = () => response({ role: "assistant", content: "", toolCalls: [{ id: "v", name: "report_verdict", arguments: { passed: "true" } }] }, "tool_calls");

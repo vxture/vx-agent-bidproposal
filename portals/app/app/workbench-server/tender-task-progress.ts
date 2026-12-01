@@ -2,7 +2,7 @@ import type { TaskInstanceRecord } from "@vxture/ruyin-core";
 import type { BackgroundJob, TaskRunner } from "@vxture/ruyin-node-runtime";
 import { safeTaskFailure } from "./execution-failure";
 import { safeExecutionTrace, safeTaskStop } from "./execution-trace";
-export type TaskActivity = Pick<TaskInstanceRecord, "id" | "state" | "updatedAt" | "capabilityOutputs"> & Partial<Pick<TaskInstanceRecord, "error" | "suspendedReason">> & { executionFailure?: unknown; executionTrace?: unknown; executionStop?: unknown };
+export type TaskActivity = Pick<TaskInstanceRecord, "id" | "state" | "updatedAt" | "capabilityOutputs"> & Partial<Pick<TaskInstanceRecord, "error" | "suspendedReason">> & { executionFailure?: unknown; executionTrace?: unknown; executionStop?: unknown; verificationRecovery?: {state:string;attempts:number;code?:string;updatedAt:string} };
 
 /** Read-only evidence from the existing runtime; job polling time is not activity. */
 export function tenderTaskProgress(
@@ -17,7 +17,8 @@ export function tenderTaskProgress(
   const finished = job.steps.filter((item) => item.state === "done")
     .map((item) => tasks.find((record) => record.id === item.taskInstanceId)?.updatedAt)
     .filter((value): value is string => !!value).sort().at(-1);
-  const driver = !task ? "unknown" : runner.isRunning(task.id) ? "running"
+  const recovering = task?.verificationRecovery?.state === "running";
+  const driver = !task ? "unknown" : runner.isRunning(task.id) || recovering ? "running"
     : runner.isQueued(task.id) ? "queued" : "idle";
   const failure = task && ["suspended", "failed", "cancelled"].includes(task.state) ? safeTaskFailure(task, task.executionFailure) : undefined;
   const trace = safeExecutionTrace(task?.executionTrace);
@@ -36,12 +37,12 @@ export function tenderTaskProgress(
     current: index < 0 ? null : {
       batch: index + 1,
       taskInstanceId: task?.id,
-      taskState: task?.state || step?.runtimeState || "not_started",
+      taskState: recovering ? "verifying" : task?.state || step?.runtimeState || "not_started",
       driver,
       queuePosition: task ? runner.queuePosition(task.id) : 0,
       updatedAt: task?.updatedAt,
       outputs: task ? Object.keys(task.capabilityOutputs).length : 0,
-      reason,
+      reason: recovering ? "\u5c0f\u745c\u6b63\u5728\u91cd\u65b0\u6838\u9a8c\uff0c\u5df2\u751f\u6210\u5185\u5bb9\u4fdd\u7559" : reason,
       ...(failure ? { failure } : {}),
       ...(trace ? { trace } : {}),
       ...(stop ? { stop } : {}),

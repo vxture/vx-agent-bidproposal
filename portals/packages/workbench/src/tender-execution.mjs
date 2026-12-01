@@ -11,6 +11,7 @@ import { relationshipPlan, relationshipBatch, relationshipPages, relationshipPag
 export { relationshipJobIds } from "./tender-relations.mjs";
 import { watchTenderBatch } from "./tender-timeout.mjs";
 import { tenderFailure } from './tender-failure.mjs';
+import { buildAutomaticReview, validateAutomaticReview, applyAutomaticDecision, AUTO_REVIEW_OBJECTIVE, AUTO_REVIEW_CONSTRAINTS } from './source-auto-review.mjs';
 
 export const TENDER_EXECUTION = "bid_tender_execution";
 const terminal = (job) => !job || ["completed", "error", "cancelled", "failed"].includes(job.state);
@@ -264,6 +265,12 @@ export class TenderExecution {
   }
   issue(id, type, title, detail, choices, extra = {}) {
     let issue = this.value.issues.find((i) => i.id === id);
+    if (issue?.state==='obsolete') {
+      const {history,...prior}=issue;
+      issue={id,type,title,detail,choices,state:'open',createdAt:now(),...extra,
+        history:[...(history || []),{...prior,reopenedAt:now(),reason:'current-basis-recheck'}]};
+      this.value.issues[this.value.issues.findIndex(i=>i.id===id)]=issue;
+    }
     if (!issue) {
       issue = { id, type, title, detail, choices, state: "open", createdAt: now(), ...extra };
       this.value.issues.push(issue);
@@ -315,6 +322,9 @@ export class TenderExecution {
         for (const issue of this.value.issues)
           if (issue.fileId === old.id && issue.state === "open") issue.state = "obsolete";
       }
+    if (scopeChanged)
+      for (const issue of this.value.issues)
+        if (['source','relation'].includes(issue.type) || issue.review?.kind==='scope') issue.state='obsolete';
     if (this.value.basisDigest) {
       const matrix = new Requirements(this.bridge);
       await matrix.load();
@@ -464,7 +474,10 @@ export class TenderExecution {
       }
       if (!working) {
         const ready = this.value.files.filter((f) => !f.excluded && f.role !== "reference");
-        if (ready.length && ready.every((f) => f.state === "verified")) await this.consolidate();
+        if (ready.length && ready.every((f) => f.state === "verified")) {
+          working = await this.automaticReview();
+          if (!working) await this.consolidate();
+        }
         if (this.value.state === "paused") return;
       }
       const open = this.value.issues.filter((i) => i.state === "open");
@@ -479,7 +492,8 @@ export class TenderExecution {
         this.value.state = "completed";
         this.value.phase = "complete";
         this.value.completedAt = now();
-      } else this.value.state = open.some((issue) => issue.type === "failure" && issue.jobId || issue.type === "checkpoint") ? "waiting" : working ? "running" : open.length ? "waiting" : "running";
+      } else this.value.state = open.some((issue) => issue.type === "failure" && issue.jobId || issue.type === "checkpoint" && issue.systemReview?.state!=='processing')
+        ? "waiting" : working || open.some(issue=>issue.systemReview?.state==='processing') ? "running" : open.length ? "waiting" : "running";
       this.value.attempts = 0;
       delete this.value.error;
       delete this.value.failure;
@@ -692,6 +706,27 @@ export class TenderExecution {
   }
   async jobIssue(job, file) {
     if (!job) return false;
+    for (const issue of this.value.issues.filter(i=>i.state==='open' && i.jobId===job.id && i.systemReview))
+      if (job.steps.some(s=>s.taskInstanceId===issue.taskId && s.state==='done'))
+        Object.assign(issue,{state:'resolved',resolvedBy:'xiaoyu:verification-recovery-v1',resolvedAt:now(),systemReview:{state:'completed'}});
+    if (job.state === "waiting" && this.ports.recoverVerification) {
+      const recovery = await this.ports.recoverVerification(job);
+      if (recovery) {
+        const step = job.steps.find(step => step.waitingOn?.length);
+        if (step) {
+          const issue = this.issue("task-" + step.taskInstanceId, "checkpoint",
+            "\u5c0f\u745c\u6b63\u5728\u91cd\u65b0\u6838\u9a8c", "\u4ec5\u91cd\u505a\u6838\u9a8c\uff0c\u5df2\u751f\u6210\u7684\u5185\u5bb9\u4fdd\u7559", [],
+            {fileId:file?.id,taskId:step.taskInstanceId,jobId:job.id});
+          issue.systemReview = recovery;
+          if (recovery.state === "completed") Object.assign(issue,{state:"resolved",resolvedBy:"xiaoyu:verification-recovery-v1",resolvedAt:now()});
+          else if (recovery.state === "blocked") {
+            issue.title = "\u6838\u9a8c\u9700\u8981\u68c0\u67e5";
+            issue.choices = ["approve", "reject"];
+          } else issue.choices = [];
+        }
+        return true;
+      }
+    }
     if (terminal(job) && this.value.batchWatch?.jobId === job.id) delete this.value.batchWatch;
     if (this.ports.activity && !terminal(job)) {
       const at = this.ports.now?.() ?? Date.now();
@@ -789,6 +824,74 @@ export class TenderExecution {
           historical: true,
         });
     return out;
+  }
+  async automaticReview() {
+    if (!this.ports.automaticReview) return false;
+    const pending = this.value.issues.filter(i=>i.state==='open' && ['coverage','source'].includes(i.type) && !i.review);
+    const active = (this.value.automaticReviews || []).find(r=>r.basisDigest===this.value.basisDigest && r.state==='processing');
+    if (!pending.length && !active) return false;
+    // A previous relationship page keeps its exact paid task/context binding.
+    // Finish that page before a source disposition can change its candidate set.
+    for (const id of relationshipJobIds(this.value.relationship)) {
+      const response = await this.bridge.request('GET','/jobs/'+id);
+      if (response.ok && !terminal(response.body)) return false;
+      if (!response.ok && response.status!==404) checked(response);
+    }
+    const file = this.value.files.find(f=>f.id===(active?.fileId || pending[0]?.fileId));
+    if (!file || file.excluded || file.role==='reference') return false;
+    const verifier = await this.verifier(file);
+    let entry = active, plan;
+    if (!entry) {
+      const built = await buildAutomaticReview(this.value,file,verifier,pending.filter(i=>i.fileId===file.id));
+      for (const declined of built.declined) {
+        const issue = this.value.issues.find(i=>i.id===declined.id);
+        issue.review = {state:'human',kind:'missing_material',reason:declined.reason};
+      }
+      if (!built.plan.issues.length) { await this.save(); return true; }
+      plan = built.plan;
+      entry = {id:crypto.randomUUID(),fileId:file.id,basisDigest:this.value.basisDigest,inputDigest:plan.inputDigest,
+        issueIds:plan.issues.map(i=>i.id),state:'processing',createdAt:now()};
+      entry.operationId='ar_'+entry.id.replaceAll('-','');
+      checked(await this.bridge.request('PUT','/documents/bid_tender_auto_'+entry.id,{revision:0,markdown:JSON.stringify(plan)}));
+      this.value.automaticReviews = [...(this.value.automaticReviews || []),entry];
+      for (const id of entry.issueIds) this.value.issues.find(i=>i.id===id).review={state:'processing',operation:entry.id};
+      await this.save();
+    } else plan = plain(checked(await this.bridge.request('GET','/documents/bid_tender_auto_'+entry.id)));
+    this.value.phase='source-review';
+    const result = await this.ports.automaticReview(plan,AUTO_REVIEW_OBJECTIVE,AUTO_REVIEW_CONSTRAINTS,entry.operationId);
+    if (result.id) entry.operationId=result.id;
+    if (result.state==='processing') { await this.save(); return true; }
+    try {
+      if (result.state!=='completed' || !result.verified) throw Error(result.code || 'REVIEW_UNVERIFIED');
+      const current = await this.ports.snapshot();
+      if (current.scope!==plan.scope || !current.files.some(f=>f.id===plan.fileId && f.hash===plan.sourceHash)) throw Error('REVIEW_INPUT_CHANGED');
+      const decisions = await validateAutomaticReview(result.content,plan,verifier);
+      const evidenceDocument='bid_tender_auto_result_'+entry.id;
+      checked(await this.bridge.request('PUT','/documents/'+evidenceDocument,{revision:0,markdown:JSON.stringify({inputDigest:plan.inputDigest,decisions})}));
+      let candidateChanged=false;
+      for (const decision of decisions) {
+        const issue = this.value.issues.find(i=>i.id===decision.id);
+        if (!issue || issue.state!=='open') continue;
+        const resolved = await applyAutomaticDecision(issue,decision,verifier,plan);
+        issue.review={...issue.review,evidenceDocument,reason:decision.reason.slice(0,240),
+          references:decision.references.map(ref=>({segmentId:ref.segmentId,location:plan.segments.find(s=>s.id===ref.segmentId)?.location}))};
+        if (resolved && issue.type==='source') candidateChanged=true;
+      }
+      if (candidateChanged) { delete this.value.relationship; delete this.value.appliedDigest; }
+      entry.state='completed'; entry.completedAt=now();
+      this.event('source-reviewed','Evidence-based source exceptions reviewed; unresolved material decisions remain open');
+    } catch (error) {
+      entry.state='blocked'; entry.code=/^REVIEW_[A-Z_]+$/.test(error.message) ? error.message : 'REVIEW_VALIDATION_FAILED';
+      for (const id of entry.issueIds) {
+        const issue=this.value.issues.find(i=>i.id===id && i.state==='open');
+        if (issue) {
+          issue.review={state:'blocked',code:entry.code,reason:'\u81ea\u52a8\u590d\u6838\u672a\u5f97\u51fa\u53ef\u91c7\u7528\u7684\u7ed3\u8bba\uff0c\u539f\u95ee\u9898\u4e0e\u8bc1\u636e\u4fdd\u7559'};
+          if (!issue.choices.includes('retry-review')) issue.choices.push('retry-review');
+        }
+      }
+    }
+    await this.save();
+    return true;
   }
   async consolidate() {
     this.value.phase = "relationships";
@@ -1068,6 +1171,13 @@ export class TenderExecution {
       this.remember(input, actor);
       await this.save();
       return this.view();
+    }
+    if (input.choice==='retry-review' && issue.review?.state==='blocked') {
+      issue.reviewHistory=[...(issue.reviewHistory || []),{...issue.review,at:now(),retriedBy:actor.sub}];
+      delete issue.review;
+      issue.choices=issue.choices.filter(choice=>choice!=='retry-review');
+      this.value.state='running';
+      this.remember(input,actor);await this.save();return this.view();
     }
     if (issue.type === "role") {
       file.role = input.choice;

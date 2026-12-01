@@ -1,0 +1,112 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildTenderBatches} from './batch-analysis.mjs';
+import {SourceVerification} from './source-verification.mjs';
+import {buildAutomaticReview,validateAutomaticReview,applyAutomaticDecision} from './source-auto-review.mjs';
+import {Requirements} from './requirements.mjs';
+
+async function fixture() {
+  const units=[{index:0,text:'First lot: monitoring equipment. Common rules apply to all bidders.',location:{page:1},tables:[],flags:[]},
+    {index:1,text:'Supply >=5 units within 30 days.',location:{page:2},tables:[{rows:[['Item','Quantity'],['Monitor','5'],[null,'continued']]}],flags:[]},
+    {index:2,text:'Second lot: supervision for 60 days.',location:{page:3},tables:[],flags:[]}];
+  const reading={id:'reading',fileId:'file',name:'Tender.pdf',hash:'a'.repeat(64),state:'completed',units:3};
+  const analysis=buildTenderBatches(units,reading,{runId:'extraction'}),segments=analysis.batches.flatMap(b=>b.segments);
+  const segment=segments.find(s=>s.unit===1 && s.kind==='text');
+  const docs=new Map();
+  const bridge={request:async(method,path,body)=>{
+    if(path==='/files')return{ok:true,body:{items:[{id:reading.fileId,hash:reading.hash,name:reading.name}]}};
+    if(path==='/readings')return{ok:true,body:{items:[reading]}};
+    if(path.includes('/units/'))return{ok:true,body:units[Number(path.split('/').at(-1))]};
+    const id=path.split('/').at(-1),old=docs.get(id);
+    if(method==='GET')return old?{ok:true,body:old}:{ok:false,status:404};
+    if(body.revision!==(old?.revision || 0))return{ok:false,status:409};
+    const next={id,markdown:body.markdown,revision:body.revision+1};docs.set(id,next);return{ok:true,body:next};
+  }};
+  const verifier=new SourceVerification(bridge,reading.id);
+  await verifier.prepare(analysis,[{batchId:analysis.batches[0].id,requirements:[{text:'Supply at least five units within 30 days.',quote:'Supply >=5 units within 30 days.',segmentId:segment.id,unit:1,location:segment.location,category:'technical'}],issues:[]}]);
+  verifier.plan={target:'First lot and common clauses',analysisRunId:analysis.runId,sourceHash:reading.hash};
+  const run={id:'goal',scope:verifier.plan.target,basisDigest:'basis'},file={id:reading.fileId,readingId:reading.id,hash:reading.hash};
+  const issue={id:'issue',type:'coverage',state:'open',fileId:file.id,segmentId:segment.id,detail:'Table continuation may be ambiguous'};
+  const {plan}=await buildAutomaticReview(run,file,verifier,[issue]);
+  const decision={id:issue.id,action:'resolve',kind:'structure',scope:'target',reason:'The original heading and clause confirm this association',references:[{segmentId:segment.id,quote:'Supply >=5 units within 30 days.'}]};
+  return{units,reading,verifier,run,file,issue,plan,decision,docs};
+}
+const result=(plan,decisions)=>JSON.stringify({inputDigest:plan.inputDigest,decisions});
+
+test('bounded second review includes neighboring pages and table rows and keeps exact original evidence',async()=>{
+  const f=await fixture();
+  assert.deepEqual(new Set(f.plan.segments.map(s=>s.unit)),new Set([0,1,2]));
+  assert.ok(f.plan.segments.some(s=>s.kind==='table-row' && s.row===2));
+  const original=JSON.stringify(f.units);
+  const [decision]=await validateAutomaticReview(result(f.plan,[f.decision]),f.plan,f.verifier);
+  assert.equal(await applyAutomaticDecision(f.issue,decision,f.verifier,f.plan),true);
+  assert.equal(f.issue.state,'resolved');assert.equal(f.issue.resolvedBy,'xiaoyu:source-exception-v1');
+  assert.equal(f.issue.review.references[0].location.page,2);
+  assert.equal(JSON.stringify(f.units),original);
+});
+
+test('assistant source decisions preserve candidate text and retain their citation and actor',async()=>{
+  const f=await fixture(),candidate=f.verifier.candidates[0];
+  f.issue={...f.issue,type:'source',candidateId:candidate.id};
+  const {plan}=await buildAutomaticReview(f.run,f.file,f.verifier,[f.issue]);
+  const decision={...f.decision,kind:'scope'};
+  await validateAutomaticReview(result(plan,[decision]),plan,f.verifier);
+  await applyAutomaticDecision(f.issue,decision,f.verifier,plan);
+  assert.equal(f.verifier.decisions[candidate.id].reviewer,'assistant');
+  assert.equal(f.verifier.decisions[candidate.id].text,candidate.text);
+  assert.equal(f.verifier.decisions[candidate.id].references[0].quote,candidate.quote);
+});
+
+for(const patch of [
+  {references:[{segmentId:'forged',quote:'fake'}]},
+  {references:[{segmentId:null,quote:'Supply >=500 units within 30 days.'}]},
+  {kind:'critical_value'}, {kind:'missing_material'}, {kind:'conflict'}, {kind:'bid_choice'},
+  {references:[]}, {scope:'uncertain'},
+]) test('unproved or material automatic resolutions fail closed: '+JSON.stringify(patch),async()=>{
+  const f=await fixture();
+  const changes=patch.references?.[0]?.segmentId===null ? {...patch,references:[{...patch.references[0],segmentId:f.issue.segmentId}]} : patch;
+  await assert.rejects(validateAutomaticReview(result(f.plan,[{...f.decision,...changes}]),f.plan,f.verifier));
+  assert.equal(f.issue.state,'open');assert.deepEqual(f.verifier.decisions,{});
+});
+
+test('missing material and true conflicts remain human with their source references',async()=>{
+  const f=await fixture(),decision={...f.decision,action:'human',kind:'missing_material',scope:'uncertain'};
+  await validateAutomaticReview(result(f.plan,[decision]),f.plan,f.verifier);
+  assert.equal(await applyAutomaticDecision(f.issue,decision,f.verifier,f.plan),false);
+  assert.equal(f.issue.state,'open');assert.equal(f.issue.review.state,'human');
+  assert.deepEqual(f.verifier.decisions,{});
+});
+
+test('budget exhaustion and changed source/scope never truncate or adopt a conclusion',async()=>{
+  const f=await fixture();
+  const bounded=await buildAutomaticReview(f.run,f.file,f.verifier,[f.issue],{budget:100});
+  assert.equal(bounded.plan.issues.length,0);assert.equal(bounded.declined[0].id,f.issue.id);
+  f.verifier.plan.target='Second lot';
+  await assert.rejects(validateAutomaticReview(result(f.plan,[f.decision]),f.plan,f.verifier),/source changed/);
+  f.verifier.plan.target=f.plan.scope;f.reading.hash='b'.repeat(64);
+  await assert.rejects(validateAutomaticReview(result(f.plan,[f.decision]),f.plan,f.verifier),/source changed/);
+});
+
+test('missing/extra/duplicate issue IDs and fabricated assistant exclusions are refused',async()=>{
+  const f=await fixture();
+  for(const decisions of [[],[f.decision,f.decision],[{...f.decision,id:'other'}]])
+    await assert.rejects(validateAutomaticReview(result(f.plan,decisions),f.plan,f.verifier));
+  const c=f.verifier.candidates[0];
+  await assert.rejects(f.verifier.decide(c.id,{text:c.text,quote:'not in source',scope:'other',note:'Exclude by unsupported model claim',reviewer:'assistant'}));
+});
+
+test('a grounded other-lot disposition also retires a previously adopted row without deleting its original evidence',async()=>{
+  const f=await fixture(),candidate=f.verifier.candidates[0],matrix=new Requirements(f.verifier.bridge);
+  matrix.rows=[{id:'existing',category:'technical',text:candidate.text,quote:candidate.quote,location:'page 2',origin:'ai',confirmed:false,
+    evidence:{candidateId:candidate.id},structure:{schema:1,state:'pending',scope:'uncertain',attributes:[],relations:[]}}];
+  await matrix.save();
+  const issue={...f.issue,type:'source',candidateId:candidate.id};
+  const {plan}=await buildAutomaticReview(f.run,f.file,f.verifier,[issue]);
+  const decision={...f.decision,kind:'scope',scope:'other'};
+  await validateAutomaticReview(result(plan,[decision]),plan,f.verifier);
+  await applyAutomaticDecision(issue,decision,f.verifier,plan);
+  const next=new Requirements(f.verifier.bridge);await next.load();
+  assert.equal(next.rows.length,1);assert.equal(next.rows[0].text,candidate.text);assert.equal(next.rows[0].quote,candidate.quote);
+  assert.equal(next.rows[0].structure.state,'excluded');assert.equal(next.rows[0].structure.confirmation.kind,'automatic');
+  assert.equal(next.effectiveRows.length,0,'historical adoption must not return to downstream writing after exclusion');
+});
