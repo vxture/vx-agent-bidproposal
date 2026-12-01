@@ -112,6 +112,7 @@ const validId = (id: string) => /^[A-Za-z0-9_-]{1,100}$/.test(id);
 export class BidRuntime {
   readonly storage: SqliteStoragePort;
   readonly runtime: ProjectRuntime;
+  readonly gateway: AIGatewayPort;
   readonly tasks: TaskRunner;
   readonly events = new EventBus();
   readonly jobs: BackgroundJobs;
@@ -230,7 +231,15 @@ export class BidRuntime {
       listProjectIds: () => this.storage.listProjectIds(),
     };
     const gateway: AIGatewayPort = options.gateway ?? executionGateway({
-      cancelled: (request) => this.cancelled.has(request.taskId),
+      cancelled: (request) => {
+        if (this.cancelled.has(request.taskId) || this.closed) return true;
+        if (!request.taskId.startsWith("ar_")) return false;
+        const saved = this.documents.get(request.workspace,"bidproposal","bid_tender_execution");
+        const operation = this.tender.automaticReview.read(request.workspace,request.taskId);
+        if (!saved || !operation) return true;
+        const goal = JSON.parse(saved.markdown);
+        return !["running","waiting"].includes(goal.state) || goal.id!==operation.goalId || goal.basisDigest!==operation.basisDigest;
+      },
       principal: (request) => {
         const saved = this.storage
           .openHostStore(request.workspace)
@@ -249,6 +258,7 @@ export class BidRuntime {
         this.documents.put(request.workspace, "bidproposal", key, JSON.stringify(trace), prior?.revision || 0);
       },
     });
+    this.gateway = gateway;
     const branchOffsets = new Map<string, Record<string, number>>();
     const revisionOffset = (pid: string, product: string, id: string) => {
       const key = pid + ":" + product;
@@ -1208,6 +1218,7 @@ export class BidRuntime {
   }
   private async compilationBusy(id: string) {
     return (
+      this.tender.automaticReview.busy(id) ||
       (await this.runtime.listTaskInstances(id)).some(
         (task) => !["completed", "failed", "cancelled"].includes(task.state),
       ) ||
@@ -1553,6 +1564,7 @@ export class BidRuntime {
       key.startsWith("runtime_") ||
       key === "bid_tender_execution" ||
       key.startsWith("bid_tender_relation") ||
+      key.startsWith("bid_tender_auto_") ||
       key === "bid_source_adoption" ||
       this.jobs.owns(id, "bidproposal", undefined, key)
     )

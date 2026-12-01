@@ -1,9 +1,11 @@
 /** Read-only display projection. A stage position is never an estimated percentage. */
+import { tenderReviewQueue } from './tender-requests.mjs';
 export const tenderStages = [
   ["basis", "\u6574\u7406\u4f9d\u636e", "files"],
   ["reading", "\u8bfb\u53d6\u539f\u6587", "read"],
   ["analysis", "AI \u63d0\u53d6\u8981\u6c42", "analysis"],
   ["verification", "\u6838\u9a8c\u539f\u6587", "verification"],
+  ["source-review", "\u81ea\u52a8\u590d\u6838\u7591\u70b9", "source-review"],
   ["relationships", "\u6838\u5bf9\u6761\u6b3e\u5173\u7cfb", "relationships"],
   ["applying", "\u6574\u7406\u9700\u6c42", "requirements"],
 ];
@@ -95,7 +97,10 @@ export function tenderProgress(data) {
   const analyzed = facts.filter((f) => ["verifying", "verified"].includes(f.state) || f.work?.analysis?.state === "completed").length;
   const verified = facts.filter((f) => f.state === "verified" || missingMain && f.work?.verification?.state === 'completed').length;
   const analysis = jobCount("analysis"), verification = jobCount("verification"), relations = data.progress?.relationships;
-  const activeJobs = run.phase === "relationships" ? [relations].filter(Boolean)
+  const automatic = (data.progress?.automatic || []).find(r=>r.state==='processing');
+  const automaticJob = automatic ? {total:1,current:{operationId:automatic.operationId,issues:automatic.issues,
+    taskState:automatic.phase==='verification' ? 'verifying' : 'executing',driver:automatic.active ? 'running' : 'idle',trace:automatic.trace}} : null;
+  const activeJobs = run.phase === 'source-review' ? [automaticJob].filter(Boolean) : run.phase === "relationships" ? [relations].filter(Boolean)
     : ["analysis", "verification"].includes(run.phase) ? facts.map((file) => file.work?.[run.phase]).filter(Boolean) : [];
   const activeJob = activeJobs.find((job) => job.current) || activeJobs.at(-1);
   const current = activeJob?.current;
@@ -103,7 +108,8 @@ export function tenderProgress(data) {
     (run.issues || []).find((issue) => issue.type === "timeout" && issue.state === "open");
   const stopping = !!timeout && (!timeout.stopRequested || !activeJob || !["completed", "error", "cancelled"].includes(activeJob.state) ||
     (current?.driver === "running" && !["completed", "cancelled", "failed"].includes(current.taskState)));
-  const stopped = run.state === "running" && (current?.reason || ["suspended", "waiting_human", "failed", "cancelled"].includes(current?.taskState) || ["error", "waiting", "paused", "cancelled"].includes(activeJob?.state));
+  const stopped = run.state === "running" && ((current?.reason && !['running','queued'].includes(current?.driver)) || ["suspended", "waiting_human", "failed", "cancelled"].includes(current?.taskState) ||
+    ["error", "waiting", "paused", "cancelled"].includes(activeJob?.state) && current?.driver!=='running');
   const idle = run.state === "running" && current?.driver === "idle" && !["completed", "failed", "cancelled", "waiting_human", "suspended"].includes(current.taskState);
   let state = tenderStates[run.state] || "\u6b63\u5728\u540c\u6b65\u5de5\u4f5c\u72b6\u6001";
   if (run.state === "running" && current?.taskState === "suspended") state = "\u5f53\u524d\u4efb\u52a1\u5df2\u6302\u8d77";
@@ -114,6 +120,9 @@ export function tenderProgress(data) {
   else if (run.state === "running" && !current && ["analysis", "verification", "relationships"].includes(run.phase)) state = activeJob?.state === "completed" ? "\u672c\u9636\u6bb5\u6279\u6b21\u5df2\u4fdd\u5b58\uff0c\u7b49\u5f85\u6838\u9a8c" : "\u5c1a\u672a\u83b7\u53d6\u5f53\u524d\u4efb\u52a1\u8bb0\u5f55";
   if (timeout) state = stopping ? "\u672c\u6279\u5df2\u8d85\u65f6\uff0c\u6b63\u5728\u5b89\u5168\u505c\u6b62" : "\u672c\u6279\u5df2\u8d85\u65f6\u505c\u6b62";
   if (missingMain) state = '\u4e3b\u62db\u6807\u6587\u4ef6\u5f85\u6062\u590d\uff0c\u5df2\u5b8c\u6210\u7ed3\u679c\u4fdd\u7559';
+  if (!missingMain && !timeout && current?.driver==='running' && (current.operationId || run.issues?.some(i=>i.systemReview?.state==='processing')))
+    state='\u5c0f\u745c\u6b63\u5728\u81ea\u52a8\u590d\u6838';
+  const queue=tenderReviewQueue(data);
   const count = (done, total, unit) => done + "/" + total + " " + unit;
   const all = (n) => files.length > 0 && n === files.length;
   const steps = tenderStages.map(([id, title]) => {
@@ -122,6 +131,7 @@ export function tenderProgress(data) {
     if (id === "reading") { done = all(read); detail = count(read, files.length, "\u4efd\u5df2\u8bfb\u53d6"); }
     if (id === "analysis") { done = all(analyzed); detail = analysis.known ? count(analysis.completed, analysis.total, "\u6279\u6b21") : detail; }
     if (id === "verification") { done = all(verified); detail = verification.known ? count(verification.completed, verification.total, "\u6279\u6b21") : detail; }
+    if (id === 'source-review') {done=all(verified) && !queue.automatic.length;detail=queue.processed.length+' \u9879\u5df2\u81ea\u52a8\u5904\u7406';}
     if (id === "relationships") { done = relations?.state === "completed" || (!!run.appliedDigest && run.appliedDigest === run.basisDigest); detail = relations ? count(relations.completed, relations.total, "\u6279\u6b21") : detail; }
     if (id === "applying") { done = !!run.appliedDigest && run.appliedDigest === run.basisDigest; detail = run.summary ? count(run.summary.confirmed, run.summary.total, "\u9879\u5df2\u6838\u9a8c") : detail; }
     return { id, title, detail, state: done ? "done" : run.phase === id ? "current" : "pending" };
@@ -136,14 +146,17 @@ export function tenderProgress(data) {
       : idle ? "unclaimed"
       : current?.driver === "queued" ? "queued" : run.phase,
     current,
+    queue,
     timeout,
     watch: run.batchWatch,
     currentTotal: activeJob?.total,
     lastCompletedAt: activeJob?.lastCompletedAt,
-    processing: run.state === "running" && !missingMain && !timeout && !stopped && !idle && (current?.driver === "running" || ["basis", "reading"].includes(run.phase)),
+    processing: ['running','waiting'].includes(run.state) && !missingMain && !timeout && !stopped && !idle && (current?.driver === "running" || run.state==='running' && ["basis", "reading"].includes(run.phase)),
     blocked: missingMain || !!timeout || !!stopped || !!idle,
     steps, files: facts, verified, total: files.length,
-    meter: run.phase === "analysis" && analysis.total ? { ...analysis, label: "\u4e2a\u63d0\u53d6\u6279\u6b21\u5df2\u5b8c\u6210" }
+    meter: run.phase==='source-review' ? {completed:queue.processed.length+queue.human.filter(i=>i.review?.state==='human').length,
+      total:queue.processed.length+queue.human.filter(i=>i.review?.state==='human').length+queue.automatic.length+queue.system.filter(i=>i.review).length,
+      label:'\u9879\u7591\u70b9\u5df2\u590d\u6838'} : run.phase === "analysis" && analysis.total ? { ...analysis, label: "\u4e2a\u63d0\u53d6\u6279\u6b21\u5df2\u5b8c\u6210" }
       : run.phase === "verification" && verification.total ? { ...verification, label: "\u4e2a\u539f\u6587\u6838\u9a8c\u6279\u6b21\u5df2\u5b8c\u6210" }
       : run.phase === "relationships" && relations?.total ? { ...relations, label: "\u4e2a\u6761\u6b3e\u6838\u5bf9\u6279\u6b21\u5df2\u5b8c\u6210" }
       : run.phase === "reading" ? { completed: read, total: files.length, label: "\u4efd\u539f\u6587\u5df2\u8bfb\u53d6" }

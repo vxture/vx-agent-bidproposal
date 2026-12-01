@@ -1,5 +1,9 @@
 # 70-workplan - Build plan and batch tracker
 
+Active: [A1-A3 autonomous tender review](340-tender-autonomous-review-plan.md).
+Owner approved implementation and first-lot/common scope. Consolidated acceptance
+and publication approval remain separate; no production restart or deployment.
+
 Current2026-12-01: v0.3.28 LIVE01ebc069, PR82merged;646tests/fivechecks/Sonar,
 realWriter/image7/public29passed; protecteddeploy46604259790success16:21:39.
 Batch330s33 records oldprojectmissingtask diagnosisandnarrowcompatibleupgrade.

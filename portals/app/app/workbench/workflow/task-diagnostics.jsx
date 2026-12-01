@@ -12,8 +12,8 @@ const time = (value) => new Date(value).toLocaleString("zh-CN", { hour12: false 
 /** Explicit fields only: never copy the session, original material or raw response. */
 export function taskDebugText(current) {
   const lines = [
-    "\u5f53\u524d\u6279\u6b21\uff1a" + current.batch,
-    "\u4efb\u52a1\u7f16\u53f7\uff1a" + (current.taskInstanceId || "\u672a\u8bb0\u5f55"),
+    current.operationId ? '\u539f\u6587\u7591\u70b9\u590d\u6838\uff1a'+current.issues+' \u9879' : "\u5f53\u524d\u6279\u6b21\uff1a" + current.batch,
+    current.operationId ? '\u590d\u6838\u64cd\u4f5c\u7f16\u53f7\uff1a'+current.operationId : "\u4efb\u52a1\u7f16\u53f7\uff1a" + (current.taskInstanceId || "\u672a\u8bb0\u5f55"),
     "\u4efb\u52a1\u72b6\u6001\uff1a" + (states[current.taskState] || "\u672a\u8bb0\u5f55"),
     "\u540e\u53f0\u9a71\u52a8\uff1a" + (drivers[current.driver] || drivers.unknown),
   ];

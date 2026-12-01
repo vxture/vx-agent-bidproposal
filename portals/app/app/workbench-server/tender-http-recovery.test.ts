@@ -10,7 +10,7 @@ import { syntheticRuntime, tenderAccess as access, tenderPrincipal as principal 
 import { firstVersion, EMPTY_PROPOSAL } from "@bidproposal/shared/proposal-configuration";
 import { AtlasTurnResolver } from "../capability/turn";
 import { ATLAS_STREAM_IDLE_MS } from "../chat/atlas-stream";
-import { atlasFixtureSse } from "../../test-support/atlas-sse";
+import { atlasFixtureSse, atlasRequestInput } from "../../test-support/atlas-sse";
 import { resetS2STokenCache } from "../lib/s2s-token";
 import { executionGateway } from "./execution-gateway";
 import { authorizeExecution } from "./identity";
@@ -48,9 +48,7 @@ for (const mode of ["suspended", "timeout", "ambiguous"]) test(`four completed b
       assert.match(body.taskId, /^(?:task|ti)_/);
       assert.equal(body.endpointCode, "chat/default");
       assert.equal(body.stream, true); assert.equal(body.timeoutMs, undefined);
-      const line = body.messages[0].content.split("\n").find((line: string) => line.startsWith('{"kind":"text","text":'));
-      assert.ok(line, "the actual wire contains the pinned source context");
-      const input = JSON.parse(JSON.parse(line).text);
+      const input = atlasRequestInput(body);
       const verification = body.tools?.some((tool: { name: string }) => tool.name === "report_verdict");
       if (!verification && input.runId && input.segments) {
         assert.ok(Buffer.byteLength(JSON.stringify(input), "utf8") <= 24000, "the actual extraction context stays within one batch budget");

@@ -1,5 +1,31 @@
 # W2 Xiaoyu tender execution
 
+## Autonomous review revision (2026-12-01, A1-A3)
+
+Owner approves implementation, then consolidated acceptance and separate release
+approval. Batch340 defines tests and boundaries. Reviewer output instructions
+must be independent of generation instructions. Repair malformed review output
+with bounded, durable verification-only attempts bound to the exact saved task,
+result, context and checkpoint; never regenerate a completed deliverable to fix
+review formatting and never treat prose as a pass. Evidence-based second review
+may resolve source structure/lot doubts only after exact citation validation,
+with assistant audit history. Missing material and real business decisions stay
+human. Separate automatic, processed and human work in the existing workspace.
+The owner selects first lot plus common clauses; the live all-lot configuration
+has not yet been changed. Keep original sources immutable, preserve completed
+source jobs, and invalidate scope-dependent conclusions normally. No production
+deployment, restart or checkpoint approval in this implementation batch.
+
+A2 is a bounded product-controller review operation through the same authenticated
+AIGatewayPort, not a new kernel task definition or a contract migration while old
+jobs are active. Its durable operation ID, input digest, goal authorization,
+generated review and independent typed verdict are recorded separately. It has
+no tools or source writes. Wait for any existing relationship job page to settle
+before changing candidate dispositions. Existing job contract hashes, original
+task records and paid outputs stay exact. Unknown dispatched outcomes never
+silently replay after restart. The UI calls these source review operations,
+without pretending that they are kernel task instances.
+
 Owner authorization:2026-11-30, batch300. This design is registered before code.
 It implements W2 only; acceptance and publication remain separate decisions.
 

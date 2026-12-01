@@ -8,10 +8,12 @@ import { protectStructuredMatrix } from "@bidproposal/workbench/tender-structure
 import { pendingCheckpoint } from "@vxture/ruyin-core";
 import type { BidRuntime } from "./service";
 import { taskFailureKey } from "./execution-failure";
-import { taskTraceKey, taskStopKey, type TaskStopReason } from "./execution-trace";
+import { taskTraceKey, taskStopKey, safeExecutionTrace, type TaskStopReason } from "./execution-trace";
 import { versionConfiguration } from "./proposal-configuration";
 import { WorkbenchError, samePrincipal, type Principal } from "./identity";
 import { tenderTaskProgress } from "./tender-task-progress";
+import { VerificationRecovery, verificationRecoveryKey } from "./verification-recovery";
+import { TenderAutomaticReview } from "./tender-automatic-review";
 const PRODUCT = "bidproposal",
   AUTH = "runtime_auth_tender_execution";
 type Command = {
@@ -31,10 +33,14 @@ export class TenderWorkflows {
   private closed = false;
   readonly policy: string;
   private readonly versionOnlyPolicy: string;
+  readonly verificationRecovery: VerificationRecovery;
+  readonly automaticReview: TenderAutomaticReview;
   constructor(
     private service: BidRuntime,
     contract: unknown,
   ) {
+    this.verificationRecovery = new VerificationRecovery(service);
+    this.automaticReview = new TenderAutomaticReview(service);
     this.policy = createHash("sha256")
       .update(JSON.stringify({ contract, parser: "reader-v1", schema: 1 }))
       .digest("hex");
@@ -114,6 +120,9 @@ export class TenderWorkflows {
         job, await service.runtime.listTaskInstances(pid), service.tasks,
       )?.current,
       stopJob: (jobId: string) => this.stopForRetry(pid, jobId, "inactivity_timeout"),
+      recoverVerification: principal ? (job: Parameters<VerificationRecovery["recover"]>[1]) => this.verificationRecovery.recover(pid, job, principal) : undefined,
+      automaticReview: principal ? (plan: Parameters<TenderAutomaticReview["review"]>[1], objective: string, constraints: string[], id?: string) =>
+        this.automaticReview.review(pid,plan,objective,constraints,principal,id) : undefined,
       checkpoint: async (
         issue: { taskId: string; jobId: string },
         approve: boolean,
@@ -317,8 +326,10 @@ export class TenderWorkflows {
       const saved = this.document(pid, taskFailureKey(task.id));
       const trace = this.document(pid, taskTraceKey(task.id));
       const stop = this.document(pid, taskStopKey(task.id));
+      const recovery = this.document(pid, verificationRecoveryKey(task.id));
       return { ...task, ...(saved ? { executionFailure: JSON.parse(saved.markdown) } : {}),
-        ...(trace ? { executionTrace: JSON.parse(trace.markdown) } : {}), ...(stop ? { executionStop: JSON.parse(stop.markdown) } : {}) };
+        ...(trace ? { executionTrace: JSON.parse(trace.markdown) } : {}), ...(stop ? { executionStop: JSON.parse(stop.markdown) } : {}),
+        ...(recovery ? { verificationRecovery: (() => { const r = JSON.parse(recovery.markdown); return {state:r.state==='running' && !this.verificationRecovery.isActive(pid,task.id) ? 'interrupted' : r.state,attempts:r.attempts,code:r.code,updatedAt:r.updatedAt}; })() } : {}) };
     });
     const summarize = (job: (typeof jobs)[number] | undefined) => tenderTaskProgress(job, tasks, this.service.tasks);
     const relationship = value.run?.relationship;
@@ -335,6 +346,15 @@ export class TenderWorkflows {
     return {
       ...value,
       progress: {
+        autoReviewEnabled: true,
+        automatic: (value.run?.automaticReviews || []).filter((entry: {basisDigest:string})=>entry.basisDigest===value.run.basisDigest)
+          .map((entry: {id:string;operationId?:string;state:string;issueIds:string[]})=>{
+            const op = entry.operationId && this.automaticReview.read(pid,entry.operationId);
+            const trace = entry.operationId && this.document(pid,taskTraceKey(entry.operationId));
+            return {id:entry.id,operationId:entry.operationId,state:entry.state,issues:entry.issueIds.length,
+              phase:op && op.phase,active:!!entry.operationId && this.automaticReview.isActive(entry.operationId),
+              trace:trace ? safeExecutionTrace(JSON.parse(trace.markdown)) : undefined};
+          }),
         files: (value.run?.files || []).map((file: { id: string; readingId: string; analysisId: string; reviewId: string }) => {
           const reading = readings.find((item) => item.id === file.readingId);
           const analysis = jobs.filter((job) => job.steps.some((step) => step.taskId === "analyze_tender_batch") &&
@@ -489,6 +509,8 @@ export class TenderWorkflows {
   }
   close() {
     this.closed = true;
+    this.verificationRecovery.close();
+    this.automaticReview.close();
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();
   }

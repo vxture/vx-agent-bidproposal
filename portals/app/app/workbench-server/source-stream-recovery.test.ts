@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { syntheticRuntime, tenderAccess as access, tenderPrincipal as principal } from "../../test-support/tender-runtime";
 import { firstVersion, EMPTY_PROPOSAL } from "@bidproposal/shared/proposal-configuration";
-import { atlasFixtureSse } from "../../test-support/atlas-sse";
+import { atlasFixtureSse, atlasRequestInput } from "../../test-support/atlas-sse";
 import { AtlasTurnResolver } from "../capability/turn";
 import { resetS2STokenCache } from "../lib/s2s-token";
 import { toAuthUser } from "../auth/lib/claims";
@@ -43,8 +43,7 @@ test("server-owned source verification survives leaving the page; explicit socke
       assert.equal(req.url, "/v1/chat");
       const body = JSON.parse(Buffer.concat(chunks).toString());
       assert.equal(body.stream, true); assert.equal(body.timeoutMs, undefined);
-      const fact = body.messages[0].content.split("\n").find((line: string) => line.startsWith('{"kind":"text","text":'));
-      assert.ok(fact); const input = JSON.parse(JSON.parse(fact).text);
+      const input = atlasRequestInput(body);
       const verifier = body.tools?.some((tool: { name: string }) => tool.name === "report_verdict");
       res.setHeader("content-type", "text/event-stream");
       if (!verifier && input.candidates && input.batchId === "review-5" && !restored) {
