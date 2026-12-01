@@ -103,3 +103,8 @@ allowed. Existing explicit residual/retry controls own continuation. Completed
 task/output records are unchanged, and the original request correlation remains
 available for reconciliation. This policy belongs to the product host, not a
 change to the shared runtime/kernel recovery policy.
+
+Q4 transport closure: product stream consumption observes cancellation directly,
+checks it before accepting results and requests reader cleanup without waiting
+for an unbounded network cleanup promise. Local cancellation can finish while
+the upstream outcome remains unknown; it never proves provider-side cancellation.

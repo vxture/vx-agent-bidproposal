@@ -312,7 +312,7 @@ export async function fetchChatCompletion(
     ...await readAtlasStream(res, stream => {
       idle!.touch(); phase = "streaming";
       try { opts.observe?.({ phase, requestId, attempt, status, endpointCode, requestBytes, stream }); } catch { /* Observation never changes generation. */ }
-    }), id: requestId, latencyMs: Date.now() - started,
+    }, signal), id: requestId, latencyMs: Date.now() - started,
   } : await res.json() as ChatCompletionResponse;
   if (!isRecord(raw) || !isRecord(raw.message) || raw.message.role !== "assistant" ||
       typeof raw.message.content !== "string" ||

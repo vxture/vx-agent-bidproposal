@@ -29,10 +29,14 @@ export interface StreamResult {
 }
 
 /** Partial model text is private and never adopted before both terminal frames. */
-export async function readAtlasStream(res: Response, activity: (progress: StreamProgress) => void): Promise<StreamResult> {
+export async function readAtlasStream(res: Response, activity: (progress: StreamProgress) => void, signal?: AbortSignal): Promise<StreamResult> {
   if (!res.body || !res.headers.get("content-type")?.toLowerCase().startsWith("text/event-stream"))
     throw new AtlasStreamError("INVALID_STREAM");
   const reader = res.body.getReader(), decoder = new TextDecoder("utf-8", { fatal: true });
+  // Transport cancellation can have an unbounded cleanup promise. The caller
+  // must settle locally without claiming that the provider stopped remotely.
+  const cancel = () => { void reader.cancel(signal?.reason).catch(() => {}); };
+  signal?.addEventListener("abort", cancel, { once: true });
   let buffer = "", content = "", textBytes = 0, toolBytes = 0, chunks = 0, textChars = 0, reasoningChars = 0;
   let complete: Record<string, unknown> | undefined, ended = false;
   const tools: AtlasToolCall[] = [];
@@ -80,7 +84,9 @@ export async function readAtlasStream(res: Response, activity: (progress: Stream
   };
   try {
     while (!ended) {
+      signal?.throwIfAborted();
       const next = await reader.read();
+      signal?.throwIfAborted();
       buffer += decoder.decode(next.value, { stream: !next.done });
       let boundary: RegExpExecArray | null;
       while ((boundary = /\r?\n\r?\n/.exec(buffer))) {
@@ -92,6 +98,7 @@ export async function readAtlasStream(res: Response, activity: (progress: Stream
       if (Buffer.byteLength(buffer, "utf8") > MAX_FRAME) throw new AtlasStreamError("STREAM_RESULT_TOO_LARGE");
       if (next.done && !ended) throw new AtlasStreamError("INCOMPLETE_COMPLETION");
     }
+    signal?.throwIfAborted();
     const done = complete!;
     const usage = isRecord(done.usage) && ["promptTokens", "completionTokens", "totalTokens"].every(k => Number.isSafeInteger(done.usage && (done.usage as Record<string, unknown>)[k]) && Number((done.usage as Record<string, unknown>)[k]) >= 0)
       ? done.usage as unknown as StreamResult["usage"] : { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
@@ -104,5 +111,9 @@ export async function readAtlasStream(res: Response, activity: (progress: Stream
     if (error instanceof TypeError && (error as NodeJS.ErrnoException).code === "ERR_ENCODING_INVALID_ENCODED_DATA")
       throw new AtlasStreamError("INVALID_STREAM");
     throw error;
-  } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+    cancel();
+    reader.releaseLock();
+  }
 }
