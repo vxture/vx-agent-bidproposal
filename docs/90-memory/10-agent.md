@@ -1,6 +1,6 @@
 IMPLEMENTED/DRAFT PR84: https://github.com/vxture/vx-agent-bidproposal/pull/84 .
-494app/172model/7desktop local tests and types/static guards pass; one additional
-in-flight restart refusal case is included in final CI. Exact final
+Previous494app/final173model/7desktop local tests and types/static guards pass;
+12final focusedcases include in-flight restart refusal. Exact final
 CI/fivechecks/Sonar/realWriter must finish; initial timer-dependent A1 test driver
 failed on Linux and is now explicit/deterministic. Local compile passes but
 standalone symlinks are Windows EPERM; Linux CI build passed on initial head.

@@ -80,7 +80,7 @@ acceptance and publication approval; do not mutate the current live checkpoint.
 
 ## Local implementation evidence
 
-Full application suite:494 tests pass. Shared model suite:172 pass; desktop
+Previous full application suite:494 tests pass. Final shared model suite:173 pass; desktop
 adapter suite:7 pass. Workspace types and docs/data/placeholder/port/ruleset/SCA
 consistency guards pass. Latest affected review/queue/progress cases also pass.
 The application compiles and generates its static pages locally, but Windows
@@ -124,3 +124,13 @@ Groups render forms on first expansion, retain drafts on collapse and reveal
 six more items at a time. Review failures offer an explicit bounded source-review
 retry without replaying extraction; prior failure records remain. Obsolete doubts
 are reopened with history when a current-scope review raises them again.
+
+Final review adds an in-flight host-restart case (12 focused recovery/source
+operation tests pass). A closed host must not reopen storage and overwrite a
+new host's interrupted-attempt record when its old model reply arrives late.
+That guard is implemented for both verification recovery and source operations.
+Concurrent continuation does not dispatch another review. A verified other-lot
+disposition also marks a previously adopted row excluded, retaining its original
+content and evidence so historical fallback cannot return it to writing. The
+final173-model-test suite covers this boundary. Exact final CI/Writer and the
+owner's consolidated acceptance remain required before release approval.
