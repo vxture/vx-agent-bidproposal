@@ -1,5 +1,12 @@
 # 70-workplan - Build plan and batch tracker
 
+Current2026-12-01: v0.3.25 LIVEb1d52a7b with603 checks/tests and29 public
+checks. Owner exact Atlas record proves fifth request succeeded137.4s after
+the product90s abort; three same-task successes show repeated paid work.
+Batch330s28/design30 now correct the bound to240s and stop automatic replay
+after ambiguous Atlas timeout, keeping explicit recovery and prior results.
+Full existing authorization covers protected publication after exact gates.
+
 Current2026-12-01: v0.3.24 LIVE at5ed0c53f, PR76 merged; protected deployment
 46484670336,591 checks/tests plus actual Writer acceptance passed. See330s25-26
 and published release notes. New real fifth-batch evidence is CALL_TIMEOUT90.1s

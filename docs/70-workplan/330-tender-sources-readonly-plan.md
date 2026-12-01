@@ -626,3 +626,51 @@ saved job-step snapshot and is <=24,000 bytes before prompt/transport encoding;
 no complete analysis manifest is appended. First-four task/result identities
 remain unchanged. App types, docs/data guardrails and diff checks passed. This
 uses synthetic identity/inference and does not establish live model health.
+
+## 28. Confirmed successful upstream / premature client abort (2026-12-01)
+
+PR77 is now merged and v0.3.25 LIVE atb1d52a7b, protected run46500956491,
+deployment8176878720 succeeded04:05:52 Asia/Shanghai. Digest
+1216976ac55c998d808a3c275a1144e1da38d88091de06b8c0e4d9c0eab03f3a.
+Exact PR/main five checks/Sonar,603 tests, actual Writer and29 public checks
+passed. Release notes retain evidence and rollback; earlier pending statements
+above are historical.
+
+At09:34:37 the owner explicitly retried, creating new fifth task
+ti_10edc3bd372b464d8c5ceb3e3ac2fed8. At09:37:39 its last turn
+9fbd99be-e1c4-4a43-9848-6cf540dc48a2 exchanged the token and waited for
+headers;09:39:09 CALL_TIMEOUT after90.1s, driver idle/task suspended.
+Effectivechat/default, requirement_analysis,26435 serialized request bytes.
+Owner then provided the exact Atlas request a3c6e67d-cccb-4c1c-883a-cc013be16086:
+success at09:39:57, deepseek-v4-flash/deepseek,42046 total tokens,137437ms.
+The screenshot shows three same-task successes:137437/139700/174199ms,
+each input6355 tokens and output35691/33625/27184. Thus requests reached the
+model and succeeded after the product had abandoned its90s wait; auto retries
+created repeated upstream work. Do not keep diagnosing this as missing balance.
+
+Use bounded240s complete Atlas wait; retain10s identity exchange,10-minute
+inactivity and existing public proxy configuration. Ambiguous Atlas local
+timeout/abort becomes a terminal failure requiring explicit inspection/retry,
+not automatic transient replay. Identity timeout and explicit retryable503
+retain their existing retry behavior. No kernel/platform/model-configuration,
+source/adoption or batch-budget change. Do not assume output tokens equal
+visible output; no unsupported parameter for thinking or output cap is added.
+
+Acceptance: delayed success beyond the old90s bound must be accepted; response
+body remains bounded; a timeout through the actual Harness sends exactly one
+model request, offers explicit recovery and retains prior task/output identities;
+explicit503 still uses its bounded retry. Existing603+ checks and actual Writer
+must remain green before protected publication. Real fifth-task content quality
+and end-to-end business acceptance stay independent of synthetic transport tests.
+
+Local verification passed:26 focused checks, all workspace types and docs/data/
+placeholders/diff guards. An actual nonstreaming HTTP response delayed137437ms
+returned successfully after137513ms with exactly one request and the original
+10s identity/240s model signals. This is a real-duration local transport test,
+not a live DeepSeek-content acceptance claim. Body/header stall tests remain
+bounded. The actual Harness ambiguous-timeout path sends one fifth request,
+then explicit recovery completes12/12 and retains first-four task/output IDs;
+declared503 still gets its original three attempts. A first combined run exposed
+the old in-flight-guard test racing an immediate local503; a promise gate now
+holds that fixture until the guard assertion completes, without changing product
+behavior or removing assertions. Isolated and combined final runs pass.

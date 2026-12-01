@@ -23,7 +23,7 @@ export function safeTaskFailure(task: Pick<TaskInstanceRecord, "error" | "suspen
           : ["TOKEN_EXCHANGE_TIMEOUT", "TOKEN_EXCHANGE_ABORTED"].includes(code)
             ? "\u6362\u53d6 AI \u670d\u52a1\u4ee4\u724c\u8d85\u65f6\u6216\u8fde\u63a5\u4e2d\u65ad\uff0c\u672c\u6b21\u5c1a\u672a\u53d1\u9001\u6a21\u578b\u8bf7\u6c42"
           : ["CALL_TIMEOUT", "CALL_ABORTED"].includes(code)
-            ? "\u672c\u6279 AI \u8c03\u7528\u8d85\u65f6\u6216\u8fde\u63a5\u4e2d\u65ad\uff0c\u672a\u83b7\u5f97\u53ef\u91c7\u7eb3\u7ed3\u679c"
+            ? "\u672c\u6b21\u7b49\u5f85\u8d85\u65f6\u6216\u8fde\u63a5\u4e2d\u65ad\uff0c\u4e0a\u6e38\u7ed3\u679c\u5c1a\u4e0d\u786e\u5b9a\uff1b\u5df2\u505c\u6b62\u81ea\u52a8\u91cd\u53d1\uff0c\u8bf7\u6838\u5bf9\u8bf7\u6c42\u8bb0\u5f55\u540e\u660e\u786e\u91cd\u8bd5"
             : code === "RATE_LIMITED" ? "AI \u670d\u52a1\u9650\u6d41\uff0c\u8bf7\u7a0d\u540e\u660e\u786e\u91cd\u8bd5"
               : ["PROVIDER_UNAVAILABLE", "temporarily_unavailable", "MODEL_RUNTIME_STREAM_FAILED", "UPSTREAM_FRAME_UNPARSEABLE"].includes(code)
                 ? "AI \u8c03\u7528\u670d\u52a1\u4e0d\u53ef\u7528\u6216\u8fde\u63a5\u672a\u5b8c\u6210\uff0c\u672c\u6279\u5df2\u505c\u6b62"

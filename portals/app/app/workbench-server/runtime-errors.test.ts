@@ -49,15 +49,18 @@ test("direct server execution preserves parking for transient failures without r
     assert.equal(runtimeFailure(error), error);
 });
 
-test("actual transport timeouts retain UUID and identity-versus-Atlas classification through suspension", () => {
+test("only identity timeout retries; dispatched Atlas timeout retains UUID and requires explicit inspection", () => {
   const requestId = "12345678-1234-4234-8234-123456789abc";
   for (const phase of ["exchanging", "requesting", "receiving"] as const) {
     const error = new AtlasTransportError(requestId, phase), diagnostic = executionDiagnostic(error);
     assert.equal(diagnostic.plane, phase === "exchanging" ? "identity" : "atlas");
     assert.equal(diagnostic.code, phase === "exchanging" ? "TOKEN_EXCHANGE_TIMEOUT" : "CALL_TIMEOUT");
     assert.equal(diagnostic.requestId, requestId); assert.equal(diagnostic.status, undefined, "never invent a gateway HTTP response");
-    const suspended = runtimeFailure(error) as Error;
-    assert.ok(suspended instanceof TransientError); assert.ok(suspended.message.includes(requestId));
+    const result = runtimeFailure(error) as Error;
+    assert.equal(error.retryable, phase === "exchanging");
+    if (phase === "exchanging") {
+      assert.ok(result instanceof TransientError); assert.ok(result.message.includes(requestId));
+    } else assert.equal(result, error, "unknown upstream outcome must not trigger a new paid call");
   }
   assert.equal(executionDiagnostic(new AtlasTransportError(requestId, "exchanging", true)).code, "TOKEN_EXCHANGE_ABORTED");
   assert.equal(executionDiagnostic(new AtlasTransportError(requestId, "requesting", true)).code, "CALL_ABORTED");

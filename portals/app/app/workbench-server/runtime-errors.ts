@@ -27,7 +27,7 @@ export function executionDiagnostic(error: unknown) {
   };
 }
 
-/** Temporary transport/access failures park and retry; commercial denials do not. */
+/** Only known transient failures retry; ambiguous dispatched calls require inspection. */
 export function runtimeFailure(error: unknown): unknown {
   const temporary =
     (error instanceof AtlasTransportError && error.retryable) ||

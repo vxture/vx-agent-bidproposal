@@ -1,6 +1,6 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { AtlasError, AtlasTransportError, fetchChatCompletion, getAtlasClientConfig, type AtlasCallObservation } from "./atlas-client";
+import { AtlasError, AtlasTransportError, ATLAS_CALL_TIMEOUT_MS, fetchChatCompletion, getAtlasClientConfig, type AtlasCallObservation } from "./atlas-client";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { resetS2STokenCache } from "../lib/s2s-token";
@@ -233,7 +233,7 @@ for (const partialBody of [false, true]) test(`real HTTP ${partialBody ? "respon
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   const base = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
   const realTimeout = AbortSignal.timeout.bind(AbortSignal);
-  t.mock.method(AbortSignal, "timeout", (ms: number) => realTimeout(ms === 90000 ? 100 : ms));
+  t.mock.method(AbortSignal, "timeout", (ms: number) => realTimeout(ms === ATLAS_CALL_TIMEOUT_MS ? 100 : ms));
   process.env.OIDC_ISSUER = base; globalThis.fetch = realFetch;
   try {
     await assert.rejects(fetchChatCompletion({ baseUrl: base }, IDENTITY, MESSAGES, { taskId: TASK_ID, observe: event => events.push(event) }),
@@ -242,6 +242,36 @@ for (const partialBody of [false, true]) test(`real HTTP ${partialBody ? "respon
     assert.equal(mintCount, 1); assert.ok(receivedId);
     assert.deepEqual(events.map(event => event.phase), partialBody ? ["exchanging", "requesting", "receiving"] : ["exchanging", "requesting"]);
     if (partialBody) assert.equal(events.at(-1)!.status, 200);
+  } finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
+});
+
+test("a delayed nonstreaming success survives the former deadline within one complete-call budget", async (t) => {
+  const realDelay = process.env.BID_REAL_LATENCY_TEST === "1";
+  const events: AtlasCallObservation[] = [], timeouts: number[] = [];
+  let calls = 0;
+  const server = createServer(async (req, res) => {
+    for await (const _chunk of req) { /* Drain the actual request. */ }
+    res.setHeader("content-type", "application/json");
+    if (req.url === "/oidc/token") {
+      res.end(JSON.stringify({ access_token: jwtWith({ tenant_id: TENANT, workspace_id: "workspace-under-test" }), expires_in: 300 })); return;
+    }
+    calls++;
+    await new Promise(resolve => setTimeout(resolve, realDelay ? 137437 : 175));
+    res.end(JSON.stringify(OK_RESPONSE));
+  });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  const base = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
+  const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, "timeout", (ms: number) => {
+    timeouts.push(ms);
+    return realTimeout(realDelay || ms === 10000 ? ms : ms / 1000);
+  });
+  process.env.OIDC_ISSUER = base; globalThis.fetch = realFetch;
+  try {
+    const result = await fetchChatCompletion({ baseUrl: base }, IDENTITY, MESSAGES, { taskId: TASK_ID, observe: event => events.push(event) });
+    assert.equal(result.message.content, "hello"); assert.equal(calls, 1);
+    assert.deepEqual(timeouts, [10000, 240000], "identity keeps its short bound; one model request can finish past 90s");
+    assert.deepEqual(events.map(event => event.phase), ["exchanging", "requesting", "receiving"]);
   } finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
 });
 
