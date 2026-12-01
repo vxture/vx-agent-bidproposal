@@ -31,7 +31,7 @@ import { useRouter } from "next/navigation";
 import { TenderPage } from "./tender-page";
 import { PlanningPage } from "./planning-page";
 import { ProductionProgress } from "./production-progress";
-import { tenderPrimaryAction, canStartProduction, activeProductionAction } from "./tender-progress.mjs";
+import { tenderMessage, tenderPrimaryAction, canStartProduction, activeProductionAction } from "./tender-progress.mjs";
 
 const t = {
   save: "\u4fdd\u5b58",
@@ -94,7 +94,7 @@ function Job({ job, onReview }) {
         {job.steps?.filter((s) => s.state === "done").length || 0}/
         {job.steps?.length || 0}
       </span>
-      {job.error && <span role="alert">{job.error}</span>}
+      {job.error && <span role="alert">{tenderMessage(job.error)}</span>}
       {job.steps
         ?.filter((s) => s.taskInstanceId && s.waitingOn?.length)
         .map((s) => (

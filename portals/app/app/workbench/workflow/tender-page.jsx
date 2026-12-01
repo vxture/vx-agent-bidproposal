@@ -27,7 +27,7 @@ import {
 } from "../sources/source-reference";
 import { workflowContextFacts } from "./context-facts.mjs";
 import { TenderProgress } from "./tender-progress.jsx";
-import { extractionFlags, tenderMessage, tenderPrimaryAction, tenderRequests, canStartProduction, activeProductionAction, tenderProgress } from "./tender-progress.mjs";
+import { extractionFlags, tenderMessage, tenderSourceExplanation, tenderPrimaryAction, tenderRequests, canStartProduction, activeProductionAction, tenderProgress } from "./tender-progress.mjs";
 
 const words = {
   start: "\u5f00\u59cb\u81ea\u52a8\u5904\u7406",
@@ -145,6 +145,7 @@ function RequestCard({ issue, session }) {
   useEffect(() => {
     if (!issue.choices.includes(choice)) setChoice(issue.choices[0] || "");
   }, [issue.choices, choice]);
+  const explanation = issue.type === "failure" ? { text: tenderMessage(issue.detail) } : tenderSourceExplanation(issue.detail);
   if (issue.jobId && ["failure", "timeout"].includes(issue.type) && issue.choices.includes("retry-job")) {
     const stopping = issue.type === "timeout" && tenderProgress(session.tender)?.stateKey === "stopping";
     return <Card className="jadera-tender-request" data-issue={issue.id}>
@@ -160,7 +161,8 @@ function RequestCard({ issue, session }) {
         <Icon name="chat-circle-dots" size="sm" />
         <strong>{issue.title}</strong>
       </div>
-      <p>{issue.type === "failure" ? tenderMessage(issue.detail) : issue.detail}</p>
+      <p>{explanation.text}</p>
+      {explanation.original ? <details><summary>{"\u67e5\u770b\u539f\u59cb\u8bf4\u660e"}</summary><p>{explanation.original}</p></details> : null}
       {issue.type === "timeout" ? <p>{"\u4e0a\u4e00\u6279\u8bf7\u6c42\u5b89\u5168\u6536\u5c3e\u540e\u624d\u80fd\u91cd\u8bd5\u3002\u4ec5\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21\uff0c\u53ef\u80fd\u4ea7\u751f\u6a21\u578b\u7528\u91cf"}</p> : null}
       {issue.type === "extraction" ? (
         <div className="jadera-tender-extraction-detail">

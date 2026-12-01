@@ -20,6 +20,7 @@ import {createProposal,proposalDraft,projectConfiguration,saveProjectConfigurati
 import {sourcePreview} from "./source-preview";
 import { proposalOverview } from "./proposal-overview";
 import { WorkbenchError, type WorkbenchAccess } from "./identity";
+import { presentTaskFailure, taskFailureKey } from "./execution-failure";
 
 // --- Explicit request and response boundary -------------------------------
 type Body = Record<string, unknown>;
@@ -919,7 +920,10 @@ async function tasksRequest(context: ProjectRequest): Promise<Response> {
   const { service, access, pid, rest, request, method, host } = context;
   if (rest[0] === "tasks") {
     if (method === "GET") {
-      const tasks = await service.runtime.listTaskInstances(pid);
+      const tasks = (await service.runtime.listTaskInstances(pid)).map(task => {
+        const saved = service.documents.get(pid, "bidproposal", taskFailureKey(task.id));
+        return presentTaskFailure(task, saved ? JSON.parse(saved.markdown) : undefined);
+      });
       if (rest[1]) {
         const task = tasks.find((t) => t.id === rest[1]);
         if (!task) return missing();

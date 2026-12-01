@@ -1,5 +1,13 @@
 # 70-workplan - Build plan and batch tracker
 
+Current2026-12-01: v0.3.26 LIVEdb56ca53, protected46564611523,616tests/Writer/
+public checks passed. Earlier unreleased statements below are historical.
+Batch330s31 registers stream-loss classification, Chinese failure presentation
+and server-owned execution/navigation acceptance. Owner explicitly requests
+finish checks and HOLD publication while the real task runs. Latest screenshot
+shows source verification13/17 completed, batch14 receiving real reasoning.
+Do not restart production or cut a release tag for this repair yet.
+
 Owner superseded the240s proposal before release. PR78 merged but was NOT
 published; v0.3.25 remains live. Batch330s29 registers actual Atlas SSE contract,
 no total deadline while real output continues,120s real-data inactivity,

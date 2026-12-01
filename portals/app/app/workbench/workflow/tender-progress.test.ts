@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { tenderMessage, tenderProgress, tenderPrimaryAction, tenderRequests, canStartProduction } from "./tender-progress.mjs";
+import { tenderMessage, tenderSourceExplanation, tenderProgress, tenderPrimaryAction, tenderRequests, canStartProduction } from "./tender-progress.mjs";
 import { ProductionProgressContent } from "./production-progress.jsx";
 import { TenderProgress } from "./tender-progress.jsx";
 
@@ -12,6 +12,16 @@ function fixture() {
     progress: { files: [{ fileId: "main", reading: { state: "completed", units: 89 }, analysis: { state: "running", completed: 2, total: 12 } }] },
   };
 }
+
+test("old source explanations retain exact evidence and distinguish bookmark doubts from transport failure", () => {
+  const original = "The table of contents contains '\u9519\u8bef\uff01\u672a\u5b9a\u4e49\u4e66\u7b7e\u3002' for the small/micro enterprise declaration; cross-reference/page numbering may be unreliable.";
+  const shown = tenderSourceExplanation(original);
+  assert.equal(shown.original, original); assert.match(shown.text, /\u76ee\u5f55.*\u5b9e\u9645\u9875\u7801/);
+  assert.doesNotMatch(shown.text, /\u5e9f\u6807|\u91cd\u8bd5|\u5df2\u786e\u8ba4/);
+  assert.deepEqual(tenderSourceExplanation("\u8bf7\u6838\u5bf9\u539f\u6587"), { text: "\u8bf7\u6838\u5bf9\u539f\u6587" });
+  assert.match(tenderSourceExplanation("Other historical English explanation needs review").text, /\u5386\u53f2\u8bf4\u660e/);
+  assert.match(tenderMessage("terminated"), /\u8fde\u63a5\u4e2d\u65ad.*\u4fdd\u7559/);
+});
 test("progress uses actual bounded job counts and never presents a stage number as an overall percentage", () => {
   const data = fixture(), p = tenderProgress(data)!;
   assert.equal(p.meter.completed, 2); assert.equal(p.meter.total, 12);

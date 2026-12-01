@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { safeTaskFailure } from "./execution-failure";
+import { safeTaskFailure, presentTaskFailure } from "./execution-failure";
 import { tenderTaskProgress, type TaskActivity } from "./tender-task-progress";
 import type { BackgroundJob } from "@vxture/ruyin-node-runtime";
 
@@ -31,6 +31,18 @@ test("legacy tasks expose only a safe typed marker and never raw errors", () => 
     assert.equal(safeTaskFailure({}, record), undefined);
   const invalid = safeTaskFailure({}, { plane: "runtime", code: "CALL_TIMEOUT", status: 999, requestId: "private-token" })!;
   assert.equal(invalid.status, undefined); assert.equal(invalid.requestId, undefined);
+});
+
+test("historical terminated has a Chinese presentation without rewriting history or inventing an Atlas cause", () => {
+  const task = { error: "terminated", suspendedReason: undefined };
+  const saved = JSON.stringify(task);
+  const failure = safeTaskFailure(task, { plane: "runtime", code: "UNCLASSIFIED" })!;
+  assert.equal(failure.plane, "runtime"); assert.equal(failure.code, "RESPONSE_INTERRUPTED");
+  assert.match(failure.message, /\u8fde\u63a5\u4e2d\u65ad/);
+  const shown = presentTaskFailure(task);
+  assert.equal(shown.error, failure.message); assert.equal(JSON.stringify(task), saved);
+  assert.doesNotMatch(presentTaskFailure({ error: "unknown https://private.example/token" }).error!, /private|token/);
+  assert.equal(safeTaskFailure({ error: "not terminated but a different error" }), undefined);
 });
 
 test("cancelled fifth task retains its actual recorded cause without exposing raw task fields", () => {

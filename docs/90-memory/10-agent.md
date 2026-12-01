@@ -1,5 +1,29 @@
 # Agent entry point
 
+Current2026-12-01: v0.3.26 LIVEdb56ca53; protected46564611523/deployment8184873030,
+digest23dcbbf0532f74bb53ed5f9da8966ec04f58c91b805bd8dae0362b17ca03fb5c;
+exact-main fivechecks/Sonar/616tests/Writer/29publicchecks passed. Earlier
+unreleased statements below are historical. Real extraction advanced past5/6
+and finished12 batches; source verification17batches later stopped. Old failed
+verify task shows `terminated`; do not confuse it with the latest stop. Owner
+manually resumed: batch6 ti_1d96f8fc26494377b71601dc6b461874, request09e3dc81-e281-41fb-a72d-9ebf7eff394e
+receiving realoutput11:49:04. Owner navigated to home to inspect cards. Design30
+and batch330s31 register disconnect classification, safe Chinese explanations,
+source-verification recovery and no-page-polling/navigation audit beforecode.
+Branchcodex/atlas-stream-disconnect-recovery from exactorigin/maindb56ca53.
+Owner now explicitly says finishchecks and HOLD publication: real task still
+running. Latest screenshots show sourceverification13/17done, batch14 receiving
+realoutput12:04:38. No deploy/restart/tag for this repair until later instruction.
+Full repair/testing authorization continues. No agents,
+newworktree, platform/config/credentials/original/adoption changes.
+Local621 distincttests/types/sevenstaticguards pass. Real HTTP socketclose
+regressions failold/passfix; noUIpolling fixture completes12 extraction/first4
+reviews, fails5th once on confirmedpartialstream loss, explicitretry completes
+samejob with priorIDs/bytesunchanged. Chinese taskprojection retains history;
+future explanatoryfields Chinese; knownlegacybookmark neutralgloss with exact
+original retained. CI/Sonar/Writer pending. Owner latestbatch14 is independently
+verifying, requeste1cf05bd-a3a4-4d1b-a4f7-193ee8d081a6, realreasoning12:06:32.
+
 PR79 merged7e631384 after exact checks/Sonar/615tests/Writer. NOv0.3.26 tag.
 Main46562183504 initial existingF3 stale-revision failure; rerun615 passed then
 actualWriter failed output waiting withcompletedrender. Investigating readiness

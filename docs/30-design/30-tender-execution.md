@@ -468,3 +468,27 @@ Whole-production progress uses the same safe counts for planning, evidence,
 writing and review. Its inactivity signature must explicitly select stable
 task state/count/time, not serialize an elapsed-duration trace. Analysis keeps
 its existing dedicated activity card to avoid duplicate counters on one page.
+
+## Stream interruption and page-independent execution (2026-12-01)
+
+v0.3.26 is live at db56ca53 with protected deployment46564611523. Owner evidence
+proves extraction advanced past batches5/6 and reached source verification.
+An earlier verification task failed with raw `terminated`. The latest supplied
+record is a manually resumed batch6, ti_1d96f8fc26494377b71601dc6b461874,
+request09e3dc81-e281-41fb-a72d-9ebf7eff394e, receiving real reasoning at11:49:04.
+The owner navigated to the home cards between operations. This does not prove
+navigation caused failure or that the resumed task finished.
+
+Investigate route unmount and home progress separately from server execution.
+Read polling may stop on navigation, but jobs and model streams must continue
+without an execution page. Test through the real server driver, including no
+browser polling. A native fetch/socket failure must retain safe Atlas-plane
+correlation and a Chinese explanation. Never adopt a partial stream or
+automatically replay an ambiguous dispatched request. Explicit retry must keep
+all extraction results and earlier completed source-verification steps.
+
+Keep source quotations and historical records exact. Future AI explanatory
+fields use Simplified Chinese while IDs, enums, JSON keys and source quotations
+remain unchanged. Present legacy exact `terminated` as an interrupted response,
+without claiming a particular network cause. Raw provider errors stay private.
+Original-document doubts remain human requests, separate from transport faults.

@@ -84,6 +84,29 @@ test("explicit cancellation closes the real stream without accepting partial out
   await disconnected; assert.equal(calls.length, 1);
 });
 
+for (const partial of [false, true]) test(`a real socket close ${partial ? "after output" : "before headers"} retains correlation without replay`, async () => {
+  const events: AtlasCallObservation[] = [];
+  respond = async res => {
+    if (partial) {
+      res.setHeader("content-type", "text/event-stream"); res.flushHeaders();
+      res.write(sse({ type: "reasoning", delta: "private partial reasoning" }));
+    }
+    await new Promise(resolve => setTimeout(resolve, 35));
+    res.destroy();
+  };
+  await assert.rejects(fetchChatCompletion({ baseUrl: base }, identity, messages, { taskId: "disconnect", stream: true, observe: event => events.push(event) }),
+    (error: unknown) => {
+      assert.ok(error instanceof AtlasTransportError);
+      assert.equal(error.code, "CALL_CONNECTION_LOST"); assert.equal(error.retryable, false);
+      assert.equal(error.requestId, calls[0]!.requestId);
+      assert.equal(error.phase, partial ? "streaming" : "requesting");
+      assert.doesNotMatch(error.message, /private|socket|UND_ERR|terminated/);
+      return true;
+    });
+  assert.equal(calls.length, 1);
+  assert.equal(events.some(event => event.stream), partial);
+});
+
 test("split UTF-8 frames keep body text, tool calls and opaque reasoning separate", async () => {
   const reasoning = { text: "private chain", vendor: { signature: "opaque", nested: [1, "keep"] } };
   const call = { id: "tool-1", name: "read_file", arguments: { path: "fixture" } };

@@ -62,6 +62,9 @@ test("only identity timeout retries; dispatched Atlas timeout retains UUID and r
       assert.ok(result instanceof TransientError); assert.ok(result.message.includes(requestId));
     } else assert.equal(result, error, "unknown upstream outcome must not trigger a new paid call");
   }
-  assert.equal(executionDiagnostic(new AtlasTransportError(requestId, "exchanging", true)).code, "TOKEN_EXCHANGE_ABORTED");
-  assert.equal(executionDiagnostic(new AtlasTransportError(requestId, "requesting", true)).code, "CALL_ABORTED");
+  assert.equal(executionDiagnostic(new AtlasTransportError(requestId, "exchanging", "aborted")).code, "TOKEN_EXCHANGE_ABORTED");
+  assert.equal(executionDiagnostic(new AtlasTransportError(requestId, "requesting", "aborted")).code, "CALL_ABORTED");
+  const disconnected = new AtlasTransportError(requestId, "streaming", "disconnected");
+  assert.deepEqual(executionDiagnostic(disconnected), { plane: "atlas", code: "CALL_CONNECTION_LOST", requestId });
+  assert.equal(runtimeFailure(disconnected), disconnected, "an ambiguous disconnect never automatically replays paid work");
 });

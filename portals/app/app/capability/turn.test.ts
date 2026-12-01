@@ -51,6 +51,8 @@ test("composeMessages: facts become bidproposal's own phrasing; context is quote
   // The objective and constraints are there, in bidproposal's voice.
   assert.match(system, /任务目标：根据招标文件生成技术方案/);
   assert.match(system, /不得虚构企业能力/);
+  assert.match(system, /\u7591\u70b9\u8bf4\u660e.*\u7b80\u4f53\u4e2d\u6587/);
+  assert.match(system, /JSON.*\u5f15\u6587\u539f\u6837/);
   // The tool offer is described, so the model can ASK for it.
   assert.match(system, /read_file：读取授权目录里的文件/);
   // The context item is framed as material with its origin - and the prompt-

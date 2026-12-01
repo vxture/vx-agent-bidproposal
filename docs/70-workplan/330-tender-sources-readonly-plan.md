@@ -742,3 +742,54 @@ Deterministic regression passed corrected ordering in10.1s and rejected the
 unchanged old source in10.0s (staleRead true, expected false); corrected source
 was restored in finally. App types/docs/diff passed. Actual Linux Writer and
 the full exact-head/main checks remain mandatory for publication.
+
+## 31. Verification stream interruption and navigation audit
+
+Registered before implementation on2026-12-01. v0.3.26 is LIVE atdb56ca53,
+protected run46564611523/deployment8184873030, image digest
+23dcbbf0532f74bb53ed5f9da8966ec04f58c91b805bd8dae0362b17ca03fb5c.
+Exact-main five checks/Sonar,616 tests, real Linux Writer and29 public checks
+passed. These supersede earlier unreleased checkpoints; authenticated business
+quality remains separate.
+
+Owner reports source verification stopped. Screenshot has an older failed task
+with `terminated` and a replacement then running. New manual continuation shows
+batch6/taskti_1d96f8fc26494377b71601dc6b461874 receiving real output, request
+09e3dc81-e281-41fb-a72d-9ebf7eff394e. Owner left execution for home-card progress.
+Audit navigation/server job ownership and home projection; do not infer the
+latest failure cause from an older row. Classify actual fetch disconnects with
+safe correlation, Chinese failure presentation and no implicit paid replay.
+Test abrupt real HTTP stream loss, no-page-polling execution and explicit source
+verification recovery preserving prior extraction/review outputs. Keep original
+issues and historical evidence; future model explanations use Chinese without
+changing quotations/IDs. Standing repair/testing/protected-publication authority
+applies. No platform/config/credentials/material/adoption changes.
+
+Owner subsequently explicitly requests complete checks and retain this repair
+UNPUBLISHED while the real run continues. No production restart or release tag.
+New screenshots show13/17 source-review batches completed and batch14 receiving
+reasoning at12:04:38; an earlier no-record snapshot then updated to actual
+execution. This is evidence of resumed progress, not final business acceptance.
+
+Local result:621 distinct tests passed (468app+146models+7desktop), all workspace
+types and seven static guardrails/diff checks passed. Native local HTTP socket
+loss before headers/after output failed against old code and passes the typed
+Atlas correlation repair. No total deadline/model route/config change. Actual
+Harness+HTTP test runs without any execution-page poll:12 extraction batches and
+first4 source reviews finish; home overview reads show running; confirmed partial
+stream receipt then socket destruction fails once without saving partial output.
+Explicit retry finishes the same review job, preserving all extraction task IDs
+and saved bytes plus the first4 review IDs/bytes. Task API Chinese projection
+does not rewrite persisted history. Scheduler cadence is accelerated only in
+the isolated fixture. Initial fixture bounds/buffer-delivery assumptions were
+corrected; they are not evidence of a production scheduler fault.
+
+Future AI explanatory fields request Chinese while quotes/JSON/IDs remain exact.
+The known legacy bookmark issue has a neutral Chinese presentation with its
+exact original retained, never automatically acknowledged or dismissed. Other
+legacy English explanations remain available with an explicit language notice.
+Real source-verification batch14 is now in independent source_scope_review,
+requeste1cf05bd-a3a4-4d1b-a4f7-193ee8d081a6, HTTP200, real reasoning14,431chars
+at12:06:32 (owner-supplied). Browser control remains unavailable in this chat.
+Actual latest-stop cause/final business quality are not established. CI/Sonar/
+real Linux Writer remain required; hold deployment as explicitly requested.
