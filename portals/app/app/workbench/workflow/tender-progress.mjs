@@ -68,13 +68,13 @@ export function activeProductionAction(session) {
 export function tenderPrimaryAction(data) {
   const run = data?.run, progress = tenderProgress(data);
   if (!run || ["completed", "cancelled"].includes(run.state)) return { action: "start", label: "\u4ea4\u7ed9\u5c0f\u745c\u81ea\u52a8\u5904\u7406" };
-  if (progress?.missingMain) return { action:'resume',label:'\u6062\u590d\u4e3b\u6587\u4ef6\u5e76\u7ee7\u7eed' };
   if (progress?.timeout) return { action: "inspect", label: "\u67e5\u770b\u8d85\u65f6\u4efb\u52a1" };
   const issues = tenderRequests(data);
   const failure = issues.find((issue) => issue.type === "failure" && issue.jobId && issue.choices?.includes("retry-job"));
   const current = progress?.current;
   if (failure && !["running", "queued"].includes(current?.driver)) return { action: "recover", label: "\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21", issueId: failure.id };
   if (failure || ["suspended", "failed", "cancelled"].includes(current?.taskState)) return { action: "inspect", label: "\u67e5\u770b\u6545\u969c\u4efb\u52a1" };
+  if (progress?.missingMain) return { action:'resume',label:'\u6062\u590d\u4e3b\u6587\u4ef6\u5e76\u7ee7\u7eed' };
   if (run.state === "running") return { action: "pause", label: "\u6682\u505c" };
   if (run.state !== "paused" && issues.length) return { action: "inspect", label: "\u5904\u7406\u5f85\u529e" };
   return { action: "resume", label: "\u7ee7\u7eed\u81ea\u52a8\u5904\u7406" };

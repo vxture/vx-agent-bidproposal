@@ -1,5 +1,13 @@
 # Agent entry point
 
+Currentphase5candidate2026-12-01: code39a0e95f passed Sonar after the initial
+13fd09ab null-page/complexity findings were repaired; remaining exactchecks
+stillrunning. Latest small safetyfix keeps excludedmain's paidfailedjobs in
+ownership/recovery checks: genericresume cannot hide failures/replay paidcalls;
+explicitretry restoresmatchingmain then retries onlyunfinishedtask. Model156
+andUI13 focused cases pass; finalCIrequired. Live13/17/0screenshots are owner
+evidence only; no browser/SSH access, no live recovery. PR81 draft/HOLD remains.
+
 Activephase5repair2026-12-01 extends draftPR81 on samecheckout/branch. Owner
 authorizes handling stalledphase5/262requests. Latest screenshot after typing
 onlycontinueexecution shows main tender EXCLUDED and0/0. Exact live cause

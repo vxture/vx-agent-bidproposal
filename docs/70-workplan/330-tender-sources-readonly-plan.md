@@ -891,3 +891,11 @@ initialize the page explicitly and precompute deterministic page IDs through
 independent hashes. Model155 cases pass, including unchanged deterministic
 page identities/budgets. Do not override the failed gate; exact updated head
 must pass normal CI/Sonar/Writer before this is a release candidate.
+
+Sonar39a0e95f passes. Final safety audit retains an excluded main's task jobs
+in ownership checks, so ordinary continuation cannot hide a failed paid call.
+Explicit failed-batch retry may restore the unchanged main and reuse completed
+steps; it never turns generic resume into paid retry. Model156 andUI13 focused
+cases pass, including this exclusion/failure combination. Final-head full gates
+and real Writer remain required. Publication hold and live-access limitations
+remain unchanged; no actual source doubts or production records were modified.

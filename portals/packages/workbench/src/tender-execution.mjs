@@ -369,7 +369,7 @@ export class TenderExecution {
   jobIds() {
     return new Set(
       [
-        ...this.value.files.filter((file) => !file.excluded && file.role !== "reference").flatMap((f) => [f.analysisId, f.reviewId]),
+        ...this.value.files.filter((file) => file.role === 'tender' || !file.excluded && file.role !== "reference").flatMap((f) => [f.analysisId, f.reviewId]),
         ...relationshipJobIds(this.value.relationship),
       ].filter(Boolean),
     );
@@ -1077,6 +1077,7 @@ export class TenderExecution {
       file.state = "analyzing";
     }
     if (input.choice === "retry-job") {
+      await this.restoreMainBasis(actor);
       checked(
         await this.bridge.request("POST", "/jobs/" + issue.jobId + "/control", { action: "retry" }),
       );

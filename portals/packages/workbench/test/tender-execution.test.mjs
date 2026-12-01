@@ -131,6 +131,19 @@ test('ordinary resume never bounces a settled failed batch into running or clear
   await assert.rejects(f.create().command({requestId:id(),revision:state.revision,action:'resume'},actor),/\u91cd\u8bd5/);
   assert.equal(f.docs.get(TENDER_EXECUTION).markdown,before);assert.deepEqual(f.controls,controls);
 });
+
+test('excluding a main source cannot hide a failed paid task from explicit recovery checks',async()=>{
+  const f=await stalledFixture();f.job.state='error';f.activity.taskState='failed';f.activity.driver='idle';
+  const saved=f.docs.get(TENDER_EXECUTION),run=JSON.parse(saved.markdown);run.files[0].excluded=true;run.files[0].state='excluded';
+  f.docs.set(TENDER_EXECUTION,{...saved,revision:saved.revision+1,markdown:JSON.stringify(run)});
+  let state=await f.create().view();
+  await assert.rejects(f.create().command({requestId:id(),revision:state.revision,action:'resume'},actor),{code:'TENDER_RECOVERY_REQUIRED'});
+  assert.deepEqual(f.controls,[]);assert.ok(JSON.parse(f.docs.get(TENDER_EXECUTION).markdown).files[0].excluded);
+  const issue=state.run.issues.find(issue=>issue.type==='failure'&&issue.state==='open');assert.ok(issue);
+  await f.create().decide({requestId:id(),revision:state.revision,issueId:issue.id,choice:'retry-job',note:'Explicit retry and restore the same main source'},actor);
+  state=await f.create().view();assert.ok(!state.run.files[0].excluded);assert.deepEqual(f.controls,['retry']);
+  assert.equal(f.job.steps.filter(step=>step.state==='done').length,4);
+});
 test('one explicit failed-batch retry clears duplicate incidents and continues a user-paused goal without replaying four results',async()=>{
   const f=await stalledFixture();f.activity.taskState='suspended';f.activity.driver='idle';
   let state=await drive(f,1);f.job.state='error';f.activity.taskState='cancelled';
