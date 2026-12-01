@@ -138,7 +138,8 @@ for (const mode of ["suspended", "timeout", "ambiguous"]) test(`four completed b
     const busyRetry = await runtime.run(access, () => runtime.tender.transport(pid, principal)("POST", "/jobs/" + busyJob.id + "/control", { action: "retry" }));
     assert.equal(busyRetry.status, 409, "retry must not interrupt or duplicate an in-flight provider call");
     releaseFifth();
-    await drive((value) => value.progress.files[0]?.analysis?.current?.taskState === (mode === "ambiguous" ? "failed" : "suspended"));
+    await drive((value) => value.progress.files[0]?.analysis?.current?.taskState === (mode === "ambiguous" ? "failed" : "suspended") &&
+      (mode !== "ambiguous" || value.progress.files[0]?.analysis?.state === "error"));
     const original = runtime.jobs.list(pid, "bidproposal")[0]!;
     assert.equal(original.steps.length, 12); assert.equal(original.steps.filter((step) => step.state === "done").length, 4);
     assert.equal(failures, mode === "ambiguous" ? 1 : 3, "unknown remote outcome never silently resubmits; declared 503 still retries");

@@ -674,3 +674,8 @@ declared503 still gets its original three attempts. A first combined run exposed
 the old in-flight-guard test racing an immediate local503; a promise gate now
 holds that fixture until the guard assertion completes, without changing product
 behavior or removing assertions. Isolated and combined final runs pass.
+
+First CI run correctly blocked publication: the new ambiguous-timeout test read
+task failed before the independent background-job tick had persisted job error.
+Wait for both real states before asserting recovery readiness; retain the error
+assertion and all request-count checks. No product code or release gate weakened.
