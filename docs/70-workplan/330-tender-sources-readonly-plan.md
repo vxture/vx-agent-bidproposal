@@ -899,3 +899,13 @@ steps; it never turns generic resume into paid retry. Model156 andUI13 focused
 cases pass, including this exclusion/failure combination. Final-head full gates
 and real Writer remain required. Publication hold and live-access limitations
 remain unchanged; no actual source doubts or production records were modified.
+
+Owner now explicitly approves publication and continued real-project recovery,
+revoking the hold. Exactcode2349e74b passed all five checks/Sonar at46593511686,
+636tests (473app+156models+7desktop), real read-only original conversion and
+actual Linux Writer Word/PDF production/download checks. Releasev0.3.27 through
+exact-main checks, protected tag deploy and final-image Writer; keep rollback
+and the existing reviewer gate. No source replacement/adoption/config/credential
+or DDL changes. Live recovery must use normal authenticated continuation and
+only the matching immutable main file; unresolved source decisions stay open.
+Browser control remains unavailable, so no live restoration is claimed yet.

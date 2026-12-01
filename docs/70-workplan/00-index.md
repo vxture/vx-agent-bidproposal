@@ -1,5 +1,12 @@
 # 70-workplan - Build plan and batch tracker
 
+Owner2026-12-01 explicitly approves PR81 publication and actualproject recovery,
+revoking the earlier hold. Exactcode2349e74b passes636tests, fivechecks/Sonar
+and realoriginal/Writer Word/PDF acceptance (CI46593511686). Releasev0.3.27 after
+exactmain gates and existingproductionapproval. No source/config/DDL changes.
+Real excluded-main restoration and business acceptance remain unverified while
+normal authenticated browser control is unavailable. Batch330s32 has scope.
+
 Held candidate2026-12-01: draftPR81 code26b19d38,622tests/types/frozeninstall,
 exact CI46575847819 five checks/Sonar and real original-preview/Writer Word/PDF
 acceptance passed. Security patchcross-spawn7.1.0 included. Final documentation

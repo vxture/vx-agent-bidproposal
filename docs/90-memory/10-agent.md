@@ -1,5 +1,17 @@
 # Agent entry point
 
+RELEASEAUTHORIZED2026-12-01: owner explicitly approves publishing PR81 and
+continuing real-project recovery. This revokes the earlier publication hold.
+Finalcode2349e74b5fbdf0a02cca491607db2b9dff48efcf passed exactCI46593511686:
+636tests(473app+156models+7desktop), allfivechecks/Sonar and actual original
+conversion/LinuxWriter Word/PDF downloads. Tagv0.3.27 onlyafter exactmain gates;
+keep requiredproductionreviewer andimageWriter checks. No sourcereplacement,
+adoptionchange,credential/config/DDL changes. Restore onlymatchingmainID/hash
+through normal authenticated continuation; keep allpriorresults and source
+doubts/history. CUAstillunavailable/SSHtimeout: actualexcludedmain not restored
+yet, no real262issue decisionperformed. Do notclaim realacceptance from public
+health. Release notes must record actual main/tag/deploy/digest/public evidence.
+
 Currentphase5candidate2026-12-01: code39a0e95f passed Sonar after the initial
 13fd09ab null-page/complexity findings were repaired; remaining exactchecks
 stillrunning. Latest small safetyfix keeps excludedmain's paidfailedjobs in
