@@ -11,6 +11,10 @@ let app: Awaited<ReturnType<typeof browserApp>>, context: BrowserContext, page: 
 const text = "Monitor for 24 hours";
 const sha = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 const path = (stage = "analysis") => app.origin + `/projects/${pid}/versions/${pid}/${stage}`;
+async function stageReady() {
+  await expect(page.locator(".jadera-writing-stage-content")).toBeVisible();
+  await expect(page.getByText(/\u6b63\u5728\u8bfb\u53d6\u672c\u7248\u5185\u5bb9/)).toHaveCount(0);
+}
 async function api(resource: string, body?: unknown) {
   const response = await context.request.fetch(app.origin + "/api/workbench/" + resource, { method: body ? "POST" : "GET", ...(body ? { data: body, headers: { origin: app.origin } } : {}) });
   expect(response.ok(), await response.text()).toBeTruthy(); return response.json();
@@ -84,12 +88,13 @@ test.describe.serial("Q3 actual application and delivery", () => {
     const assistant = page.getByRole("complementary", { name: "AI \u52a9\u624b", exact: true });
     await expect(assistant).toBeVisible();
     for (const stage of ["requirements", "planning", "chapters", "review", "export", "analysis"]) {
-      await page.goto(path(stage)); await expect(page.locator("[data-production-progress]").first()).toContainText("\u5df2\u6682\u505c");
+      await page.goto(path(stage)); await expect(page.locator("[data-production-progress]").first()).toContainText("\u5df2\u6682\u505c"); await stageReady();
       expect((await production()).run.id).toBe(before.run.id);
       await expect(assistant).toBeVisible();
     }
     await page.getByRole("button", { name: "\u5173\u95ed AI \u9762\u677f", exact: true }).click();
-    await page.goto(path("requirements")); await expect(page.getByRole("complementary", { name: "AI \u52a9\u624b", exact: true })).toHaveCount(0);
+    await page.goto(path("requirements")); await expect(page.locator("[data-production-progress]").first()).toContainText("\u5df2\u6682\u505c"); await stageReady();
+    await expect(page.getByRole("complementary", { name: "AI \u52a9\u624b", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "AI \u52a9\u624b", exact: true }).click();
     await page.setViewportSize({ width: 614, height: 881 });
     await expect(page.getByRole("dialog", { name: "AI \u52a9\u624b", exact: true })).toBeVisible();
@@ -136,7 +141,8 @@ test.describe.serial("Q3 actual application and delivery", () => {
       const file = await download; expect(await file.failure()).toBeNull(); expect(file.suggestedFilename().endsWith("." + format.toLowerCase())).toBe(true); await file.saveAs(join(app.out, "browser-proposal." + format.toLowerCase()));
     }
     for (const stage of ["analysis", "requirements", "planning", "chapters", "review", "export"]) {
-      await page.goto(path(stage)); await expect(page.locator("[data-production-progress]").first()).toContainText("\u6210\u679c\u5df2\u751f\u6210");
+      await page.goto(path(stage)); await expect(page.locator("[data-production-progress]").first()).toContainText("\u6210\u679c\u5df2\u751f\u6210"); await stageReady();
+      if (stage === "export") await expect(page.locator('.jadera-pdf-page[data-page="1"] .jadera-pdf-text-layer')).toContainText("Q3");
       await page.screenshot({ path: join(app.out, "complete-" + stage + ".png") });
     }
     writeFileSync(join(app.out, "production.json"), JSON.stringify(view, null, 2));
