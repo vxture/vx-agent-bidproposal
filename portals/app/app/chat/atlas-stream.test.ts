@@ -1,0 +1,108 @@
+import { test, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { createServer, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { fetchChatCompletion, AtlasError, AtlasTransportError, type AtlasCallObservation } from "./atlas-client";
+import { ATLAS_STREAM_IDLE_MS, readAtlasStream, AtlasStreamError } from "./atlas-stream";
+import { resetS2STokenCache } from "../lib/s2s-token";
+
+const envKeys = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET"], saved = new Map<string, string | undefined>();
+const identity = { subjectToken: "synthetic-only" }, messages = [{ role: "user" as const, content: "fixture" }];
+const done = { type: "done", modelCode: "deepseek-fixture", finishReason: "stop", usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 } };
+const sse = (value: unknown) => "data: " + JSON.stringify(value) + "\n\n";
+let server: Server, base: string, calls: Record<string, unknown>[];
+let respond: (res: ServerResponse) => Promise<void> | void;
+beforeEach(async () => {
+  for (const key of envKeys) saved.set(key, process.env[key]);
+  resetS2STokenCache(); calls = [];
+  respond = res => { res.setHeader("content-type", "text/event-stream"); res.end(sse({ type: "text", delta: "answer" }) + sse(done) + "data: [DONE]\n\n"); };
+  server = createServer(async (req, res) => {
+    const parts: Buffer[] = []; for await (const part of req) parts.push(Buffer.from(part));
+    if (req.url === "/oidc/token") {
+      const claims = Buffer.from(JSON.stringify({ tenant_id: "7f1d1a1e-0000-4000-8000-00000000abcd", workspace_id: "fixture" })).toString("base64url");
+      res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ access_token: `test.${claims}.signature`, expires_in: 300 })); return;
+    }
+    calls.push(JSON.parse(Buffer.concat(parts).toString()));
+    await respond(res);
+  });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  Object.assign(process.env, { OIDC_ISSUER: base, OIDC_CLIENT_ID: "bidproposal", OIDC_CLIENT_SECRET: "synthetic-only" });
+});
+afterEach(async () => {
+  server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); resetS2STokenCache();
+  for (const key of envKeys) { const old = saved.get(key); if (old === undefined) delete process.env[key]; else process.env[key] = old; }
+});
+
+test("continuous real model events have no total-duration cutoff or extra paid request", async (t) => {
+  const realDuration = process.env.BID_REAL_STREAM_LATENCY === "1";
+  const observations: AtlasCallObservation[] = [], limits: number[] = [];
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, "timeout", (ms: number) => { limits.push(ms); return timeout(ms); });
+  respond = async res => {
+    res.setHeader("content-type", "text/event-stream"); res.flushHeaders();
+    for (let i = 0; i < (realDuration ? 26 : 12); i++) {
+      res.write(sse({ type: "text", delta: "\u7b54" }));
+      await new Promise(resolve => setTimeout(resolve, realDuration ? 10000 : 25));
+    }
+    res.end(sse(done) + "data: [DONE]\n\n");
+  };
+  const result = await fetchChatCompletion({ baseUrl: base }, identity, messages, { taskId: "stream-test", stream: true, observe: event => observations.push(event) });
+  assert.equal(calls.length, 1); assert.equal(calls[0]!.stream, true); assert.equal(calls[0]!.timeoutMs, undefined);
+  assert.deepEqual(limits, [10000], "streaming never starts a total request timer");
+  assert.equal(result.message.content.length, realDuration ? 26 : 12);
+  assert.equal(observations.at(-1)!.stream!.textChars, realDuration ? 26 : 12);
+  assert.ok(observations.filter(event => event.stream).every(event => !JSON.stringify(event).includes("\u7b54")));
+  assert.equal(result.requestId, calls[0]!.requestId);
+});
+
+for (const headers of [false, true]) test(`silence ${headers ? "with heartbeat comments and empty deltas" : "before headers"} expires once`, async (t) => {
+  const nativeTimeout = globalThis.setTimeout;
+  t.mock.method(globalThis, "setTimeout", (callback: (...args: any[]) => void, ms?: number, ...args: any[]) => nativeTimeout(callback, ms === ATLAS_STREAM_IDLE_MS ? 120 : ms, ...args));
+  respond = res => {
+    if (!headers) return;
+    res.setHeader("content-type", "text/event-stream"); res.flushHeaders();
+    const heartbeat = setInterval(() => res.write(": keepalive\n\n" + sse({ type: "text", delta: "" })), 15);
+    res.on("close", () => clearInterval(heartbeat));
+  };
+  const events: AtlasCallObservation[] = [];
+  await assert.rejects(fetchChatCompletion({ baseUrl: base }, identity, messages, { taskId: "silent-stream", stream: true, observe: event => events.push(event) }),
+    (error: unknown) => error instanceof AtlasTransportError && !error.retryable && error.code === "CALL_TIMEOUT" && error.requestId === calls[0]!.requestId);
+  assert.equal(calls.length, 1); assert.equal(events.filter(event => event.stream).length, 0);
+});
+
+test("explicit cancellation closes the real stream without accepting partial output", async () => {
+  const controller = new AbortController(); let closed!: () => void;
+  const disconnected = new Promise<void>(resolve => { closed = resolve; });
+  respond = res => {
+    res.setHeader("content-type", "text/event-stream"); res.flushHeaders();
+    res.write(sse({ type: "text", delta: "partial" })); res.on("close", closed);
+  };
+  await assert.rejects(fetchChatCompletion({ baseUrl: base }, identity, messages, { taskId: "cancel-stream", stream: true, signal: controller.signal,
+    observe: event => { if (event.stream) controller.abort(); } }),
+    (error: unknown) => error instanceof AtlasTransportError && error.code === "CALL_ABORTED" && !error.retryable);
+  await disconnected; assert.equal(calls.length, 1);
+});
+
+test("split UTF-8 frames keep body text, tool calls and opaque reasoning separate", async () => {
+  const reasoning = { text: "private chain", vendor: { signature: "opaque", nested: [1, "keep"] } };
+  const call = { id: "tool-1", name: "read_file", arguments: { path: "fixture" } };
+  const wire = sse({ type: "reasoning", delta: "private chain" }) + sse({ type: "text", delta: "\u4f60\u597d\ud83d\ude00" }) + sse({ type: "tool_call", toolCall: call }) +
+    sse({ ...done, finishReason: "tool_calls", reasoning }) + "data: [DONE]\n\n";
+  const bytes = new TextEncoder().encode(wire), progress: unknown[] = [];
+  const body = new ReadableStream<Uint8Array>({ start(controller) { for (const byte of bytes) controller.enqueue(Uint8Array.of(byte)); controller.close(); } });
+  const result = await readAtlasStream(new Response(body, { headers: { "content-type": "text/event-stream" } }), event => progress.push(event));
+  assert.equal(result.message.content, "\u4f60\u597d\ud83d\ude00"); assert.deepEqual(result.message.reasoning, reasoning); assert.deepEqual(result.message.toolCalls, [call]);
+  assert.equal((progress.at(-1) as { textChars: number }).textChars, 3);
+  assert.doesNotMatch(JSON.stringify(progress), /private chain|opaque|read_file|fixture/);
+});
+
+test("only a valid done and final marker can produce an accepted result", async () => {
+  for (const wire of [sse({ type: "text", delta: "partial" }), "data: [DONE]\n\n", sse(done), "data: {broken}\n\n", sse({ type: "done", modelCode: null }) + "data: [DONE]\n\n"]) {
+    await assert.rejects(readAtlasStream(new Response(wire, { headers: { "content-type": "text/event-stream" } }), () => {}), AtlasStreamError);
+  }
+  respond = res => { res.setHeader("content-type", "text/event-stream"); res.end(sse({ type: "error", code: "DEADLINE_EXCEEDED", message: "private provider details", retryable: false })); };
+  await assert.rejects(fetchChatCompletion({ baseUrl: base }, identity, messages, { taskId: "error-stream", stream: true }),
+    (error: unknown) => error instanceof AtlasError && error.status === 200 && error.envelope.code === "DEADLINE_EXCEEDED" && !error.retryable && !error.message.includes("private provider"));
+  assert.equal(calls.length, 1);
+});

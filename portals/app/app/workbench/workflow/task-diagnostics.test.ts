@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { TaskDiagnostics, taskDebugText } from "./task-diagnostics";
+import { TaskDiagnostics, taskDebugText, StreamActivity } from "./task-diagnostics";
 
 test("collapsed task diagnostics copy explicit correlation and Chinese stages without source content", () => {
   const traceId = "12345678-1234-4234-8234-123456789abc";
@@ -17,6 +17,19 @@ test("collapsed task diagnostics copy explicit correlation and Chinese stages wi
   assert.match(html, /<details/); assert.doesNotMatch(html, /<details[^>]*\bopen/);
   assert.match(html, /\u590d\u5236\u8c03\u8bd5\u4fe1\u606f/);
   assert.match(taskDebugText({ batch: 5, taskInstanceId: "old-task" }), /\u5c1a\u65e0\u53ef\u7528/);
+});
+
+test("work page shows real received characters and never raw reasoning or invented completion", () => {
+  const current = { batch: 5, driver: "running", trace: { phase: "streaming", capability: "requirement_analysis",
+    stream: { chunks: 4, textChars: 1234, reasoningChars: 567, kind: "text", lastDataAt: new Date().toISOString(), text: "private chain" } } };
+  const html = renderToStaticMarkup(createElement(StreamActivity, { current }));
+  assert.match(html, /1,234/); assert.match(html, /567/); assert.match(html, /\u6b63\u5728\u751f\u6210/);
+  assert.match(html, /\u6700\u8fd1\u6536\u5230/); assert.doesNotMatch(html, /private chain|100%|\u672c\u6279\u5b8c\u6210/);
+  assert.equal(renderToStaticMarkup(createElement(StreamActivity, { current: { batch: 5 } })), "");
+  const stopped = renderToStaticMarkup(createElement(StreamActivity, { current: { ...current, driver: "idle" } }));
+  assert.doesNotMatch(stopped, /\u6b63\u5728\u6301\u7eed\u63a5\u6536/);
+  const quiet = renderToStaticMarkup(createElement(StreamActivity, { current: { ...current, trace: { ...current.trace, stream: { ...current.trace.stream, lastDataAt: new Date(Date.now()-30000).toISOString() } } } }));
+  assert.match(quiet, /\u7b49\u5f85\u540e\u7eed\u8f93\u51fa/); assert.match(quiet, /30 \u79d2/);
 });
 
 test("copied diagnostics distinguish the transport boundary and recorded automatic stop from permission denial", () => {

@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { AtlasTurnResolver, getTurnResolver, validateTurnRequest, type TurnRequest } from "./turn";
 import { AtlasError } from "../chat/atlas-client";
 import { resetS2STokenCache } from "../lib/s2s-token";
+import { atlasFixtureSse } from "../../test-support/atlas-sse";
 
 // Actual HTTP, synthetic identity/provider. This verifies adapter contracts,
 // not production grants, model quality or desktop public-client admission.
@@ -41,7 +42,9 @@ beforeEach(async () => {
     assert.equal(req.url, "/v1/chat");
     assert.notEqual(req.headers.authorization, "Bearer synthetic-user-token");
     const body = JSON.parse(Buffer.concat(chunks).toString()) as Record<string, unknown>; seen.push(body);
-    res.end(JSON.stringify(respond(body)));
+    assert.equal(body.stream, true); assert.equal(body.timeoutMs, undefined);
+    res.setHeader("content-type", "text/event-stream");
+    res.end(atlasFixtureSse(respond(body) as Record<string, unknown>));
   });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

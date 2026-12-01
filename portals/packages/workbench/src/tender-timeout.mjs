@@ -7,7 +7,8 @@ export function watchTenderBatch(previous, job, current, at) {
       ["waiting_human", "completed", "failed", "cancelled"].includes(current.taskState)) return null;
   const kind = current.driver === "queued" ? "queue" : "batch";
   const signature = JSON.stringify([job.id, current.batch, current.taskInstanceId || null,
-    current.taskState, current.driver, current.updatedAt || null, current.outputs || 0]);
+    current.taskState, current.driver, current.updatedAt || null, current.outputs || 0,
+    current.trace?.stream?.chunks || 0, current.trace?.stream?.lastDataAt || null]);
   const since = previous?.signature === signature ? previous.unchangedSince : new Date(at).toISOString();
   const limitMs = kind === "queue" ? TENDER_QUEUE_TIMEOUT_MS : TENDER_BATCH_TIMEOUT_MS;
   return { jobId: job.id, batch: current.batch, taskId: current.taskInstanceId, signature,

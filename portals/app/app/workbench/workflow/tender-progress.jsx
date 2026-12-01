@@ -2,7 +2,7 @@
 import React from "react";
 import { Badge, Button, Card, Icon, Progress } from "@vxture/design-system";
 import { tenderMessage, tenderProgress, tenderPrimaryAction } from "./tender-progress.mjs";
-import { TaskDiagnostics } from "./task-diagnostics";
+import { TaskDiagnostics, StreamActivity } from "./task-diagnostics";
 
 export function TenderProgress({ session, detailed = false }) {
   const progress = tenderProgress(session.tender), run = session.tender?.run;
@@ -11,15 +11,17 @@ export function TenderProgress({ session, detailed = false }) {
   if (!progress && !action) return null;
   const submitting = !!action;
   const busy = !session.tenderError && (submitting || progress?.processing);
+  const streaming = busy && progress?.current?.trace?.phase === "streaming";
   const status = session.tenderError ? "\u72b6\u6001\u540c\u6b65\u5931\u8d25" : submitting ? "\u6b63\u5728\u63d0\u4ea4\u64cd\u4f5c" : progress.state;
   const content = (
     <>
       <div className="jadera-tender-progress-heading">
-        <span className="jadera-tender-progress-mark"><Icon name={busy ? "spinner" : run?.state === "completed" ? "check" : "sparkle"} size="lg" className={busy ? "animate-spin motion-reduce:animate-none" : ""} /></span>
+        <span className="jadera-tender-progress-mark"><Icon name={busy && !streaming ? "spinner" : run?.state === "completed" ? "check" : "sparkle"} size="lg" className={busy && !streaming ? "animate-spin motion-reduce:animate-none" : ""} /></span>
         <div><p role="status" aria-live="polite">{status}</p><h2>{submitting ? "\u7b49\u5f85\u5c0f\u745c\u63a5\u6536\u64cd\u4f5c" : progress.title}</h2></div>
         {!detailed ? <Button variant="secondary" onClick={() => session.runtime.openAssistant?.()}>{"\u67e5\u770b\u8be6\u7ec6\u8fdb\u5c55"}</Button> : null}
       </div>
       {progress ? <>
+        <StreamActivity current={progress.current} />
         <div className="jadera-tender-progress-metric"><strong>{progress.meter.completed}<small> / {progress.meter.total}</small></strong><span>{progress.meter.label}</span>{progress.issues ? <Badge variant="secondary">{progress.issues + " \u9879\u5f85\u5904\u7406"}</Badge> : null}</div>
         {progress.meter.total ? <Progress value={progress.meter.completed / progress.meter.total * 100} aria-label={progress.meter.label} /> : null}
         {progress.current ? <div className="jadera-tender-task-evidence" data-task-evidence>

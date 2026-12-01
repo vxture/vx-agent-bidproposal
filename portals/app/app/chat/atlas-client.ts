@@ -4,6 +4,7 @@ import { invalidateS2SToken, mintS2S, type MintOptions, type S2SToken } from "..
 import { isRetryable, type PlatformErrorBody } from "../lib/platform-error";
 import type { ChatMessage } from "./types";
 import { isRecord, type AtlasMessage, type AtlasReasoning, type AtlasTool, type AtlasToolCall, type AtlasToolChoice } from "./atlas-types";
+import { readAtlasStream, streamInactivity, AtlasStreamError, type StreamProgress } from "./atlas-stream";
 
 // Atlas client - the model supply plane (L1). Contract verified against the
 // Atlas interface reference, section 04 "data plane" (POST /v1/chat) and
@@ -140,8 +141,8 @@ export const DEFAULT_ENDPOINT_CODE = "chat/default";
 export const ATLAS_CALL_TIMEOUT_MS = 240_000;
 const PROBE_TIMEOUT_MS = 10_000;
 
-export type AtlasCallPhase = "exchanging" | "requesting" | "receiving";
-export type AtlasCallObservation = { phase: AtlasCallPhase; requestId: string; attempt: number; status?: number; endpointCode?: string; requestBytes?: number };
+export type AtlasCallPhase = "exchanging" | "requesting" | "receiving" | "streaming";
+export type AtlasCallObservation = { phase: AtlasCallPhase; requestId: string; attempt: number; status?: number; endpointCode?: string; requestBytes?: number; stream?: StreamProgress };
 export type AtlasCallObserver = (event: AtlasCallObservation) => void;
 /** Typed correlation only; no provider prose, URL or request body. */
 export class AtlasTransportError extends Error {
@@ -187,8 +188,9 @@ async function atlasFetch(
   identity: MintOptions,
   path: string,
   build: (minted: S2SToken) => RequestInit,
-  timeoutMs: number,
+  timeoutMs: number | undefined,
   observe?: (phase: AtlasCallPhase, attempt: number, status?: number) => void,
+  transport?: { signal: AbortSignal; accept: string },
 ): Promise<Response> {
   const url = assertInternalTarget(`${cfg.baseUrl.replace(/\/$/, "")}${path}`);
   const send = async (attempt: number): Promise<Response> => {
@@ -198,10 +200,10 @@ async function atlasFetch(
     observe?.("requesting", attempt);
     const response = await fetch(url, {
       ...init,
-      headers: { ...(init.headers ?? {}), authorization: `Bearer ${minted.token}`, accept: "application/json" },
+      headers: { ...(init.headers ?? {}), authorization: `Bearer ${minted.token}`, accept: transport?.accept ?? "application/json" },
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: transport?.signal ?? AbortSignal.timeout(timeoutMs!),
     });
     observe?.("receiving", attempt, response.status);
     return response;
@@ -229,6 +231,8 @@ export interface ChatCallOptions {
   tools?: AtlasTool[];
   toolChoice?: AtlasToolChoice;
   observe?: AtlasCallObserver;
+  stream?: boolean;
+  signal?: AbortSignal;
 }
 
 export async function fetchChatCompletion(
@@ -243,11 +247,15 @@ export async function fetchChatCompletion(
   const requestId = randomUUID();
   let phase: AtlasCallPhase = "exchanging";
   let requestBytes: number | undefined;
+  let attempt = 1, status: number | undefined;
+  const idle = opts.stream ? streamInactivity() : undefined;
+  const signal = idle ? opts.signal ? AbortSignal.any([idle.signal, opts.signal]) : idle.signal : undefined;
   const observe = (next: AtlasCallPhase, attempt: number, status?: number) => {
     phase = next;
     try { opts.observe?.({ phase, requestId, attempt, endpointCode, ...(requestBytes !== undefined ? { requestBytes } : {}), ...(status ? { status } : {}) }); } catch { /* Observation never changes a call. */ }
   };
   try {
+  const started = Date.now();
   const res = await atlasFetch(
     cfg,
     identity,
@@ -272,6 +280,7 @@ export async function fetchChatCompletion(
       const body = JSON.stringify({
           endpointCode,
           messages,
+          ...(opts.stream ? { stream: true } : {}),
           ...(opts.tools?.length ? { tools: opts.tools } : {}),
           ...(opts.toolChoice ? { toolChoice: opts.toolChoice } : {}),
           ...(tenantId ? { tenantId } : {}),
@@ -285,11 +294,17 @@ export async function fetchChatCompletion(
         body,
       };
     },
-    ATLAS_CALL_TIMEOUT_MS,
-    observe,
+    opts.stream ? undefined : ATLAS_CALL_TIMEOUT_MS,
+    (next, transportAttempt, httpStatus) => { attempt = transportAttempt; status = httpStatus; observe(next, attempt, status); },
+    signal ? { signal, accept: "text/event-stream" } : undefined,
   );
   if (!res.ok) await throwAtlasError(res);
-  const raw = (await res.json()) as ChatCompletionResponse;
+  const raw: ChatCompletionResponse = opts.stream ? {
+    ...await readAtlasStream(res, stream => {
+      idle!.touch(); phase = "streaming";
+      try { opts.observe?.({ phase, requestId, attempt, status, endpointCode, requestBytes, stream }); } catch { /* Observation never changes generation. */ }
+    }), id: requestId, latencyMs: Date.now() - started,
+  } : await res.json() as ChatCompletionResponse;
   if (!isRecord(raw) || !isRecord(raw.message) || raw.message.role !== "assistant" ||
       typeof raw.message.content !== "string" ||
       (raw.message.reasoning !== undefined && !isRecord(raw.message.reasoning)) ||
@@ -322,10 +337,11 @@ export async function fetchChatCompletion(
     requestId: raw.id ?? requestId,
   };
   } catch (error) {
+    if (error instanceof AtlasStreamError) throw new AtlasError(status ?? 200, { code: error.code, message: error.message, retryable: error.retryable, requestId });
     if (error instanceof DOMException && ["TimeoutError", "AbortError"].includes(error.name))
       throw new AtlasTransportError(requestId, phase, error.name === "AbortError");
     throw error;
-  }
+  } finally { idle?.dispose(); }
 }
 
 export interface AtlasModel {

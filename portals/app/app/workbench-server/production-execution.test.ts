@@ -6,8 +6,18 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { productionScenario, productionSeed, productionCommand, productionCall, driveProduction, productionText } from "../../test-support/production-scenario";
 import { syntheticRuntime, tenderAccess as access, tenderPrincipal as principal } from "../../test-support/tender-runtime";
-import { productionIntent } from "./production-execution";
+import { productionIntent, productionActivityToken } from "./production-execution";
 import { runtimeFailure } from "./runtime-errors";
+
+test("whole-production activity follows model arrivals but not elapsed display or polling", () => {
+  const progress = [{ completed: 4, current: { batch: 5, taskInstanceId: "ti-live", taskState: "executing", driver: "running", updatedAt: "2026-12-01T01:00:00.000Z", outputs: 0,
+    trace: { phase: "streaming", elapsedMs: 240001, stream: { chunks: 40, lastDataAt: "2026-12-01T01:04:00.000Z" } } } }] as unknown as Parameters<typeof productionActivityToken>[0];
+  const first = productionActivityToken(progress);
+  progress[0]!.current!.trace!.elapsedMs = 900000;
+  assert.equal(productionActivityToken(progress), first, "elapsed clock cannot hide a stuck job");
+  progress[0]!.current!.trace!.stream!.chunks++;
+  assert.notEqual(productionActivityToken(progress), first, "real output prevents a false whole-production timeout");
+});
 test("One authorization reaches review and both downloads using real Harness checkpoints (synthetic model/layout)", async () => {
   const root = mkdtempSync(join(tmpdir(), "bid-production-"));
   try {

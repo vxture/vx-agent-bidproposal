@@ -3,6 +3,7 @@ import React from "react";
 import { Badge, Button, Card, Icon, Progress } from "@vxture/design-system";
 import { checked } from "@bidproposal/workbench/models";
 import { useWritingWorkspace } from "./provider";
+import { StreamActivity } from "./task-diagnostics";
 const stages = [["analysis", "\u4f9d\u636e\u89e3\u8bfb"], ["planning", "\u76ee\u5f55\u89c4\u5212"], ["evidence", "\u8d44\u6599\u5339\u914d"], ["writing", "\u6b63\u6587\u7f16\u5199"], ["review", "\u5ba1\u6838\u4fee\u8ba2"], ["output", "\u751f\u6210\u6210\u679c"]];
 const stateNames = { running: "\u6b63\u5728\u63a8\u8fdb", waiting: "\u7b49\u5f85\u4f60\u5904\u7406", error: "\u9700\u8981\u5904\u7406", paused: "\u5df2\u6682\u505c", cancelled: "\u5df2\u53d6\u6d88", completed: "\u6210\u679c\u5df2\u751f\u6210" };
 export function ProductionProgress({ detailed = false }) {
@@ -35,6 +36,7 @@ export function ProductionProgressContent({ session, snapshot, detailed = false 
         {!detailed ? <Button variant="ghost" onClick={() => session.runtime.openAssistant?.()}>{"\u67e5\u770b\u8be6\u7ec6\u8fdb\u5c55"}</Button> : null}
       </div>
     </>
+    {run.phase !== "analysis" ? <StreamActivity current={data.progress?.find(item => item?.current?.driver === "running" && item.current.trace?.stream)?.current || data.progress?.find(item => item?.current?.trace?.stream)?.current} /> : null}
     {session.productionError ? <p role="alert">{session.productionError}</p> : null}
   </Card>;
 }

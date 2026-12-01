@@ -1,4 +1,5 @@
-export const executionPhases = ["authorizing", "calling", "exchanging", "requesting", "receiving", "returned", "failed"] as const;
+import type { StreamProgress } from "../chat/atlas-stream";
+export const executionPhases = ["authorizing", "calling", "exchanging", "requesting", "receiving", "streaming", "returned", "failed"] as const;
 export type ExecutionPhase = typeof executionPhases[number];
 export const safeExecutionSymbol = (value: unknown): value is string => typeof value === "string" && value.length <= 128 && /^[A-Za-z][A-Za-z0-9_.-]*(?:[/:][A-Za-z][A-Za-z0-9_.-]*)*$/.test(value);
 export interface ExecutionTrace {
@@ -13,6 +14,7 @@ export interface ExecutionTrace {
   capability?: string;
   endpointCode?: string;
   requestBytes?: number;
+  stream?: StreamProgress;
   events: { phase: ExecutionPhase; at: string }[];
 }
 export const taskTraceKey = (taskId: string) => "runtime_auth_execution_trace_" + taskId;
@@ -28,13 +30,17 @@ export function safeExecutionTrace(value: unknown, now = Date.now()): ExecutionT
       Date.parse(v.updatedAt) < Date.parse(v.startedAt) || typeof v.elapsedMs !== "number" ||
       !Number.isSafeInteger(v.elapsedMs) || v.elapsedMs < 0) return;
   const phase = v.phase as ExecutionPhase;
-  const elapsedMs = ["authorizing", "calling", "exchanging", "requesting", "receiving"].includes(phase)
+  const elapsedMs = ["authorizing", "calling", "exchanging", "requesting", "receiving", "streaming"].includes(phase)
     ? Math.max(v.elapsedMs, Math.floor(now - Date.parse(v.startedAt))) : v.elapsedMs;
   const events = (Array.isArray(v.events) ? v.events : []).slice(-12).flatMap((event) => {
     if (!event || typeof event !== "object" || !executionPhases.includes(event.phase) || !timestamp(event.at) ||
         Date.parse(event.at) < Date.parse(v.startedAt as string) || Date.parse(event.at) > Date.parse(v.updatedAt as string)) return [];
     return [{ phase: event.phase as ExecutionPhase, at: event.at }];
   });
+  const stream = v.stream as Partial<StreamProgress> | undefined;
+  const validStream = stream && [stream.chunks, stream.textChars, stream.reasoningChars].every(n => typeof n === "number" && Number.isSafeInteger(n) && n >= 0) &&
+    Number(stream.chunks) > 0 && ["text", "reasoning", "tool_call"].includes(String(stream.kind)) && timestamp(stream.lastDataAt) &&
+    Date.parse(stream.lastDataAt) >= Date.parse(v.startedAt) && Date.parse(stream.lastDataAt) <= Date.parse(v.updatedAt);
   return { id: v.id, phase, startedAt: v.startedAt, updatedAt: v.updatedAt, elapsedMs, events,
     ...(typeof v.requestId === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v.requestId) ? { requestId: v.requestId } : {}),
     ...(Number.isInteger(v.httpStatus) && Number(v.httpStatus) >= 100 && Number(v.httpStatus) <= 599 ? { httpStatus: Number(v.httpStatus) } : {}),
@@ -42,6 +48,7 @@ export function safeExecutionTrace(value: unknown, now = Date.now()): ExecutionT
     ...(safeExecutionSymbol(v.capability) ? { capability: v.capability } : {}),
     ...(safeExecutionSymbol(v.endpointCode) ? { endpointCode: v.endpointCode } : {}),
     ...(Number.isSafeInteger(v.requestBytes) && Number(v.requestBytes) >= 0 ? { requestBytes: Number(v.requestBytes) } : {}),
+    ...(validStream ? { stream: { chunks: stream.chunks!, textChars: stream.textChars!, reasoningChars: stream.reasoningChars!, kind: stream.kind!, lastDataAt: stream.lastDataAt! } } : {}),
   };
 }
 

@@ -1,5 +1,17 @@
 # Agent entry point
 
+Owner correction2026-12-01 supersedes240s: do not publish that total-time guess.
+PR78 mergedc18867cc but NOv0.3.26 tag; production remainsv0.3.25. Found actual
+public Atlas source vxture-foundation/vxture-atlas@854e3fd9 (previous searches
+used wrong org). Authoritative HTTP/types/controller verify POST/v1/chat
+stream:true typed SSE; omittedtimeoutMs means no total deadline, disconnect
+aborts upstream. Design30/batch330s29 registered before code. New branch
+codex/atlas-progress-timeout from exactorigin/mainc18867cc. Business/verification
+stream with120s REAL-DATA inactivity, no elapsed total cutoff; comments/empty/
+page polls not activity. Stream counts/timestamp reset batch watchdog; opaque
+reasoning only from done. Existing cancellation must abort upstream. No raw
+reasoning exposed, no second paid JSON fallback. Full authorization persists.
+
 Confirmed root2026-12-01: owner Atlas exact requesta3c6e67d-cccb-4c1c-883a-cc013be16086
 for fifthti_10edc3bd372b464d8c5ceb3e3ac2fed8 succeeded137437ms/42046tokens
 after product90.1s abort. Same-task screenshot successes139700/174199ms prove
