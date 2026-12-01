@@ -136,7 +136,10 @@ export class TenderWorkflows {
         this.automaticReview.review(pid,plan,objective,constraints,principal,id) : undefined,
       assertReviewRetry: async () => {
         const tasks=await service.runtime.listTaskInstances(pid);
-        const busy=this.jobRecovery.list(pid).some(job=>['running','queued'].includes(tenderTaskProgress(job,tasks,service.tasks)?.current?.driver || ''));
+        const jobs=this.jobRecovery.list(pid);
+        await this.jobRecovery.assertSettled(pid,jobs.map(job=>job.id));
+        const busy=jobs.some(job=>['running','queued'].includes(tenderTaskProgress(job,tasks,service.tasks)?.current?.driver || '') ||
+          !job.paused && !['completed','error','cancelled','failed'].includes(job.state) && job.steps.some(step=>step.state!=='done'));
         if(service.production.active(pid) || this.automaticReview.busy(pid) || busy)throw new WorkbenchError(409,'TASK_STILL_SETTLING',
           '\u5f53\u524d\u4ecd\u6709 AI \u4efb\u52a1\u5728\u6267\u884c\uff0c\u8bf7\u5f85\u5176\u7ed3\u675f\u540e\u91cd\u8bd5\u6240\u9009\u4e8b\u9879');
       },

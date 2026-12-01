@@ -154,7 +154,7 @@ function RequestCard({ issue, session }) {
     {issue.fileId?<Button variant="secondary" onClick={()=>openOriginal(versionId,{fileId:issue.fileId})}>{'\u67e5\u770b\u539f\u4ef6'}</Button>:null}
     <p>{reviewFailureLabels[issue.review.code] || '\u81ea\u52a8\u590d\u6838\u672a\u5b8c\u6210'}</p>
     <p>{'\u4ec5\u91cd\u8bd5\u6b64\u9879\u7591\u70b9\u590d\u6838\uff0c\u53ef\u80fd\u4ea7\u751f AI \u7528\u91cf\uff1b\u539f\u6587\u3001\u5df2\u5b8c\u6210\u7684\u89e3\u8bfb\u548c\u5176\u4ed6\u5904\u7406\u8bb0\u5f55\u4fdd\u7559'}</p>
-    <Button size="xl" disabled={session.snapshot.busy || session.snapshot.dirty || session.tender?.run?.reviewRetry?.state==='running' || tenderProgress(session.tender)?.processing} onClick={()=>session.tenderCommand('decision',{issueId:issue.id,choice:'retry-review',note:'\u7528\u6237\u660e\u786e\u91cd\u8bd5\u6b64\u9879\u81ea\u52a8\u590d\u6838\uff0c\u4fdd\u7559\u539f\u6587\u548c\u5df2\u5b8c\u6210\u7ed3\u679c'})}>{'\u91cd\u8bd5\u81ea\u52a8\u590d\u6838'}</Button>
+    <Button size="xl" disabled={session.snapshot.busy || session.snapshot.dirty || session.tender?.run?.reviewRetry?.state==='running' || ['running','queued'].includes(tenderProgress(session.tender)?.current?.driver)} onClick={()=>session.tenderCommand('decision',{issueId:issue.id,choice:'retry-review',note:'\u7528\u6237\u660e\u786e\u91cd\u8bd5\u6b64\u9879\u81ea\u52a8\u590d\u6838\uff0c\u4fdd\u7559\u539f\u6587\u548c\u5df2\u5b8c\u6210\u7ed3\u679c'})}>{'\u91cd\u8bd5\u81ea\u52a8\u590d\u6838'}</Button>
   </Card>;
   if (issue.jobId && ["failure", "timeout"].includes(issue.type) && issue.choices.includes("retry-job")) {
     const stopping = issue.type === "timeout" && tenderProgress(session.tender)?.stateKey === "stopping";
@@ -284,7 +284,7 @@ function DecisionGroup({group,session}) {
 }
 function SystemReviewGroup({group,session}) {
   const [visited,setVisited]=useState(false),[shown,setShown]=useState(6);
-  const busy=session.snapshot.busy || session.snapshot.dirty || session.tender?.run?.reviewRetry?.state==='running' || tenderProgress(session.tender)?.processing;
+  const busy=session.snapshot.busy || session.snapshot.dirty || session.tender?.run?.reviewRetry?.state==='running' || ['running','queued'].includes(tenderProgress(session.tender)?.current?.driver);
   const retry=group.items.filter(issue=>issue.review?.state==='blocked' && issue.choices?.includes('retry-review')).slice(0,6);
   const file=session.tender?.run?.files?.find(item=>item.id===group.fileId);
   return <details className="rounded-md border border-border" data-system-review-group onToggle={event=>{if(event.currentTarget.open)setVisited(true);}}>

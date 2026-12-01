@@ -239,6 +239,7 @@ export class TenderExecution {
       if (["resume", "retry"].includes(input.action) && this.value.issues.some((i) => i.type === "timeout" && i.state === "open"))
         throw Object.assign(Error("\u8bf7\u5148\u67e5\u770b\u8d85\u65f6\u4efb\u52a1\uff0c\u518d\u660e\u786e\u9009\u62e9\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21"), { status: 409 });
       if (["resume", "retry"].includes(input.action)) {
+        if(this.value.reviewRetry)this.value.reviewRetry.continuedAt=now();
         const ids = this.jobIds();
         let failed = this.value.issues.some((issue) => issue.state === "open" && issue.type === "failure" && ids.has(issue.jobId));
         for (const jobId of ids) {
@@ -512,7 +513,7 @@ export class TenderExecution {
       await this.save();return;
     }
     // A settled local recovery is a checkpoint, never an implicit whole-flow resume.
-    if(this.value.reviewRetry && this.value.state==='waiting') return;
+    if(this.value.reviewRetry && !this.value.reviewRetry.continuedAt && this.value.state==='waiting') return;
     // Repair an older resolved incident that hid a later deterministic failure.
     if (this.value.state === "waiting" && this.value.error && this.value.failure &&
         !this.value.issues.some(issue => issue.type === "failure" && !issue.jobId && issue.state === "open")) {
@@ -1248,6 +1249,8 @@ export class TenderExecution {
     if (!this.assertCommand(input)) return this.view();
     if (!this.value || this.value.owner !== actor.sub)
       throw Object.assign(Error("Only the goal owner can decide"), { status: 403 });
+    if(this.value.reviewRetry?.state==='running')
+      throw Object.assign(Error('Wait for the selected review to settle'),{status:409,code:'TASK_STILL_SETTLING'});
     await this.discoverStoppedJobs();
     const issue = this.value.issues.find((i) => i.id === input.issueId && i.state === "open");
     if (
@@ -1365,6 +1368,7 @@ export class TenderExecution {
       await matrix.save();
     }
     if (this.value.state !== "paused") this.value.state = "running";
+    if(this.value.reviewRetry)this.value.reviewRetry.continuedAt=now();
     this.remember(input, actor);
     await this.save();
     return this.view();

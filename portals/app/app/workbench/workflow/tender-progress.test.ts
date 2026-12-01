@@ -31,6 +31,16 @@ test('the completed-source stage shows consolidated requirement counts rather th
   const data=fixture() as any;Object.assign(data.run,{phase:'applying',summary:{confirmed:37,total:38}});
   assert.equal(tenderProgress(data)!.meter.completed,37);assert.equal(tenderProgress(data)!.meter.total,38);
 });
+test('paused review retains actual in-flight evidence and says stopping until its call settles',()=>{
+  const data={run:{state:'paused',phase:'source-review',files:[],issues:[]},progress:{automatic:[
+    {state:'blocked',active:true,operationId:'ar_stopping',issues:1,phase:'generation'},
+  ]}};
+  const progress=tenderProgress(data)!;
+  assert.equal(progress.processing,false);assert.equal(progress.current.driver,'running');
+  assert.match(progress.state,/\u7b49\u5f85\u5f53\u524d\u590d\u6838\u8c03\u7528\u7ed3\u675f/);
+  data.progress.automatic[0]!.active=false;
+  assert.equal(tenderProgress(data)!.state,'\u5df2\u6682\u505c');
+});
 
 function fixture() {
   return {

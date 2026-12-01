@@ -101,7 +101,7 @@ export function tenderProgress(data) {
   const analyzed = facts.filter((f) => ["verifying", "verified"].includes(f.state) || f.work?.analysis?.state === "completed").length;
   const verified = facts.filter((f) => f.state === "verified" || missingMain && f.work?.verification?.state === 'completed').length;
   const analysis = jobCount("analysis"), verification = jobCount("verification"), relations = data.progress?.relationships;
-  const automatic = (data.progress?.automatic || []).find(r=>r.state==='processing');
+  const automatic = (data.progress?.automatic || []).find(r=>r.active) || (data.progress?.automatic || []).find(r=>r.state==='processing');
   const automaticJob = automatic ? {total:1,current:{operationId:automatic.operationId,issues:automatic.issues,
     taskState:automatic.phase==='verification' ? 'verifying' : 'executing',driver:automatic.active ? 'running' : 'idle',trace:automatic.trace}} : null;
   const activeJobs = run.phase === 'source-review' ? [automaticJob].filter(Boolean) : run.phase === "relationships" ? [relations].filter(Boolean)
@@ -130,6 +130,8 @@ export function tenderProgress(data) {
     state='\u5c0f\u745c\u6b63\u5728\u81ea\u52a8\u590d\u6838';
   if(run.reviewRetry?.state==='running' && !missingMain && !timeout)
     state='\u6b63\u5728\u590d\u6838\u6240\u9009\u7591\u70b9\uff0c\u5b8c\u6210\u540e\u505c\u4e0b';
+  if(['paused','cancelled'].includes(run.state) && automatic?.active)
+    state='\u5df2\u8bf7\u6c42\u505c\u6b62\uff0c\u7b49\u5f85\u5f53\u524d\u590d\u6838\u8c03\u7528\u7ed3\u675f';
   const queue=tenderReviewQueue(data);
   const count = (done, total, unit) => done + "/" + total + " " + unit;
   const all = (n) => files.length > 0 && n === files.length;

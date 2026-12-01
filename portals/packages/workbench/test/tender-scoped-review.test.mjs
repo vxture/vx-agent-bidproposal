@@ -21,6 +21,7 @@ test('a scoped retry rejects another file and refuses broad resume until settlem
   await assert.rejects(f.retry(['a','b']),/Invalid scoped/);assert.deepEqual(f.value,before);
   await f.retry();assert.equal(f.value.reviewRetry.returnState,'paused');
   await assert.rejects(f.command('resume'),{code:'TASK_STILL_SETTLING'});
+  await assert.rejects(f.retry(),{code:'TASK_STILL_SETTLING'});
   assert.equal(f.value.state,'running');
 });
 test('pausing a selected retry makes it recoverable without starting a call',async()=>{
@@ -42,4 +43,5 @@ test('a selected retry with unavailable pinned evidence stops instead of waiting
   const f=fixture();await f.retry();await f.controller().tick();
   assert.equal(f.value.state,'paused');assert.equal(f.value.reviewRetry.state,'blocked');
   assert.equal(f.value.issues[0].review.code,'REVIEW_INPUT_CHANGED');
+  await f.command('resume');assert.ok(f.value.reviewRetry.continuedAt);
 });
