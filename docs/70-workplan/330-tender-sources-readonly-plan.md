@@ -883,3 +883,11 @@ plan with no request/job can upgrade its derived manifest to schema2; once a
 request/job exists its source revision/context/result binding remains exact.
 Both migration boundaries are tested. Historical exclude decisions move to an
 append-only issue history when explicit continuation reopens the source doubt.
+
+Initial head13fd09ab passed required build/audit/static/gitleaks, but Sonar
+correctly blocked reliability on a possibly missing page reference and two
+new complex functions. Refactor grouping/paging and main-issue restoration,
+initialize the page explicitly and precompute deterministic page IDs through
+independent hashes. Model155 cases pass, including unchanged deterministic
+page identities/budgets. Do not override the failed gate; exact updated head
+must pass normal CI/Sonar/Writer before this is a release candidate.

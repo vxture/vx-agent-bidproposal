@@ -238,20 +238,25 @@ export class TenderExecution {
     const basis = await this.ports.snapshot();
     for (const file of this.value.files.filter(file => file.excluded && file.role === 'tender')) {
       if (!basis.files.some(current => current.id === file.id && current.hash === file.hash && current.role === 'tender'))
-        throw Object.assign(Error('\u4e3b\u62db\u6807\u6587\u4ef6\u4f9d\u636e\u5df2\u53d8\u5316\uff0c\u4e0d\u80fd\u6062\u590d\u65e7\u5feb\u7167'), { code:'MAIN_SOURCE_CHANGED' });
+        throw Object.assign(new Error('\u4e3b\u62db\u6807\u6587\u4ef6\u4f9d\u636e\u5df2\u53d8\u5316\uff0c\u4e0d\u80fd\u6062\u590d\u65e7\u5feb\u7167'), { code:'MAIN_SOURCE_CHANGED' });
       delete file.excluded;
-      file.state = file.analysisManifest && file.candidateCount ? 'verifying' : file.analysisId ? 'analyzing' : 'pending';
-      for (const issue of this.value.issues)
-        if (issue.fileId === file.id && (issue.state === 'obsolete' || issue.choice === 'exclude')) {
-          if (issue.choice === 'exclude') {
-            issue.history = [...(issue.history || []), {choice:issue.choice,note:issue.note,resolvedBy:issue.resolvedBy,resolvedAt:issue.resolvedAt,reopenedAt:now(),reason:'main-source-restored'}];
-            for (const key of ['choice','note','resolvedBy','resolvedAt']) delete issue[key];
-          }
-          issue.state = 'open';
-        }
+      file.state = 'pending';
+      if (file.analysisId) file.state = 'analyzing';
+      if (file.analysisManifest && file.candidateCount) file.state = 'verifying';
+      this.reopenMainIssues(file.id);
       delete this.value.appliedDigest;
       this.event('main-source-restored', '\u6839\u636e\u8d1f\u8d23\u4eba\u7ee7\u7eed\u6307\u4ee4\u6062\u590d\u540c\u4e00\u4e3b\u62db\u6807\u6587\u4ef6\u4f9d\u636e');
       this.value.mainSourceRecovery = { by:actor.sub, at:now(), fileId:file.id, hash:file.hash };
+    }
+  }
+  reopenMainIssues(fileId) {
+    for (const issue of this.value.issues) {
+      if (issue.fileId !== fileId || issue.state !== 'obsolete' && issue.choice !== 'exclude') continue;
+      if (issue.choice === 'exclude') {
+        issue.history = [...(issue.history || []), {choice:issue.choice,note:issue.note,resolvedBy:issue.resolvedBy,resolvedAt:issue.resolvedAt,reopenedAt:now(),reason:'main-source-restored'}];
+        for (const key of ['choice','note','resolvedBy','resolvedAt']) delete issue[key];
+      }
+      issue.state = 'open';
     }
   }
   event(kind, message) {
@@ -854,7 +859,7 @@ export class TenderExecution {
     for (const completedPage of pages) {
       const saved = new BackgroundRequest(this.bridge,'bid_tender_relations_'+completedPage.id);
       await saved.load(); await saved.sync({readOnly:true});
-      if (saved.job?.state !== 'completed') throw Error('Relationship page is not complete');
+      if (saved.job?.state !== 'completed') throw new Error('Relationship page is not complete');
       for (const step of saved.job.steps) {
         const raw = await saved.result(step);
         if (!raw?.verified) throw Error("Relationship review is unverified");
@@ -1043,7 +1048,7 @@ export class TenderExecution {
       throw Error("Select a current decision and provide its reason");
     const file = this.value.files.find((f) => f.id === issue.fileId);
     if (['exclude','reference'].includes(input.choice) && file?.role === 'tender')
-      throw Object.assign(Error('\u4e3b\u62db\u6807\u6587\u4ef6\u662f\u6574\u4e2a\u9879\u76ee\u7684\u6838\u5fc3\u4f9d\u636e\uff0c\u4e0d\u80fd\u901a\u8fc7\u5f85\u529e\u6392\u9664\u3002\u8bf7\u6838\u5bf9\u539f\u6587\u6216\u8865\u5145\u8bf4\u660e'),{code:'MAIN_SOURCE_REQUIRED',status:409});
+      throw Object.assign(new Error('\u4e3b\u62db\u6807\u6587\u4ef6\u662f\u6574\u4e2a\u9879\u76ee\u7684\u6838\u5fc3\u4f9d\u636e\uff0c\u4e0d\u80fd\u901a\u8fc7\u5f85\u529e\u6392\u9664\u3002\u8bf7\u6838\u5bf9\u539f\u6587\u6216\u8865\u5145\u8bf4\u660e'),{code:'MAIN_SOURCE_REQUIRED',status:409});
     if (input.choice === "retry-job" && issue.type !== "timeout" && this.value.issues.some((i) => i.type === "timeout" && i.jobId === issue.jobId && i.state === "open"))
       throw Object.assign(Error("\u8bf7\u4ece\u8d85\u65f6\u5f85\u529e\u786e\u8ba4\u91cd\u8bd5\uff0c\u4e0d\u80fd\u7ed5\u8fc7\u672c\u6b21\u505c\u6b62\u8bb0\u5f55"), { status: 409 });
     if (input.choice === "materials") {
