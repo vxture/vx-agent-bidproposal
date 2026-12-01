@@ -114,3 +114,23 @@ both actual process restarts and no silent model replay. The remaining Sonar
 security finding was a relative Windows taskkill invocation in test support;
 its fixed system executable path replaces PATH lookup. The template fixture
 now explicitly requests project/document placeholder substitution in its header.
+
+Linux integrated acceptance at60b62ad is fully green, including the five required
+checks, Sonar, production standalone/API smoke, desktop artifact, original DOCX
+conversion, existing real Writer suite and the new production-build browser
+suite. Run46673921794 retains `browser-delivery-acceptance` (four tests,103.5s,
+real Redis/reader/Writer) and `production-writer-acceptance`. Actual browser
+downloads are26,315-byte DOCX and75,796-byte PDF. Independent checks confirm
+template/original hashes, fixed template substitution, chapter coverage, TOC,
+PAGE, CJK and project isolation. All five rendered PDF pages were visually
+inspected: cover, updated table of contents and three body pages; no clipping,
+overlap or missing glyphs. This is synthetic software/format evidence, not live
+model quality or a completed real Qinling tender.
+
+Draft PR87: https://github.com/vxture/vx-agent-bidproposal/pull/87 . All runtime
+repairs were included in that green head. Follow-up assertions require stage
+content and PDF text-layer painting before screenshots; the PR's exact-head
+check run is the final authority for those test refinements. Local full baseline
+is520/184/7; after the scope-scan regression the model suite is185/185 and all
+30 affected application tests and workspace types pass. Q1/Q2 remain held.
+No merge, release tag, deployed service restart or live-project mutation.

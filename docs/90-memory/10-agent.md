@@ -1,3 +1,22 @@
+Q3 IMPLEMENTED/DRAFT PR87: https://github.com/vxture/vx-agent-bidproposal/pull/87 .
+Explicit checkout C:\Users\stonesomker\.codex\worktrees\bid-shared-runtime\vxture-ruyin
+is standalone vx-agent-bidproposal clone; branch codex/q3-browser-delivery.
+Combined Q1/Q2 are held drafts85/86. No main merge/tag/deploy/live mutations.
+Batch370 records full Next15 browser, signed localOIDC, platform/AtlasHTTP,
+real encrypted runtime/server scheduler; no auth bypass or custom renderer.
+Local520app+184model+7desktop passed; latest model185 and affectedapp30 pass.
+Alltypes pass. Linux60b62ad run46673921794 full fivechecks/Sonar/standalone/
+desktop/realWriter/browser pass. Four browser cases103.5s, realRedis/Writer.
+Browser downloadsDOCX26315B/PDF75796B, all5PDFpages visually checked and valid.
+Model responses/verdicts are synthetic; Q4 owns real model/Qinling acceptance.
+Q3 repairs: stopped-analysis explicit retry projection, read-error emission,
+cross-module typed errors, async-mounted width observation, and startup safety:
+interrupt executing/verifying/suspended tasks before generic recovery so unknown
+model turns cannot silently replay. Distinct startup_interrupted stop reason.
+Latest screenshot assertions wait for stage loading/PDF painting; final PR-head
+checks remain the authority. APIpush fallback hash-verifies canonicalGit commits
+without changing credentials; original local refs retained under refs/codex/q3*.
+
 Q2 IMPLEMENTED/DRAFT PR86: https://github.com/vxture/vx-agent-bidproposal/pull/86 .
 Independent508app/183model/7desktop(698) local pass; combinedQ1+Q2at59d789f has
 518app/184model/7desktop(709) pass and types pass, no failures/skips. Local-only
