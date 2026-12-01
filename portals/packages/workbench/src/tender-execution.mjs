@@ -9,6 +9,7 @@ import { Requirements } from "./requirements.mjs";
 import { BackgroundRequest, checked } from "./background.mjs";
 import { relationshipPlan, relationshipBatch, relationshipPages, relationshipPageSpec, relationshipJobIds, parseRelationships, tenderDigest } from "./tender-relations.mjs";
 export { relationshipJobIds } from "./tender-relations.mjs";
+export { AUTO_REVIEW_POLICY } from "./source-auto-review.mjs";
 import { watchTenderBatch } from "./tender-timeout.mjs";
 import { tenderFailure } from './tender-failure.mjs';
 import { buildAutomaticReview, validateAutomaticReview, applyAutomaticDecision, AUTO_REVIEW_OBJECTIVE, AUTO_REVIEW_CONSTRAINTS } from './source-auto-review.mjs';

@@ -40,7 +40,7 @@ test('bounded second review includes neighboring pages and table rows and keeps 
   const original=JSON.stringify(f.units);
   const [decision]=await validateAutomaticReview(result(f.plan,[f.decision]),f.plan,f.verifier);
   assert.equal(await applyAutomaticDecision(f.issue,decision,f.verifier,f.plan),true);
-  assert.equal(f.issue.state,'resolved');assert.equal(f.issue.resolvedBy,'xiaoyu:source-exception-v1');
+  assert.equal(f.issue.state,'resolved');assert.equal(f.issue.resolvedBy,'xiaoyu:source-exception-v2');
   assert.equal(f.issue.review.references[0].location.page,2);
   assert.equal(JSON.stringify(f.units),original);
 });
@@ -49,7 +49,9 @@ test('assistant source decisions preserve candidate text and retain their citati
   const f=await fixture(),candidate=f.verifier.candidates[0];
   f.issue={...f.issue,type:'source',candidateId:candidate.id};
   const {plan}=await buildAutomaticReview(f.run,f.file,f.verifier,[f.issue]);
-  const decision={...f.decision,kind:'scope'};
+  const basis=plan.segments.find(s=>s.unit===0 && s.kind==='text');
+  const scopeBasis={kind:'heading',segmentId:basis.id,quote:'First lot'};
+  const decision={...f.decision,kind:'scope',scopeBasis,references:[...f.decision.references,{segmentId:basis.id,quote:'First lot'}]};
   await validateAutomaticReview(result(plan,[decision]),plan,f.verifier);
   await applyAutomaticDecision(f.issue,decision,f.verifier,plan);
   assert.equal(f.verifier.decisions[candidate.id].reviewer,'assistant');
@@ -97,16 +99,67 @@ test('missing/extra/duplicate issue IDs and fabricated assistant exclusions are 
 
 test('a grounded other-lot disposition also retires a previously adopted row without deleting its original evidence',async()=>{
   const f=await fixture(),candidate=f.verifier.candidates[0],matrix=new Requirements(f.verifier.bridge);
+  const source=f.plan.segments.find(s=>s.unit===2 && s.kind==='text');
+  Object.assign(candidate,{text:'Supervision for 60 days.',quote:'supervision for 60 days.',segmentId:source.id,unit:2,location:source.location});
   matrix.rows=[{id:'existing',category:'technical',text:candidate.text,quote:candidate.quote,location:'page 2',origin:'ai',confirmed:false,
     evidence:{candidateId:candidate.id},structure:{schema:1,state:'pending',scope:'uncertain',attributes:[],relations:[]}}];
   await matrix.save();
-  const issue={...f.issue,type:'source',candidateId:candidate.id};
+  const issue={...f.issue,type:'source',candidateId:candidate.id,segmentId:source.id};
   const {plan}=await buildAutomaticReview(f.run,f.file,f.verifier,[issue]);
-  const decision={...f.decision,kind:'scope',scope:'other'};
+  const scopeBasis={kind:'heading',segmentId:source.id,quote:'Second lot'};
+  const decision={...f.decision,kind:'scope',scope:'other',scopeBasis,
+    references:[{segmentId:source.id,quote:candidate.quote},{segmentId:source.id,quote:'Second lot'}]};
   await validateAutomaticReview(result(plan,[decision]),plan,f.verifier);
   await applyAutomaticDecision(issue,decision,f.verifier,plan);
   const next=new Requirements(f.verifier.bridge);await next.load();
   assert.equal(next.rows.length,1);assert.equal(next.rows[0].text,candidate.text);assert.equal(next.rows[0].quote,candidate.quote);
   assert.equal(next.rows[0].structure.state,'excluded');assert.equal(next.rows[0].structure.confirmation.kind,'automatic');
   assert.equal(next.effectiveRows.length,0,'historical adoption must not return to downstream writing after exclusion');
+});
+
+test('a quotation repair cannot silently exclude a candidate from this lot',async()=>{
+  const f=await fixture(),candidate=f.verifier.candidates[0];
+  const issue={...f.issue,type:'source',candidateId:candidate.id};
+  const {plan}=await buildAutomaticReview(f.run,f.file,f.verifier,[issue]);
+  await assert.rejects(validateAutomaticReview(result(plan,[{...f.decision,kind:'quotation',scope:'other'}]),plan,f.verifier));
+  assert.deepEqual(f.verifier.decisions,{});
+});
+
+test('scope decisions require a separate original basis; a later heading cannot govern an earlier clause',async()=>{
+  const f=await fixture(),candidate=f.verifier.candidates[0];
+  const {plan}=await buildAutomaticReview(f.run,f.file,f.verifier,[{...f.issue,type:'source',candidateId:candidate.id}]);
+  const later=plan.segments.find(s=>s.unit===2 && s.kind==='text');
+  for(const scopeBasis of [undefined,{kind:'heading',segmentId:later.id,quote:'Second lot'}])
+    await assert.rejects(validateAutomaticReview(result(plan,[{...f.decision,kind:'scope',scope:'other',scopeBasis,
+      references:[...f.decision.references,...(scopeBasis?[{segmentId:later.id,quote:'Second lot'}]:[])]}]),plan,f.verifier));
+});
+
+test('untranscribed source images cannot be waived as a structural continuation',async()=>{
+  const f=await fixture();
+  f.units[1].flags=['images-not-transcribed'];
+  await assert.rejects(validateAutomaticReview(result(f.plan,[f.decision]),f.plan,f.verifier));
+  assert.equal(f.issue.state,'open');
+});
+
+test('a known conflicting source obligation cannot be waived as a scope or quotation correction',async()=>{
+  const f=await fixture(),candidate=f.verifier.candidates[0];
+  const {plan}=await buildAutomaticReview(f.run,f.file,f.verifier,[{...f.issue,type:'source',candidateId:candidate.id}]);
+  plan.issues[0].candidate.review={scope:'target',conflicts:['another-obligation']};
+  delete plan.inputDigest;
+  const {tenderDigest}=await import('./tender-relations.mjs');plan.inputDigest=await tenderDigest(plan);
+  for(const kind of ['scope','quotation'])
+    await assert.rejects(validateAutomaticReview(result(plan,[{...f.decision,kind}]),plan,f.verifier));
+});
+
+test('putting the scope heading first in references cannot replace the actual candidate quotation',async()=>{
+  const f=await fixture(),candidate=f.verifier.candidates[0];
+  const {plan}=await buildAutomaticReview(f.run,f.file,f.verifier,[{...f.issue,type:'source',candidateId:candidate.id}]);
+  const basis=plan.segments.find(s=>s.unit===0 && s.kind==='text');
+  const scopeBasis={kind:'heading',segmentId:basis.id,quote:'First lot'};
+  const decision={...f.decision,kind:'scope',scopeBasis,
+    references:[{segmentId:basis.id,quote:'First lot'},...f.decision.references]};
+  const issue={...f.issue,type:'source',candidateId:candidate.id};
+  await validateAutomaticReview(result(plan,[decision]),plan,f.verifier);
+  await applyAutomaticDecision(issue,decision,f.verifier,plan);
+  assert.equal(f.verifier.decisions[candidate.id].quote,candidate.quote);
 });
