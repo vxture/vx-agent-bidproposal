@@ -95,3 +95,11 @@ Reject unsupported automatic resolutions, invented facts and waived conflicts.
 All final-production/source-coverage verification retains its stricter admission
 rule. This resolves the instruction conflict; it does not certify the old
 negative verdict's reason, which was not retained, or authorize a paid retry.
+
+Deployed v0.3.31 replay confirmed the first failed group had a saved, independently
+verified output but failed local disposition shape validation on its first issue.
+The second group's saved output failed reference validation on a blank paragraph.
+Add allowlisted field/count details so shape limits and empty quotations are
+distinguishable without exporting text. Make existing limits and the already
+supported empty reference list for human dispositions explicit in the prompt.
+No acceptance threshold, genuine conflict or quote-matching rule is relaxed.
