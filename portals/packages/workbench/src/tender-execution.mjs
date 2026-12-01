@@ -9,10 +9,10 @@ import { Requirements } from "./requirements.mjs";
 import { BackgroundRequest, checked } from "./background.mjs";
 import { relationshipPlan, relationshipBatch, relationshipPages, relationshipPageSpec, relationshipJobIds, parseRelationships, tenderDigest } from "./tender-relations.mjs";
 export { relationshipJobIds } from "./tender-relations.mjs";
-export { AUTO_REVIEW_POLICY } from "./source-auto-review.mjs";
+export { AUTO_REVIEW_POLICY, automaticReviewFailure, validateAutomaticReview } from "./source-auto-review.mjs";
 import { watchTenderBatch } from "./tender-timeout.mjs";
 import { tenderFailure } from './tender-failure.mjs';
-import { buildAutomaticReview, validateAutomaticReview, applyAutomaticDecision, AUTO_REVIEW_OBJECTIVE, AUTO_REVIEW_CONSTRAINTS } from './source-auto-review.mjs';
+import { buildAutomaticReview, validateAutomaticReview, automaticReviewFailure, applyAutomaticDecision, AUTO_REVIEW_OBJECTIVE, AUTO_REVIEW_CONSTRAINTS } from './source-auto-review.mjs';
 
 export const TENDER_EXECUTION = "bid_tender_execution";
 const terminal = (job) => !job || ["completed", "error", "cancelled", "failed"].includes(job.state);
@@ -942,7 +942,8 @@ export class TenderExecution {
       entry.state='completed'; entry.completedAt=now();
       this.event('source-reviewed','Evidence-based source exceptions reviewed; unresolved material decisions remain open');
     } catch (error) {
-      entry.state='blocked'; entry.code=/^REVIEW_[A-Z_]+$/.test(error.message) ? error.message : 'REVIEW_VALIDATION_FAILED';
+      entry.state='blocked'; entry.code=/^REVIEW_[A-Z_]+$/.test(error.message) ? error.message : automaticReviewFailure(error).code;
+      entry.validation=automaticReviewFailure(error);
       for (const id of entry.issueIds) {
         const issue=this.value.issues.find(i=>i.id===id && i.state==='open');
         if (issue) {

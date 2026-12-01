@@ -3,13 +3,15 @@ import { randomUUID, createHash } from "node:crypto";
 import type { AIGatewayPort } from "@vxture/ruyin-core";
 import type { BidRuntime } from "./service";
 import { samePrincipal, type Principal } from "./identity";
-import { AUTO_REVIEW_POLICY } from "@bidproposal/workbench/tender";
+import { AUTO_REVIEW_POLICY, validateAutomaticReview, automaticReviewFailure } from "@bidproposal/workbench/tender";
+import { WorkbenchError } from "./identity";
+import { versionConfiguration } from "./proposal-configuration";
 
 const PRODUCT = "bidproposal", key = (id: string) => "runtime_auth_source_review_" + id;
 type Plan = {policy?:string;inputDigest:string;goalId:string;basisDigest:string;scope:string;fileId:string;sourceHash:string;issues:unknown[]};
 type Operation = {id:string;inputDigest:string;goalId:string;basisDigest:string;fileId:string;sourceHash:string;
   state:"processing"|"completed"|"blocked";phase:"generation"|"verification";attempts:number;
-  content?:string;code?:string;createdAt:string;updatedAt:string;verified?:boolean};
+  content?:string;code?:string;createdAt:string;updatedAt:string;verified?:boolean;verdict?:{passed:boolean;reason?:string}};
 type Request = Parameters<AIGatewayPort["turn"]>[0];
 
 export class TenderAutomaticReview {
@@ -83,6 +85,7 @@ export class TenderAutomaticReview {
         const reply = await this.service.gateway.turn(review);
         if (this.closed) return;
         if (reply.kind==='verdict') {
+          record.verdict={passed:reply.passed,...(typeof reply.reason==='string' ? {reason:reply.reason.slice(0,1600)}:{})};
           if (!reply.passed) throw Error('REVIEW_REJECTED');
           record.verified=true; record.state='completed'; break;
         }
@@ -99,6 +102,40 @@ export class TenderAutomaticReview {
     }
   }
   isActive(id: string) { return this.active.has(id); }
+  /** Explicit diagnostic read: no generation, adoption, private document export or writes. */
+  async diagnose(pid: string, id: string) {
+    await this.service.checkProject(pid);
+    const raw=this.service.documents.get(pid,PRODUCT,'bid_tender_execution');
+    const run=raw && JSON.parse(raw.markdown);
+    const entry=run?.automaticReviews?.find((item:{id:string})=>item.id===id);
+    const op=entry?.operationId && this.read(pid,entry.operationId);
+    const savedPlan=entry && this.service.documents.get(pid,PRODUCT,'bid_tender_auto_'+entry.id);
+    if (!entry || !op || !savedPlan) throw new WorkbenchError(404,'NOT_FOUND','Review record unavailable');
+    const plan=JSON.parse(savedPlan.markdown);
+    const file=run.files.find((item:{id:string})=>item.id===plan.fileId);
+    const manifest=file?.analysisManifest && this.service.documents.get(pid,PRODUCT,file.analysisManifest);
+    let validation:{valid:boolean;code?:string;issueId?:string;referenceIndex?:number}|undefined;
+    if (op.content && manifest) {
+      try {
+        const configuration=await versionConfiguration(this.service,pid);
+        const scope=(configuration.value.scopeMode || 'all')==='all' ? 'All tender lots and common requirements' : configuration.value.lot;
+        if(plan.goalId!==run.id || plan.basisDigest!==run.basisDigest || file.hash!==plan.sourceHash)
+          throw Error('Automatic review plan changed');
+        const transport=this.service.tender.transport(pid);
+        const bridge={request:(method:string,path:string)=>{
+          if(method!=='GET')throw Error('Diagnostic reads cannot mutate data');
+          return transport(method,path);
+        }};
+        await validateAutomaticReview(op.content,plan,{bridge,analysis:JSON.parse(manifest.markdown),plan:{target:scope}});
+        validation={valid:true};
+      } catch(error) { validation={valid:false,...automaticReviewFailure(error)}; }
+    }
+    return {id:entry.id,operationId:op.id,state:op.state,phase:op.phase,active:this.isActive(op.id),
+      code:op.code || entry.code,verified:op.verified===true,hasSavedOutput:!!op.content,
+      verdict:op.verdict,validation,policy:plan.policy,inputDigest:plan.inputDigest,
+      issues:plan.issues.map((issue:{id:string;segmentId:string})=>({id:issue.id,segmentId:issue.segmentId})),
+      updatedAt:op.updatedAt};
+  }
   busy(pid: string) { return [...this.projects.values()].includes(pid); }
   async settled() { await Promise.all(this.active.values()); }
   close() {this.closed=true;}

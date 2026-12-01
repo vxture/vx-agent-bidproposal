@@ -2,8 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildTenderBatches} from './batch-analysis.mjs';
 import {SourceVerification} from './source-verification.mjs';
-import {buildAutomaticReview,validateAutomaticReview,applyAutomaticDecision} from './source-auto-review.mjs';
+import {buildAutomaticReview,validateAutomaticReview,applyAutomaticDecision,automaticReviewFailure} from './source-auto-review.mjs';
 import {Requirements} from './requirements.mjs';
+
+test('validation diagnostics identify an exact check without leaking quotations or error text',async()=>{
+  const f=await fixture();
+  for(const [patch,code] of [
+    [{references:[{segmentId:f.issue.segmentId,quote:'unsupported confidential text'}]},'REVIEW_QUOTE_MISMATCH'],
+    [{references:[f.decision.references[0],null]},'REVIEW_REFERENCE_INVALID'],
+    [{kind:'conflict'},'REVIEW_MATERIAL_DECISION'],
+    [{references:[]},'REVIEW_MATERIAL_DECISION'],
+  ]) {
+    try {await validateAutomaticReview(result(f.plan,[{...f.decision,...patch}]),f.plan,f.verifier);assert.fail('unsafe result accepted');}
+    catch(error){const diagnostic=automaticReviewFailure(error);assert.equal(diagnostic.code,code);assert.equal(diagnostic.issueId,f.issue.id);
+      assert.doesNotMatch(JSON.stringify(diagnostic),/unsupported confidential text|Supply|30 days/);}
+  }
+  assert.deepEqual(automaticReviewFailure(new Error('private raw server failure')), {code:'REVIEW_VALIDATION_FAILED'});
+  assert.deepEqual(automaticReviewFailure(new SyntaxError('private raw model output')), {code:'REVIEW_JSON_INVALID'});
+});
 
 async function fixture() {
   const units=[{index:0,text:'First lot: monitoring equipment. Common rules apply to all bidders.',location:{page:1},tables:[],flags:[]},

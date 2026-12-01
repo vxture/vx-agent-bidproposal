@@ -483,7 +483,14 @@ const projectHandlers: Record<
     return missing();
   },
   'tender-execution': async ({service,pid,method,request,rest,access}) => {
-    if(method==='GET'&&rest.length===1)return json(await service.tender.view(pid));
+    if(method==='GET'&&rest.length===1){
+      const diagnostic=new URL(request.url).searchParams.get('reviewDiagnostic');
+      if(diagnostic!==null){
+        if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(diagnostic))throw new WorkbenchError(400,'INVALID_REQUEST','Invalid review identifier');
+        return json(await service.tender.automaticReview.diagnose(pid,diagnostic));
+      }
+      return json(await service.tender.view(pid));
+    }
     if(method==='POST'&&rest.length<=2){
       const raw=await jsonBody(request,64*1024);
       return json(await service.tender.command(pid,{...raw,requestId:text(raw,'requestId'),revision:int(raw,'revision')},access.principal,rest[1]||'command'));

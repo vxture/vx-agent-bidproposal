@@ -45,3 +45,26 @@ with the detailed tables (20/50/30); real acceptance must surface that source
 decision rather than silently rewrite it. Supplier identity, qualifications,
 price and signatures remain user-provided facts. Real model calls have not
 started in this checkout's Q4 run.
+
+## Live acceptance and read-only fault replay
+
+v0.3.30 / main94b33a01 was published through PR88 and protected deployment
+46699906143. Main46698858177 passed713 tests and four actual browser cases.
+The separate small-source run passed upload, ten-page original preview, two
+extraction batches and two source-verification batches. It then produced six
+REVIEW_VALIDATION_FAILED issues and six REVIEW_REJECTED issues. The owner asked
+to continue diagnosis. The run is paused; preserve all paid outputs. No automatic
+replay, large-file calls or Qinling changes are authorized by this diagnostic.
+
+Implement typed source-result validation diagnostics, a read-only replay of
+saved verified results in the existing authenticated tender view, retained safe
+independent-verdict reasons, and truthful settled/paused operation projection.
+Replay must never write business state or invoke AI. Preserve private operation
+documents and project access controls. Add deterministic regressions for exact
+failure locations, no-replay reads, refusal reasons and paused operations. Use
+the deployed diagnostic to identify the real failed check before changing its
+acceptance rule. No private source/model output belongs in the public repository.
+
+Owner decided the test draft follows detailed scores20/50/30 while retaining the
+original40/30/30 conflict explicitly. This is a draft decision, not a change to
+the external original or permission to invent missing supplier facts.
