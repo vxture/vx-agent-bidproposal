@@ -134,11 +134,10 @@ async function throwAtlasError(res: Response): Promise<never> {
 // endpointCode - the same choice /v1/embed and /v1/rerank would make.
 export const DEFAULT_ENDPOINT_CODE = "chat/default";
 
-// Atlas's own upstream time-to-first-byte timeout is 30s, and it may try an
-// endpoint's fallback model after the primary times out - so one call can
-// legitimately exceed 60s. This is the ceiling that lets Atlas finish rather
-// than converting its structured failure into an opaque client abort.
-const CALL_TIMEOUT_MS = 90_000;
+// Matched production requests succeeded after 137-174s while the former 90s
+// client bound abandoned them and retried paid work. Bound the complete reply,
+// not only headers, with margin below the documented 300s proxy idle limit.
+export const ATLAS_CALL_TIMEOUT_MS = 240_000;
 const PROBE_TIMEOUT_MS = 10_000;
 
 export type AtlasCallPhase = "exchanging" | "requesting" | "receiving";
@@ -146,9 +145,11 @@ export type AtlasCallObservation = { phase: AtlasCallPhase; requestId: string; a
 export type AtlasCallObserver = (event: AtlasCallObservation) => void;
 /** Typed correlation only; no provider prose, URL or request body. */
 export class AtlasTransportError extends Error {
-  readonly retryable = true;
   readonly plane: "identity" | "atlas";
   readonly code: string;
+  // After dispatch, a client abort says nothing about the upstream outcome.
+  // Only a failed identity exchange is safe for automatic retry here.
+  get retryable(): boolean { return this.plane === "identity"; }
   constructor(readonly requestId: string, readonly phase: AtlasCallPhase, aborted = false) {
     super("The AI transport did not complete within its bounded request");
     this.plane = phase === "exchanging" ? "identity" : "atlas";
@@ -284,7 +285,7 @@ export async function fetchChatCompletion(
         body,
       };
     },
-    CALL_TIMEOUT_MS,
+    ATLAS_CALL_TIMEOUT_MS,
     observe,
   );
   if (!res.ok) await throwAtlasError(res);

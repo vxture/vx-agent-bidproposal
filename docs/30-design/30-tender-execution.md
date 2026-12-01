@@ -377,3 +377,35 @@ matching exactly the saved step context, rather than assuming a healthy simple
 model probe establishes the real batch works. Keep initial 24,000-byte batch
 budgets and completed batches. Actual live AI completion remains an independent
 gate; public liveness and synthetic recovery cannot satisfy it.
+
+## Confirmed late-success correction (2026-12-01)
+
+Owner supplied the exact Atlas record for request
+a3c6e67d-cccb-4c1c-883a-cc013be16086, task
+ti_10edc3bd372b464d8c5ceb3e3ac2fed8: success, deepseek-v4-flash,
+137437ms and42046 total tokens. The matching product turn aborted after90.1s.
+The screenshot also shows two same-task successes at139700ms and174199ms.
+This is evidence of a product deadline mismatch and overlapping paid retries,
+not proof of a provider-account refusal. Reported output-token counts are usage,
+not proof that all tokens became visible JSON; reasoning breakdown is unknown.
+
+Supersede the earlier instruction to retain90s: use one bounded240s deadline
+for the complete nonstreaming Atlas call, including response-body consumption.
+That covers the observed174.2s call with margin while remaining below the
+documented300s public proxy idle limit and existing10-minute inactivity limit.
+Keep token exchange10s and model routing/source/batch budgets unchanged.
+
+A local Atlas request/body timeout or abort has an unknown upstream outcome.
+It must not become TransientError and silently mint a new request UUID. Fail
+the task once, retain correlation, and use the existing explicit same-job retry
+after inspection. Identity exchange failures remain eligible for their bounded
+retry because no model request was sent. Explicit Atlas retryable errors keep
+their existing provider-declared behavior. No runtime-kernel changes are needed.
+
+Update Chinese failure guidance to distinguish unknown remote outcome from a
+confirmed rejected call. Do not invent model-specific request parameters or
+alter central DeepSeek thinking configuration without the actual Atlas contract.
+The observed large output usage remains a separate optimization question.
+Tests must cover delayed success past the old deadline, full-body deadline,
+exactly one model request for ambiguous timeout through the real Harness,
+explicit recovery retaining the first four outputs, and genuine503 retries.

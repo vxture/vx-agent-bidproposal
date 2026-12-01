@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { syntheticRuntime, tenderAccess as access, tenderPrincipal as principal } from "../../test-support/tender-runtime";
 import { firstVersion, EMPTY_PROPOSAL } from "@bidproposal/shared/proposal-configuration";
 import { AtlasTurnResolver } from "../capability/turn";
+import { ATLAS_CALL_TIMEOUT_MS } from "../chat/atlas-client";
 import { resetS2STokenCache } from "../lib/s2s-token";
 import { executionGateway } from "./execution-gateway";
 import { authorizeExecution } from "./identity";
@@ -20,11 +21,17 @@ import type { BidRuntime } from "./service";
 
 // Real Harness, queue, encrypted storage, batch parser and HTTP adapters.
 // The upstream and identity are local synthetic ports, never live credentials.
-for (const mode of ["suspended", "timeout"]) test(`four completed batches survive a fifth-batch HTTP outage; ${mode} recovery completes the original job`, async () => {
+for (const mode of ["suspended", "timeout", "ambiguous"]) test(`four completed batches survive a fifth-batch HTTP outage; ${mode} recovery completes the original job`, async (t) => {
+  if (mode === "ambiguous") {
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+    t.mock.method(AbortSignal, "timeout", (ms: number) => realTimeout(ms === ATLAS_CALL_TIMEOUT_MS ? 1000 : ms));
+  }
   const root = mkdtempSync(join(tmpdir(), "bid-http-recovery-"));
   const keys = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET"];
   const saved = new Map(keys.map((key) => [key, process.env[key]]));
   let restored = false, failures = 0, service: BidRuntime | undefined;
+  let releaseFifth!: () => void;
+  const fifthGate = new Promise<void>(resolve => { releaseFifth = resolve; });
   const extracted = new Map<string, number>(), httpErrors: unknown[] = [];
   const extractionContexts = new Map<string, string>();
   const server = createServer(async (req, res) => {
@@ -50,7 +57,9 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
         extractionContexts.set(input.batchId, JSON.stringify(input));
       }
       if (!verification && input.runId && input.segments && input.batchId === "batch-5" && !restored) {
-        failures++; res.statusCode = 503;
+        failures++; await fifthGate; // Keep the in-flight retry guard deterministic.
+        if (mode === "ambiguous") return; // Upstream outcome unknown; no response headers.
+        res.statusCode = 503;
         res.end(JSON.stringify({ code: "PROVIDER_UNAVAILABLE", message: "Synthetic upstream outage", retryable: true, requestId: randomUUID() })); return;
       }
       let message, result;
@@ -128,22 +137,26 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
     const busyJob = runtime.jobs.list(pid, "bidproposal")[0]!;
     const busyRetry = await runtime.run(access, () => runtime.tender.transport(pid, principal)("POST", "/jobs/" + busyJob.id + "/control", { action: "retry" }));
     assert.equal(busyRetry.status, 409, "retry must not interrupt or duplicate an in-flight provider call");
-    await drive((value) => value.progress.files[0]?.analysis?.current?.taskState === "suspended");
+    releaseFifth();
+    await drive((value) => value.progress.files[0]?.analysis?.current?.taskState === (mode === "ambiguous" ? "failed" : "suspended") &&
+      (mode !== "ambiguous" || value.progress.files[0]?.analysis?.state === "error"));
     const original = runtime.jobs.list(pid, "bidproposal")[0]!;
     assert.equal(original.steps.length, 12); assert.equal(original.steps.filter((step) => step.state === "done").length, 4);
-    assert.equal(failures, 3, "the actual bounded provider retry ran before suspension");
+    assert.equal(failures, mode === "ambiguous" ? 1 : 3, "unknown remote outcome never silently resubmits; declared 503 still retries");
     const failure = state.progress.files[0].analysis.current.failure;
-    assert.equal(failure.code, "PROVIDER_UNAVAILABLE"); assert.equal(failure.status, 503);
+    assert.equal(failure.code, mode === "ambiguous" ? "CALL_TIMEOUT" : "PROVIDER_UNAVAILABLE");
+    assert.equal(failure.status, mode === "ambiguous" ? undefined : 503);
     const trace = state.progress.files[0].analysis.current.trace;
-    assert.equal(trace.phase, "failed"); assert.deepEqual(trace.events.map((event: { phase: string }) => event.phase), ["authorizing", "calling", "exchanging", "requesting", "receiving", "failed"]);
-    assert.ok(trace.requestId); assert.equal(trace.httpStatus, 503);
+    assert.equal(trace.phase, "failed"); assert.deepEqual(trace.events.map((event: { phase: string }) => event.phase),
+      mode === "ambiguous" ? ["authorizing", "calling", "exchanging", "requesting", "failed"] : ["authorizing", "calling", "exchanging", "requesting", "receiving", "failed"]);
+    assert.ok(trace.requestId); assert.equal(trace.httpStatus, mode === "ambiguous" ? undefined : 503);
     assert.equal(trace.capability, "requirement_analysis"); assert.equal(trace.endpointCode, "chat/default");
     assert.ok(trace.requestBytes > 0);
     assert.ok(trace.elapsedMs >= 0);
     await assert.rejects(call(["projects", pid, "documents", taskTraceKey(original.steps[4]!.taskInstanceId!)]), /unavailable/);
-    assert.match(failure.message, /\u670d\u52a1\u4e0d\u53ef\u7528/);
+    assert.match(failure.message, mode === "ambiguous" ? /\u505c\u6b62\u81ea\u52a8\u91cd\u53d1/ : /\u670d\u52a1\u4e0d\u53ef\u7528/);
     const diagnosticKey = taskFailureKey(original.steps[4]!.taskInstanceId!);
-    assert.equal(JSON.parse(runtime.documents.get(pid, "bidproposal", diagnosticKey)!.markdown).code, "PROVIDER_UNAVAILABLE");
+    assert.equal(JSON.parse(runtime.documents.get(pid, "bidproposal", diagnosticKey)!.markdown).code, failure.code);
     await assert.rejects(call(["projects", pid, "documents", diagnosticKey]), /unavailable/);
     const exported = await (await call(["host", "projects", pid, "export"])).text();
     assert.doesNotMatch(exported, /runtime_auth_execution_failure|runtime_auth_execution_trace|synthetic-user-token/);
@@ -151,7 +164,13 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
     const firstTasks = original.steps.slice(0, 4).map((step) => step.taskInstanceId);
     const firstOutputs = original.steps.slice(0, 4).map((step) => runtime.documents.get(pid, "bidproposal", step.resultDocument!)!.markdown);
     let issue;
-    if (mode === "suspended") {
+    if (mode === "ambiguous") {
+      await runtime.tender.advance(pid); state = await view();
+      issue = state.run.issues.find((issue: any) => issue.type === "failure" && issue.state === "open");
+      assert.equal(failures, 1);
+      assert.equal(runtime.jobs.get(pid, "bidproposal", original.id)!.state, "error");
+      restored = true;
+    } else if (mode === "suspended") {
       assert.equal((await command("pause")).status, 200);
       restored = true;
       await assert.rejects(command("resume"), { code: "TENDER_RECOVERY_REQUIRED" });
@@ -181,7 +200,9 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
     const retried = await call(["projects", pid, "tender-execution", "decision"], "POST", decision);
     assert.equal(retried.status, 200, JSON.stringify(await retried.json()));
     const stopKey = taskStopKey(original.steps[4]!.taskInstanceId!);
-    assert.equal(JSON.parse(runtime.documents.get(pid, "bidproposal", stopKey)!.markdown).reason, mode === "timeout" ? "inactivity_timeout" : "explicit_retry");
+    const stop = runtime.documents.get(pid, "bidproposal", stopKey);
+    if (mode === "ambiguous") assert.equal(stop, undefined, "the task already failed once; explicit recovery need not cancel it");
+    else assert.equal(JSON.parse(stop!.markdown).reason, mode === "timeout" ? "inactivity_timeout" : "explicit_retry");
     await assert.rejects(call(["projects", pid, "documents", stopKey]), /unavailable/);
     await call(["projects", pid, "tender-execution", "decision"], "POST", decision);
     await drive((value) => value.run.state === "completed");
@@ -203,6 +224,7 @@ for (const mode of ["suspended", "timeout"]) test(`four completed batches surviv
     assert.deepEqual(state.sourceProblems, []);
     assert.deepEqual(httpErrors, []);
   } finally {
+    releaseFifth();
     runtime.close(); server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve()));
     for (const key of keys) { const value = saved.get(key); if (value === undefined) delete process.env[key]; else process.env[key] = value; }
     resetS2STokenCache(); rmSync(root, { recursive: true, force: true });

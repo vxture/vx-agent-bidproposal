@@ -1,5 +1,18 @@
 # Agent entry point
 
+Confirmed root2026-12-01: owner Atlas exact requesta3c6e67d-cccb-4c1c-883a-cc013be16086
+for fifthti_10edc3bd372b464d8c5ceb3e3ac2fed8 succeeded137437ms/42046tokens
+after product90.1s abort. Same-task screenshot successes139700/174199ms prove
+the deadline mismatch and paid retry overlap. No missing-balance claim. Design30
+and batch330s28 registered before code: complete Atlas bound240s, no automatic
+retry for ambiguous Atlas transport timeout/abort; identity/declared503 remain
+bounded transient. Explicit same-job recovery retains first4. No routing, batch,
+provider-thinking or unsupported output-parameter change. Full authorization
+continues through protected publication. New branchcodex/atlas-long-call-budget
+from API-verified exactorigin/mainb1d52a7b after git fetch timed out.
+v0.3.25 LIVEb1d52a7b, run46500956491/digest1216976ac55c998d808a3c275a1144e1da38d88091de06b8c0e4d9c0eab03f3a;
+603 tests/main gates/Sonar/Writer/29 public passed. New fix not yet published.
+
 Owner2026-12-01 supplied the operator route view: chat/default and chat/extract
 primary deepseek-v4-flash; owner has verified the routes. Stop asking for that
 same information. New explicit full authorization covers systematic diagnosis,
