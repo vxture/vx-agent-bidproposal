@@ -80,7 +80,7 @@ acceptance and publication approval; do not mutate the current live checkpoint.
 
 ## Local implementation evidence
 
-Previous full application suite:494 tests pass. Final shared model suite:173 pass; desktop
+Final local application suite:495 tests pass. Shared model suite:174 pass; desktop
 adapter suite:7 pass. Workspace types and docs/data/placeholder/port/ruleset/SCA
 consistency guards pass. Latest affected review/queue/progress cases also pass.
 The application compiles and generates its static pages locally, but Windows
@@ -132,5 +132,7 @@ That guard is implemented for both verification recovery and source operations.
 Concurrent continuation does not dispatch another review. A verified other-lot
 disposition also marks a previously adopted row excluded, retaining its original
 content and evidence so historical fallback cannot return it to writing. The
-final173-model-test suite covers this boundary. Exact final CI/Writer and the
+model suite covers this boundary. Scope changes invalidate resolved scope and
+relationship decisions while preserving structural decisions and paid reading/
+extraction IDs. Exact final CI/Writer and the
 owner's consolidated acceptance remain required before release approval.
