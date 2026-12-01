@@ -15,7 +15,7 @@ for (const mode of ['pass','wrong-quote','negative','pause']) test(`durable sour
   let service:BidRuntime,extractions=0,reviews=0,verifications=0,release!:()=>void,entered!:()=>void;
   const gate=new Promise<void>(resolve=>{release=resolve;}),started=new Promise<void>(resolve=>{entered=resolve;});
   const options={transform:async(request:any,output:any)=>{
-    if(request.capability==='verify:tender_exception_check') {verifications++;return{kind:'verdict',passed:mode!=='negative'};}
+    if(request.capability==='verify:tender_exception_check') {verifications++;return{kind:'verdict',passed:mode!=='negative',reason:'Independent evidence assessment'};}
     if(request.capability.startsWith('verify:'))return output;
     const input=JSON.parse(request.context[0].content.text);
     const value=JSON.parse(output.content);
@@ -36,7 +36,7 @@ for (const mode of ['pass','wrong-quote','negative','pause']) test(`durable sour
     return{kind:'content',content:JSON.stringify(value)};
   }};
   service=syntheticRuntime(root,options);
-  const call=(path:string[],method='GET',body?:unknown)=>service.run(access,()=>dispatch(service,access,path,
+  const call=(path:string[],method='GET',body?:unknown)=>service.run(access,()=>dispatch(service,access,path.map(part=>part.split('?')[0]!),
     new Request('https://local.test/api/workbench/'+path.join('/'),{method,...(body?{headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})})));
   try{
     const created=await(await call(['projects'],'POST',{requestId:randomUUID(),project:{...EMPTY_PROPOSAL,name:'Automatic source review',ownerId:principal.sub},version:firstVersion(principal.sub),
@@ -61,6 +61,26 @@ for (const mode of ['pass','wrong-quote','negative','pause']) test(`durable sour
       await new Promise(resolve=>setTimeout(resolve,10));
     }
     const state=await view(),issues=state.run.issues;
+    const entry=state.run.automaticReviews[0];
+    const beforeDiagnostic=service.documents.get(pid,'bidproposal','bid_tender_execution');
+    const counts=[extractions,reviews,verifications];
+    const diagnostic=await(await call(['projects',pid,'tender-execution?reviewDiagnostic='+entry.id])).json();
+    assert.deepEqual([extractions,reviews,verifications],counts,'diagnostics never invoke AI');
+    assert.deepEqual(service.documents.get(pid,'bidproposal','bid_tender_execution'),beforeDiagnostic,'diagnostics never write the goal');
+    assert.equal(diagnostic.hasSavedOutput,true);
+    assert.doesNotMatch(JSON.stringify(diagnostic),/runtime_auth_|Monitoring must run|source_exception_review|local-w2-session/);
+    if(mode==='wrong-quote') {
+      assert.equal(diagnostic.validation.code,'REVIEW_QUOTE_MISMATCH');
+      assert.ok(diagnostic.validation.issueId);assert.equal(diagnostic.validation.referenceIndex,0);
+    }
+    if(mode==='negative') {
+      assert.equal(diagnostic.verdict.passed,false);assert.equal(diagnostic.verdict.reason,'Independent evidence assessment');
+      assert.equal(diagnostic.validation.valid,true);assert.equal(diagnostic.verified,false);
+    }
+    if(mode==='pause') {
+      assert.equal(state.progress.automatic[0].state,'blocked');
+      assert.equal(state.progress.automatic[0].active,false);
+    }
     assert.equal(extractions,1);assert.equal(reviews,1);
     const planDocument='bid_tender_auto_'+state.run.automaticReviews[0].id;
     await assert.rejects(call(['projects',pid,'documents',planDocument],'PUT',{markdown:'{}',revision:1}),/owns/);
