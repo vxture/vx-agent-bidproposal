@@ -19,13 +19,14 @@ with zipfile.ZipFile(root / "browser-proposal.docx") as package:
     document = etree.fromstring(xml)
     text = "".join(document.xpath("//w:t/text()", namespaces=ns))
     assert "Q3 \u667a\u6167\u56ed\u533a\u76d1\u6d4b\u670d\u52a1" in text
-    assert "Q3 response" in text
     assert "24 hours" in text
     assert "isolated second project" not in text
     assert b"TOC" in xml
     furniture = b"".join(package.read(name) for name in package.namelist() if name.startswith(("word/header", "word/footer")))
     assert b"PAGE" in furniture
     assert b"Q3 TEMPLATE HEADER" in furniture
+    assert b"Q3 response" in furniture
+    assert b"{{documentName}}" not in furniture
     assert "Q3 TEMPLATE BODY MUST NOT APPEAR" not in text
 pdf = root / "browser-proposal.pdf"
 assert pdf.read_bytes().startswith(b"%PDF-")

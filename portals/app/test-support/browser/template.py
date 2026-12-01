@@ -10,7 +10,7 @@ section = doc.sections[0]
 section.page_width, section.page_height = Mm(210), Mm(297)
 section.top_margin = section.bottom_margin = Mm(24)
 section.left_margin = section.right_margin = Mm(25)
-section.header.paragraphs[0].text = "Q3 TEMPLATE HEADER"
+section.header.paragraphs[0].text = "Q3 TEMPLATE HEADER {{projectName}} / {{documentName}}"
 footer = section.footer.paragraphs[0]
 footer.text = "Q3 TEMPLATE PAGE "
 field = OxmlElement("w:fldSimple")

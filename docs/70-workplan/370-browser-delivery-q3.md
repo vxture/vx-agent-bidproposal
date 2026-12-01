@@ -109,3 +109,8 @@ browser job now pins supported Ubuntu24.04. Sonar also identified overlapping
 scope-evidence regex scans in the combined Q2 baseline. Linear ordered scans and
 an adversarial100k-character regression replace them without widening scope or
 crossing source lines. Fresh final-head checks remain required.
+Final local four-scenario browser run passes on37dea932 (4.6minutes), including
+both actual process restarts and no silent model replay. The remaining Sonar
+security finding was a relative Windows taskkill invocation in test support;
+its fixed system executable path replaces PATH lookup. The template fixture
+now explicitly requests project/document placeholder substitution in its header.

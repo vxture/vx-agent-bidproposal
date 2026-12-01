@@ -37,7 +37,7 @@ export async function browserApp() {
   async function stop() {
     if (!child || child.exitCode !== null) return;
     const ended = new Promise<void>(done => child!.once("exit", () => done()));
-    if (process.platform === "win32") await new Promise<void>(done => { spawn("taskkill", ["/pid", String(child!.pid), "/t", "/f"], { windowsHide: true, stdio: "ignore" }).once("exit", () => done()); });
+    if (process.platform === "win32") await new Promise<void>(done => { spawn("C:\\Windows\\System32\\taskkill.exe", ["/pid", String(child!.pid), "/t", "/f"], { windowsHide: true, stdio: "ignore" }).once("exit", () => done()); });
     else process.kill(-child.pid!, "SIGKILL"); // Kill Next CLI AND its server worker, not only the launcher.
     await ended;
   }
