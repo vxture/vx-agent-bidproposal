@@ -147,6 +147,11 @@ function RequestCard({ issue, session }) {
     if (!issue.choices.includes(choice)) setChoice(issue.choices[0] || "");
   }, [issue.choices, choice]);
   const explanation = issue.type === "failure" ? { text: tenderMessage(issue.detail) } : tenderSourceExplanation(issue.detail);
+  if(issue.review?.state==='blocked') return <Card className="jadera-tender-request" data-issue={issue.id}>
+    <strong>{'\u81ea\u52a8\u590d\u6838\u9700\u8981\u91cd\u8bd5'}</strong><p>{issue.review.reason}</p>
+    <p>{'\u4ec5\u91cd\u8bd5\u6b64\u9879\u7591\u70b9\u590d\u6838\uff0c\u53ef\u80fd\u4ea7\u751f AI \u7528\u91cf\uff1b\u539f\u6587\u3001\u5df2\u5b8c\u6210\u7684\u89e3\u8bfb\u548c\u5176\u4ed6\u5904\u7406\u8bb0\u5f55\u4fdd\u7559'}</p>
+    <Button size="xl" disabled={session.snapshot.busy} onClick={()=>session.tenderCommand('decision',{issueId:issue.id,choice:'retry-review',note:'\u7528\u6237\u660e\u786e\u91cd\u8bd5\u6b64\u9879\u81ea\u52a8\u590d\u6838\uff0c\u4fdd\u7559\u539f\u6587\u548c\u5df2\u5b8c\u6210\u7ed3\u679c'})}>{'\u91cd\u8bd5\u81ea\u52a8\u590d\u6838'}</Button>
+  </Card>;
   if (issue.jobId && ["failure", "timeout"].includes(issue.type) && issue.choices.includes("retry-job")) {
     const stopping = issue.type === "timeout" && tenderProgress(session.tender)?.stateKey === "stopping";
     return <Card className="jadera-tender-request" data-issue={issue.id}>
@@ -265,7 +270,15 @@ function ReviewEvidence({issue,session}) {
     {detail?<><p>{detail.reason}</p>{detail.references.map((ref,index)=><blockquote key={ref.segmentId+index} className="mt-sm text-body-sm text-muted-foreground">{ref.quote}</blockquote>)}</>:null}
   </details>;
 }
-function TenderReviewQueue({session}) {
+function DecisionGroup({group,session}) {
+  const [visited,setVisited]=useState(false),[shown,setShown]=useState(6);
+  return <details className="rounded-md border border-border" data-decision-group onToggle={event=>{if(event.currentTarget.open)setVisited(true);}}>
+    <summary className="cursor-pointer rounded-md p-lg hover:bg-muted/50 focus-visible:outline-2"><strong>{group.title}</strong><span className="ml-md text-body-sm text-muted-foreground">{group.items.length+' \u9879'+(group.fileName ? ' \u00b7 '+group.fileName : '')}</span></summary>
+    {visited?<div className="flex flex-col gap-md p-md">{group.items.slice(0,shown).map(issue=><RequestCard key={issue.id} issue={issue} session={session}/>)}
+      {shown<group.items.length?<Button variant="secondary" onClick={()=>setShown(n=>n+6)}>{'\u67e5\u770b\u66f4\u591a\u4e8b\u9879'}</Button>:null}</div>:null}
+  </details>;
+}
+export function TenderReviewQueue({session}) {
   const queue=tenderReviewQueue(session.tender),[shown,setShown]=useState(10);
   const files=session.tender?.run?.files || [];
   return <div className="jadera-tender-requests" data-review-queue>
@@ -277,10 +290,7 @@ function TenderReviewQueue({session}) {
     {queue.system.length ? <details open><summary className="cursor-pointer rounded-md p-md hover:bg-muted/50 focus-visible:outline-2">{'\u7cfb\u7edf\u5f85\u5904\u7406\uff08'+queue.system.length+'\uff09'}</summary>
       <p className="text-body-sm text-muted-foreground">{'\u6267\u884c\u6216\u6838\u9a8c\u5f02\u5e38\uff0c\u4e0d\u4ee3\u8868\u9700\u8981\u4f60\u4f5c\u4e1a\u52a1\u53d6\u820d\u3002\u539f\u95ee\u9898\u548c\u7ed3\u679c\u5747\u4fdd\u7559\u3002'}</p>
       {queue.system.map(issue=><RequestCard key={issue.id} issue={issue} session={session}/>)}</details> : null}
-    {queue.groups.map(group=><details key={group.id} className="rounded-md border border-border" data-decision-group>
-      <summary className="cursor-pointer rounded-md p-lg hover:bg-muted/50 focus-visible:outline-2"><strong>{group.title}</strong><span className="ml-md text-body-sm text-muted-foreground">{group.items.length+' \u9879'+(group.fileName ? ' \u00b7 '+group.fileName : '')}</span></summary>
-      <div className="flex flex-col gap-md p-md">{group.items.map(issue=><RequestCard key={issue.id} issue={issue} session={session}/>)}</div>
-    </details>)}
+    {queue.groups.map(group=><DecisionGroup key={group.id} group={group} session={session}/>)}
     {queue.processed.length ? <details className="rounded-md border border-border"><summary className="cursor-pointer rounded-md p-lg hover:bg-muted/50 focus-visible:outline-2">{'\u5df2\u5904\u7406\u8bb0\u5f55\uff08'+queue.processed.length+'\uff09'}</summary>
       <div className="flex flex-col gap-md p-lg">{queue.processed.slice(0,shown).map(issue=><div key={issue.id} className="border-b border-border pb-md">
         <strong className="text-body-sm">{files.find(f=>f.id===issue.fileId)?.name || issue.title}</strong><p>{issue.review?.reason || issue.note || issue.detail}</p>

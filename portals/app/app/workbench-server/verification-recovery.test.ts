@@ -40,6 +40,7 @@ for (const mode of ["pass", "negative", "prose", "restart", "changed", "paused",
       for (let i=0;i<300;i++) {
         if (stopped) break;
         await service.tender.advance(pid);
+        for (const job of service.jobs.list(pid,"bidproposal")) await service.jobs.tick(pid,"bidproposal",job.id);
         await new Promise(resolve => setTimeout(resolve,10));
       }
       for (let i=0;i<100 && service.tasks.isRunning((await service.runtime.listTaskInstances(pid)).at(-1)!.id);i++)

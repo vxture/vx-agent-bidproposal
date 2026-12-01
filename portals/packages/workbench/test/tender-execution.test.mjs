@@ -345,6 +345,17 @@ test('adding an addendum reuses old extraction jobs, keeps requirement identitie
   assert.ok(originals.every(id=>state.requirements.some(r=>r.id===id)));
   assert.equal([...f.jobs.values()].filter(j=>j.steps[0].taskId==='analyze_tender_batch').length,3);
 });
+test('a current-basis review reopens obsolete doubts without applying their previous scope decision',()=>{
+  const f=fixture(),controller=f.create();
+  controller.value={issues:[{id:'same-source',type:'source',state:'obsolete',choice:'other',note:'Old lot decision',
+    review:{state:'resolved',kind:'scope',reason:'Old evidence'},resolvedBy:'xiaoyu:source-exception-v1'}]};
+  const issue=controller.issue('same-source','source','Check current scope','Current review reason',['target','shared','other'],{candidateId:'same-candidate'});
+  assert.equal(issue.state,'open');assert.equal(issue.choice,undefined);assert.equal(issue.review,undefined);
+  assert.equal(issue.detail,'Current review reason');assert.equal(issue.history[0].choice,'other');
+  assert.equal(issue.history[0].review.reason,'Old evidence');
+  assert.equal(controller.value.issues.length,1);
+});
+
 test('changed scope reuses original reading but renews source verification before confirming requirements',async()=>{
   const f=fixture();await start(f);let state=await drive(f);const old=state.requirements.map(r=>r.id);
   f.ports.snapshot=async()=>({revision:2,scope:'Lot one only',files:f.files});

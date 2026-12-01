@@ -265,6 +265,12 @@ export class TenderExecution {
   }
   issue(id, type, title, detail, choices, extra = {}) {
     let issue = this.value.issues.find((i) => i.id === id);
+    if (issue?.state==='obsolete') {
+      const {history,...prior}=issue;
+      issue={id,type,title,detail,choices,state:'open',createdAt:now(),...extra,
+        history:[...(history || []),{...prior,reopenedAt:now(),reason:'current-basis-recheck'}]};
+      this.value.issues[this.value.issues.findIndex(i=>i.id===id)]=issue;
+    }
     if (!issue) {
       issue = { id, type, title, detail, choices, state: "open", createdAt: now(), ...extra };
       this.value.issues.push(issue);
@@ -842,6 +848,7 @@ export class TenderExecution {
       plan = built.plan;
       entry = {id:crypto.randomUUID(),fileId:file.id,basisDigest:this.value.basisDigest,inputDigest:plan.inputDigest,
         issueIds:plan.issues.map(i=>i.id),state:'processing',createdAt:now()};
+      entry.operationId='ar_'+entry.id.replaceAll('-','');
       checked(await this.bridge.request('PUT','/documents/bid_tender_auto_'+entry.id,{revision:0,markdown:JSON.stringify(plan)}));
       this.value.automaticReviews = [...(this.value.automaticReviews || []),entry];
       for (const id of entry.issueIds) this.value.issues.find(i=>i.id===id).review={state:'processing',operation:entry.id};
@@ -874,7 +881,10 @@ export class TenderExecution {
       entry.state='blocked'; entry.code=/^REVIEW_[A-Z_]+$/.test(error.message) ? error.message : 'REVIEW_VALIDATION_FAILED';
       for (const id of entry.issueIds) {
         const issue=this.value.issues.find(i=>i.id===id && i.state==='open');
-        if (issue) issue.review={state:'blocked',code:entry.code,reason:'\u81ea\u52a8\u590d\u6838\u672a\u5f97\u51fa\u53ef\u91c7\u7528\u7684\u7ed3\u8bba\uff0c\u539f\u95ee\u9898\u4e0e\u8bc1\u636e\u4fdd\u7559'};
+        if (issue) {
+          issue.review={state:'blocked',code:entry.code,reason:'\u81ea\u52a8\u590d\u6838\u672a\u5f97\u51fa\u53ef\u91c7\u7528\u7684\u7ed3\u8bba\uff0c\u539f\u95ee\u9898\u4e0e\u8bc1\u636e\u4fdd\u7559'};
+          if (!issue.choices.includes('retry-review')) issue.choices.push('retry-review');
+        }
       }
     }
     await this.save();
@@ -1158,6 +1168,13 @@ export class TenderExecution {
       this.remember(input, actor);
       await this.save();
       return this.view();
+    }
+    if (input.choice==='retry-review' && issue.review?.state==='blocked') {
+      issue.reviewHistory=[...(issue.reviewHistory || []),{...issue.review,at:now(),retriedBy:actor.sub}];
+      delete issue.review;
+      issue.choices=issue.choices.filter(choice=>choice!=='retry-review');
+      this.value.state='running';
+      this.remember(input,actor);await this.save();return this.view();
     }
     if (issue.type === "role") {
       file.role = input.choice;

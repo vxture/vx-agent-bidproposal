@@ -60,12 +60,17 @@ for (const mode of ['pass','wrong-quote','negative','pause']) test(`durable sour
     }
     const state=await view(),issues=state.run.issues;
     assert.equal(extractions,1);assert.equal(reviews,1);
+    const planDocument='bid_tender_auto_'+state.run.automaticReviews[0].id;
+    await assert.rejects(call(['projects',pid,'documents',planDocument],'PUT',{markdown:'{}',revision:1}),/owns/);
     if(mode==='pass') {
       assert.equal(issues.filter((i:any)=>i.resolvedBy==='xiaoyu:source-exception-v1').length,2);
       const human=issues.find((i:any)=>i.review?.state==='human');
       assert.equal(human.state,'open');assert.equal(human.review.kind,'missing_material');
       assert.ok(issues.filter((i:any)=>i.state==='resolved').every((i:any)=>i.review.references.length));
       assert.equal(state.run.automaticReviews[0].state,'completed');
+      const evidence=issues.find((i:any)=>i.review?.evidenceDocument).review;
+      const saved=service.documents.get(pid,'bidproposal',evidence.evidenceDocument)!;
+      assert.ok(JSON.parse(saved.markdown).decisions.some((d:any)=>d.references.some((r:any)=>r.quote==='Monitoring must run for 24 hours.')));
       assert.equal(verifications,1);
       const before=JSON.stringify(issues),count=reviews;
       service.close();service=syntheticRuntime(root,options);
@@ -75,7 +80,15 @@ for (const mode of ['pass','wrong-quote','negative','pause']) test(`durable sour
       assert.ok(issues.every((i:any)=>i.state==='open'));
       assert.equal(verifications,mode==='pause'?0:1);
       if(mode==='pause')assert.equal(state.run.state,'paused');
-      else assert.ok(issues.every((i:any)=>i.review?.state==='blocked'));
+      else {
+        assert.ok(issues.every((i:any)=>i.review?.state==='blocked'));
+        const issue=issues[0];assert.ok(issue.choices.includes('retry-review'));
+        await call(['projects',pid,'tender-execution'],'POST',{requestId:randomUUID(),revision:state.revision,issueId:issue.id,
+          choice:'retry-review',note:'Explicitly retry the failed source review only'});
+        const next=(await view()).run.issues.find((i:any)=>i.id===issue.id);
+        assert.equal(next.state,'open');assert.equal(next.review,undefined);assert.equal(next.reviewHistory[0].state,'blocked');
+        assert.equal(extractions,1);assert.equal(reviews,1,'a decision records intent; it does not synchronously replay extraction');
+      }
     }
     assert.doesNotMatch(JSON.stringify(state.progress),/runtime_auth_|content|local-w2-session/);
   }finally{release();await service!.tender.automaticReview.settled();service!.close();await rm(root,{recursive:true,force:true,maxRetries:8,retryDelay:50});}
