@@ -32,6 +32,18 @@ test("execution problems precede source questions and known capacity errors expl
   for (const message of ["A requirement is too large for bounded relationship review", "Relationship review exceeds the current capacity; narrow the response scope without dropping evidence", "Relationship input exceeds the saved task budget"])
     assert.match(tenderMessage(message), /\u5206\u6279\u5bb9\u91cf.*\u5c1a\u672a\u53d1\u8d77.*\u7ed3\u679c\u4fdd\u7559/);
 });
+
+test('an excluded main source blocks execution without presenting saved batches as zero',()=>{
+  const data=fixture();
+  Object.assign(data.run,{phase:'relationships',files:[{id:'main',role:'tender',excluded:true,state:'excluded'}]});
+  Object.assign(data.progress.files[0]!,{analysis:{state:'completed',completed:12,total:12},verification:{state:'completed',completed:17,total:17}});
+  const view=tenderProgress(data)!;
+  assert.equal(view.missingMain,true);assert.equal(view.processing,false);assert.equal(view.blocked,true);
+  assert.equal(view.steps.find(step=>step.id==='analysis')!.detail,'12/12 \u6279\u6b21');
+  assert.equal(view.steps.find(step=>step.id==='verification')!.detail,'17/17 \u6279\u6b21');
+  assert.match(view.state,/\u4e3b\u62db\u6807\u6587\u4ef6\u5f85\u6062\u590d/);
+  assert.equal(tenderPrimaryAction(data).action,'resume');
+});
 test("progress uses actual bounded job counts and never presents a stage number as an overall percentage", () => {
   const data = fixture(), p = tenderProgress(data)!;
   assert.equal(p.meter.completed, 2); assert.equal(p.meter.total, 12);

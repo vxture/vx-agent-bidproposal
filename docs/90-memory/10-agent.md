@@ -1,5 +1,26 @@
 # Agent entry point
 
+Activephase5repair2026-12-01 extends draftPR81 on samecheckout/branch. Owner
+authorizes handling stalledphase5/262requests. Latest screenshot after typing
+onlycontinueexecution shows main tender EXCLUDED and0/0. Exact live cause
+unknown; generic chat has no mutationtools and phrase wasn't an exactintent.
+CUA stillunavailable/ordinarySSHtimeout; no production state mutation performed.
+Design30/batch330s32 registeredbeforecode. Changes now local: compactschema2
+relationshipgroup/pairmanifest, deterministic sequential<=800KB/80step pages,
+same14KBitem/18KBgroup/900KBdoc bounds, allpaircoverage. Legacy schema1 retained.
+Aggregatepageprogress/jobownership/cancel/retrystops coverallpages. Main exclusion
+rejected; explicitresume can restore ONLY unchangedcurrentmainID/hash, reopen
+obsolete/excluded doubts, retain olddecisionhistory andall saved taskoutputs.
+Generic exactcontinue selects one savedgoal orreturns ambiguity; no inferred
+business decisions. UIretains saved12/12,17/17 counts instead offalse0/0.
+Safecontrollerfailurecodes/counts added. Local262longrows reproducesold8group
+error;newcoverage/budgets/legacy tests pass. ActualHarness240rows multipage
+failednextpage,restart/explicitretry preserves priorIDs/bytes andcompletes.
+Actualchat restore/noreplay passes. Baselinefull634(473app+154models+7desktop),
+types/guards pass; finalfocus/CIstillneeded afterlatestsmallrefinements.
+HOLD publication remains explicit: no merge/tag/deploy until releaseinstruction.
+Neverclaim livefixed/recovered or262issuesresolved. No agents/newworktrees.
+
 Final held candidate2026-12-01: PR81 draft, code head26b19d382d292f2db131926ab2848444209439f3,
 treea868b8fe045119058b96b5fd8015ae19c669d98c. Local622tests(469app+146models+7desktop),
 types/frozeninstall/staticguards passed. Exact-head CI46575847819 five required

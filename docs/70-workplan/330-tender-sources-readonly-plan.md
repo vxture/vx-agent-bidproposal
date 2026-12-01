@@ -826,3 +826,60 @@ also passed. The patched dependency passes audit without exception. DraftPR81
 retains the candidate; no merge/tag/deploy/production restart. Final docs-only
 checkpoint records these verified code checks. Actual phase5 cause and business
 quality remain open, separately from this repaired transport/UI/security scope.
+
+## 32. Owner-authorized phase5 handling and compact relationship jobs
+
+Registered before code. Owner authorizes handling the stopped phase5 and262
+pending requests. Browser API still unavailable; normal SSH read times out.
+No source doubt can be resolved without its real evidence; no token/DB bypass.
+Repair the reproducible relationship expansion defect without claiming it is
+the proven live cause. Use canonical groups+pair indices in schema2, stable
+page job identities, <=800KB job requests/<=80steps, unchanged14KB item/18KB
+group/900KB document limits and exact all-pair coverage. Sequential pages keep
+prior completed outputs, cancellation/scope/whole-production controls and
+global progress. Preserve existing schema1 jobs. Add safe Chinese controller
+diagnostics and honest phase5 pending status. Validate a262-row long fixture,
+all-pair/budget bounds, real Harness page recovery and legacy compatibility.
+Keep PR81/current worktree; no agents/newworktree/platform changes. The owner's
+publication hold remains in force pending explicit release instruction.
+
+Priority correction: owner reports0/0 plus main tender excluded after typing
+only 'continue execution'. Cause unknown: current exact intent matcher does
+not handle that phrase and generic chat has no write tools. Confirmed design
+defect is file-wide exclude offered on main-source doubts. Add server main-file
+exclusion guard and view filtering; explicit scoped resume restores only an
+unchanged current main ID/hash, reopens obsolete source doubts and reuses saved
+jobs/bytes. Add grounded generic continuation for one existing goal, preserve
+explicit paid recovery requirements and return accurate errors. No automatic
+business choices or production mutation until normal access is available.
+
+Implementation evidence: old planner fails the262-long-row fixture at its
+eight-group cap. Compact schema2 passes exhaustive pair coverage,900KB manifest,
+800KB/80step page request and context bounds. A real Harness synthetic-model
+fixture with240rows completes12 extraction batches, multiple relationship job
+pages, then a settled next-page failure. Pause/restart/explicit retry completes
+the same jobs while every prior task/result byte stays identical; existing
+schema1 contexts/job identities also pass unchanged. Cross-page pause/cancel
+and whole-production ownership are covered. Exhaustive review can require more
+bounded model turns than the old8-group ceiling; no pair is silently skipped.
+
+Main-source exclusion is now server-rejected even for forged legacy choices.
+Explicit continuation restores only matching immutable ID/hash and reopens
+its unresolved doubts, retaining historical exclusion decisions separately.
+Actual scoped chat test continues the saved goal, preserves original file/task
+records and rejects ambiguity without an inferred model reply. Historical
+progress remains12/12 and17/17 in the UI while restoration is needed; state is
+waiting, not active model work. The actual production incident remains unread.
+
+Local baseline full suite634 distinct tests (473app+154models+7desktop) and
+workspace types/static guards pass; final focused/CI/Writer follow latest small
+refinements. No publication or live source changes. These are software/synthetic
+acceptance, not a claim that the real262 requests are resolved.
+
+Final focused19 application cases and all workspace types passed after source
+history/whole-production refinements; final25 controller model cases pass.
+The main tender cannot be demoted to reference either. A never-started schema1
+plan with no request/job can upgrade its derived manifest to schema2; once a
+request/job exists its source revision/context/result binding remains exact.
+Both migration boundaries are tested. Historical exclude decisions move to an
+append-only issue history when explicit continuation reopens the source doubt.

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   TenderExecution,
   TENDER_EXECUTION,
+  relationshipJobIds,
 } from "@bidproposal/workbench/tender";
 import { protectStructuredMatrix } from "@bidproposal/workbench/tender-structure";
 import { pendingCheckpoint } from "@vxture/ruyin-core";
@@ -309,6 +310,17 @@ export class TenderWorkflows {
         ...(trace ? { executionTrace: JSON.parse(trace.markdown) } : {}), ...(stop ? { executionStop: JSON.parse(stop.markdown) } : {}) };
     });
     const summarize = (job: (typeof jobs)[number] | undefined) => tenderTaskProgress(job, tasks, this.service.tasks);
+    const relationship = value.run?.relationship;
+    const reviewPages = relationship?.pages as {id:string;start:number;count:number}[] | undefined;
+    const pageIndex = relationship?.page || 0;
+    const current = summarize(jobs.find(job => job.id === (reviewPages?.[pageIndex]?.id || relationship?.id)));
+    const relationships = !reviewPages ? current : {
+      ...current,
+      state: current?.state === 'completed' && pageIndex < reviewPages.length - 1 ? 'running' : current?.state || 'pending',
+      completed: reviewPages.reduce((sum,page) => sum + (jobs.find(job => job.id === page.id)?.steps.filter(step => step.state === 'done').length || 0),0),
+      total: relationship.total,
+      current: current?.current ? {...current.current,batch:reviewPages[pageIndex]!.start+current.current.batch} : null,
+    };
     return {
       ...value,
       progress: {
@@ -324,7 +336,7 @@ export class TenderWorkflows {
             verification: summarize(jobs.find((job) => job.id === file.reviewId)),
           };
         }),
-        relationships: summarize(jobs.find((job) => job.id === value.run?.relationship?.id)),
+        relationships,
       },
     };
   }
@@ -360,7 +372,7 @@ export class TenderWorkflows {
       throw new WorkbenchError(
         e.status || 400,
         e.code || "TENDER_COMMAND",
-        e.status === 409 && !["TENDER_RECOVERY_REQUIRED", "TASK_STILL_SETTLING"].includes(e.code)
+        e.status === 409 && !["TENDER_RECOVERY_REQUIRED", "TASK_STILL_SETTLING", "MAIN_SOURCE_REQUIRED"].includes(e.code)
           ? "\u5de5\u4f5c\u8fdb\u5ea6\u5df2\u66f4\u65b0\uff0c\u8bf7\u6838\u5bf9\u6700\u65b0\u72b6\u6001\u540e\u91cd\u65b0\u63d0\u4ea4"
           : /[\u3400-\u9fff]/.test(e.message || "") ? e.message
           : "\u672c\u6b21\u64cd\u4f5c\u672a\u5b8c\u6210\uff0c\u8bf7\u5237\u65b0\u5de5\u4f5c\u72b6\u6001\u540e\u91cd\u8bd5\uff1b\u5df2\u4fdd\u5b58\u5185\u5bb9\u4e0d\u53d8",
@@ -438,9 +450,9 @@ export class TenderWorkflows {
     for (const project of await this.service.runtime.listProjects()) {
       const raw = this.document(project.id, TENDER_EXECUTION);
       if (!raw) continue;
-      const run = JSON.parse(raw.markdown) as { state: string; files?: { analysisId?: string; reviewId?: string }[]; relationship?: { id: string }; issues?: { type: string; state: string; jobId: string }[] };
+      const run = JSON.parse(raw.markdown) as { state: string; files?: { analysisId?: string; reviewId?: string }[]; relationship?: { id: string; pages?:{id:string}[] }; issues?: { type: string; state: string; jobId: string }[] };
       if (run.state === "paused") {
-        const ids = new Set([...(run.files || []).flatMap((file) => [file.analysisId, file.reviewId]), run.relationship?.id].filter((id): id is string => !!id));
+        const ids = new Set([...(run.files || []).flatMap((file) => [file.analysisId, file.reviewId]), ...relationshipJobIds(run.relationship)].filter((id): id is string => !!id));
         const tasks = await this.service.runtime.listTaskInstances(project.id);
         for (const id of ids) {
           const job = this.service.jobs.get(project.id, PRODUCT, id), step = job?.steps.find((step) => step.state !== "done");

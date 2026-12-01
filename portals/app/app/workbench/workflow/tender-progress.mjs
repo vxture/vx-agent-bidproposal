@@ -68,6 +68,7 @@ export function activeProductionAction(session) {
 export function tenderPrimaryAction(data) {
   const run = data?.run, progress = tenderProgress(data);
   if (!run || ["completed", "cancelled"].includes(run.state)) return { action: "start", label: "\u4ea4\u7ed9\u5c0f\u745c\u81ea\u52a8\u5904\u7406" };
+  if (progress?.missingMain) return { action:'resume',label:'\u6062\u590d\u4e3b\u6587\u4ef6\u5e76\u7ee7\u7eed' };
   if (progress?.timeout) return { action: "inspect", label: "\u67e5\u770b\u8d85\u65f6\u4efb\u52a1" };
   const issues = tenderRequests(data);
   const failure = issues.find((issue) => issue.type === "failure" && issue.jobId && issue.choices?.includes("retry-job"));
@@ -81,7 +82,8 @@ export function tenderPrimaryAction(data) {
 export function tenderProgress(data) {
   const run = data?.run;
   if (!run) return null;
-  const files = (run.files || []).filter((f) => !f.excluded && !f.reference && !["reference", "template"].includes(f.role));
+  const missingMain = (run.files || []).some(file => file.role === 'tender' && file.excluded);
+  const files = (run.files || []).filter((f) => (!f.excluded || missingMain && f.role === 'tender') && !f.reference && !["reference", "template"].includes(f.role));
   const facts = files.map((file) => ({ ...file, work: data.progress?.files?.find((p) => p.fileId === file.id) }));
   const jobCount = (key) => {
     const jobs = facts.map((f) => f.work?.[key]).filter(Boolean);
@@ -89,7 +91,7 @@ export function tenderProgress(data) {
   };
   const read = facts.filter((f) => f.work?.reading?.state === "completed" || ["analyzing", "verifying", "verified"].includes(f.state)).length;
   const analyzed = facts.filter((f) => ["verifying", "verified"].includes(f.state) || f.work?.analysis?.state === "completed").length;
-  const verified = facts.filter((f) => f.state === "verified").length;
+  const verified = facts.filter((f) => f.state === "verified" || missingMain && f.work?.verification?.state === 'completed').length;
   const analysis = jobCount("analysis"), verification = jobCount("verification"), relations = data.progress?.relationships;
   const activeJobs = run.phase === "relationships" ? [relations].filter(Boolean)
     : ["analysis", "verification"].includes(run.phase) ? facts.map((file) => file.work?.[run.phase]).filter(Boolean) : [];
@@ -109,6 +111,7 @@ export function tenderProgress(data) {
   else if (run.state === "running" && current && current.driver !== "running") state = "\u6b63\u5728\u51c6\u5907\u5f53\u524d\u6279\u6b21";
   else if (run.state === "running" && !current && ["analysis", "verification", "relationships"].includes(run.phase)) state = activeJob?.state === "completed" ? "\u672c\u9636\u6bb5\u6279\u6b21\u5df2\u4fdd\u5b58\uff0c\u7b49\u5f85\u6838\u9a8c" : "\u5c1a\u672a\u83b7\u53d6\u5f53\u524d\u4efb\u52a1\u8bb0\u5f55";
   if (timeout) state = stopping ? "\u672c\u6279\u5df2\u8d85\u65f6\uff0c\u6b63\u5728\u5b89\u5168\u505c\u6b62" : "\u672c\u6279\u5df2\u8d85\u65f6\u505c\u6b62";
+  if (missingMain) state = '\u4e3b\u62db\u6807\u6587\u4ef6\u5f85\u6062\u590d\uff0c\u5df2\u5b8c\u6210\u7ed3\u679c\u4fdd\u7559';
   const count = (done, total, unit) => done + "/" + total + " " + unit;
   const all = (n) => files.length > 0 && n === files.length;
   const steps = tenderStages.map(([id, title]) => {
@@ -124,7 +127,8 @@ export function tenderProgress(data) {
   return {
     title: tenderStages.find(([id]) => id === run.phase)?.[1] || tenderStates[run.state],
     state,
-    stateKey: timeout ? stopping ? "stopping" : "timed_out" : run.state !== "running" ? run.state
+    missingMain,
+    stateKey: missingMain ? 'waiting' : timeout ? stopping ? "stopping" : "timed_out" : run.state !== "running" ? run.state
       : current?.taskState === "suspended" ? "suspended"
       : stopped ? "waiting"
       : idle ? "unclaimed"
@@ -134,8 +138,8 @@ export function tenderProgress(data) {
     watch: run.batchWatch,
     currentTotal: activeJob?.total,
     lastCompletedAt: activeJob?.lastCompletedAt,
-    processing: run.state === "running" && !timeout && !stopped && !idle && (current?.driver === "running" || ["basis", "reading"].includes(run.phase)),
-    blocked: !!timeout || !!stopped || !!idle,
+    processing: run.state === "running" && !missingMain && !timeout && !stopped && !idle && (current?.driver === "running" || ["basis", "reading"].includes(run.phase)),
+    blocked: missingMain || !!timeout || !!stopped || !!idle,
     steps, files: facts, verified, total: files.length,
     meter: run.phase === "analysis" && analysis.total ? { ...analysis, label: "\u4e2a\u63d0\u53d6\u6279\u6b21\u5df2\u5b8c\u6210" }
       : run.phase === "verification" && verification.total ? { ...verification, label: "\u4e2a\u539f\u6587\u6838\u9a8c\u6279\u6b21\u5df2\u5b8c\u6210" }

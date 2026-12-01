@@ -492,3 +492,49 @@ fields use Simplified Chinese while IDs, enums, JSON keys and source quotations
 remain unchanged. Present legacy exact `terminated` as an interrupted response,
 without claiming a particular network cause. Raw provider errors stay private.
 Original-document doubts remain human requests, separate from transport faults.
+
+## Relationship planning with compact evidence (2026-12-01)
+
+Owner authorizes handling the stopped phase5 and its pending requests. Actual
+screenshots confirm extraction12/12 and source verification17/17 completed,
+but no relationship task started; exact live controller error remains unknown.
+Browser control and ordinary SSH reads are unavailable. Do not fabricate live
+decisions or claim that a reproduced capacity defect proves the live cause.
+
+Replace repeated full-evidence relationship manifests with schema2: canonical
+groups stored once, each pair represented by its indices. Keep existing14KB
+item/18KB group and900KB document bounds; do not truncate or omit any pair.
+The eight-group cap is an artifact of expanding all inputs into one saved job.
+Create sequential bounded job pages with at most80 steps and at most800KB
+serialized request metadata per page, below the existing1MiB document limit.
+Each model turn still gets the complete same group pair, no larger prompt.
+Persist deterministic page identities and exact input digests. Resume the
+current page; completed pages/results are immutable and are never replayed.
+Pause/cancel/recovery and whole-production ownership include every page job.
+Aggregate progress across all pages; do not mark complete before every pair
+passes the existing independent verification and output coverage validation.
+
+Existing schema1 plans/jobs remain supported with their original identifiers,
+contexts and result bindings. A changed digest invalidates the plan through
+the existing source-change path. Capacity errors retain safe counts/symbols
+and Chinese guidance; source materials, original quotations and human doubts
+remain unchanged. Safe controller diagnostics expose no raw provider prose.
+
+Acceptance includes a long262-row fixture rejected by the old repeated plan,
+all-pair coverage, serialized document/job/context bounds, actual Harness page
+execution, current-page retry/restart preserving prior tasks/bytes, legacy
+in-flight compatibility and cross-page pause/cancel. Publication is still held
+until explicit release authorization; completing local repair is authorized.
+
+Owner then reports sending only 'continue execution', after which progress is
+0/0 and the main tender row displays excluded. Existing generic chat has no
+mutation tools and that phrase does not match tenderIntent, so causality is
+unknown; do not claim AI excluded it. The product does expose file-wide exclude
+on ordinary source doubts, including the main tender, which violates the
+one-project/one-main-source rule. Reject main-file exclusion server-side and
+omit that choice from live request presentation. Explicit resume may restore
+an excluded main file only when its immutable ID/hash still matches current
+project basis, recording the owner command and re-opening its obsolete doubts.
+Reuse saved reading/extraction/review identities; never re-upload or replay.
+Generic scoped continue must resolve an existing goal deterministically or
+explain ambiguity, not merely generate an answer pretending to have acted.

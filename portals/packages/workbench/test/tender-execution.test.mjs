@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {TenderExecution,TENDER_EXECUTION} from '../src/tender-execution.mjs';
 import {Requirements} from '../src/requirements.mjs';
-import {relationshipPlan,parseRelationships,tenderDigest} from '../src/tender-relations.mjs';
+import {relationshipPlan,relationshipBatch,parseRelationships,tenderDigest} from '../src/tender-relations.mjs';
 import {sourceAttributes,protectStructuredMatrix} from '../src/tender-structure.mjs';
 import {tenderIntent} from '../src/tender-intent.mjs';
 const actor={sub:'member-a'},id=()=>crypto.randomUUID();
@@ -193,6 +193,61 @@ test('missing original text remains a material request and never counts as compl
   assert.equal(state.run.state,'waiting');assert.ok(state.run.issues.some(i=>i.type==='extraction'&&i.state==='open'));
 });
 
+test('a source doubt can never exclude the project main tender, even with a forged choice',async()=>{
+  const f=fixture({flags:['images-not-transcribed']});await start(f);const state=await drive(f);
+  const issue=state.run.issues.find(i=>i.fileId==='file-main'&&i.state==='open');
+  assert.ok(issue);assert.ok(!issue.choices.includes('exclude'));
+  const before=structuredClone([...f.docs]);
+  await assert.rejects(f.create().decide({requestId:id(),revision:state.revision,issueId:issue.id,choice:'exclude',note:'Continue the original analysis'},actor),{code:'MAIN_SOURCE_REQUIRED'});
+  assert.deepEqual([...f.docs],before,'rejection must not alter sources, jobs or decisions');
+});
+
+test('explicit resume restores a legacy excluded main snapshot without replaying saved tasks or dismissing doubts',async()=>{
+  const f=fixture({flags:['images-not-transcribed']});await start(f);let state=await drive(f);
+  const before=structuredClone([...f.jobs]), saved=f.docs.get(TENDER_EXECUTION),run=JSON.parse(saved.markdown),main=run.files.find(file=>file.role==='tender');
+  main.excluded=true;main.state='excluded';run.state='running';
+  for(const issue of run.issues)if(issue.fileId===main.id&&issue.state==='open')issue.state='obsolete';
+  const excludedIssue=run.issues.find(issue=>issue.fileId===main.id);
+  Object.assign(excludedIssue,{state:'resolved',choice:'exclude',note:'Historical exclusion',resolvedBy:actor.sub,resolvedAt:'2026-12-01T04:00:00Z'});
+  f.docs.set(TENDER_EXECUTION,{...saved,revision:saved.revision+1,markdown:JSON.stringify(run)});
+  state=await drive(f,1);assert.equal(state.run.state,'waiting');assert.deepEqual([...f.jobs],before);
+  await f.create().command({requestId:id(),revision:state.revision,action:'resume'},actor);
+  state=await drive(f);
+  assert.ok(!state.run.files.find(file=>file.role==='tender').excluded);
+  assert.equal(state.run.files.find(file=>file.role==='tender').readingId,main.readingId);
+  assert.equal(state.run.mainSourceRecovery.by,actor.sub);
+  assert.ok(state.run.issues.some(issue=>issue.fileId===main.id&&issue.state==='open'));
+  const restoredIssue=state.run.issues.find(issue=>issue.id===excludedIssue.id);
+  assert.equal(restoredIssue.state,'open');assert.equal(restoredIssue.choice,undefined);
+  assert.equal(restoredIssue.history[0].choice,'exclude');assert.equal(restoredIssue.history[0].note,'Historical exclusion');
+  assert.deepEqual([...f.jobs],before,'all completed extraction/review tasks and saved output bindings stay exact');
+  assert.equal(state.run.state,'waiting','source doubts still require evidence-based handling');
+});
+
+test('resume cannot restore an excluded main file whose current hash changed',async()=>{
+  const f=fixture();await start(f);await drive(f);
+  const saved=f.docs.get(TENDER_EXECUTION),run=JSON.parse(saved.markdown);run.state='waiting';run.files[0].excluded=true;run.files[0].state='excluded';
+  f.docs.set(TENDER_EXECUTION,{...saved,revision:saved.revision+1,markdown:JSON.stringify(run)});
+  f.files[0].hash='f'.repeat(64);
+  await assert.rejects(f.create().command({requestId:id(),revision:saved.revision+1,action:'resume'},actor),{code:'MAIN_SOURCE_CHANGED'});
+});
+
+test('pause and cancel include every existing relationship page without creating future jobs',async()=>{
+  const f=fixture();await start(f);await drive(f);
+  const saved=f.docs.get(TENDER_EXECUTION),run=JSON.parse(saved.markdown);
+  const ids=[id(),id(),id()];run.state='running';run.relationship={id:ids[0],page:1,pages:ids.map((value,index)=>({id:value,start:index*20,count:20})),total:60};
+  f.docs.set(TENDER_EXECUTION,{...saved,revision:saved.revision+1,markdown:JSON.stringify(run)});
+  f.jobs.set(ids[0],{id:ids[0],state:'completed',steps:[]});f.jobs.set(ids[1],{id:ids[1],state:'running',steps:[]});
+  let state=await f.create().view();const size=f.jobs.size;
+  await f.create().command({requestId:id(),revision:state.revision,action:'pause'},actor);
+  assert.ok(f.calls.some(call=>call.path==='/jobs/'+ids[1]+'/control'&&call.body?.action==='pause'));
+  assert.ok(!f.calls.some(call=>call.path==='/jobs/'+ids[0]+'/control'));
+  assert.equal(f.jobs.size,size);assert.ok(!f.jobs.has(ids[2]));
+  state=await f.create().view();await f.create().command({requestId:id(),revision:state.revision,action:'cancel'},actor);
+  assert.ok(f.calls.some(call=>call.path==='/jobs/'+ids[1]+'/control'&&call.body?.action==='cancel'));
+  assert.equal(f.jobs.size,size);assert.ok(!f.jobs.has(ids[2]));
+});
+
 test('readable text continues despite image flags, while exact source locations remain a real decision',async()=>{
   const f=fixture({flags:['images-not-transcribed']});await start(f);let state=await drive(f);
   const issue=state.run.issues.find(i=>i.type==='extraction'&&i.state==='open');
@@ -241,9 +296,31 @@ test('structured fields round-trip with legacy rows and old clients cannot strip
 test('relationship batches cover every group pair and reject forged values or missing coverage',async()=>{
   const items=Array.from({length:8},(_,i)=>({id:'r'+i,text:'x'.repeat(2800),quote:'x'.repeat(2800),scope:'shared'}));
   const plan=await relationshipPlan(items,'All','policy');
-  for(const a of items)for(const b of items)assert.ok(plan.batches.some(batch=>batch.items.includes(a)&&batch.items.includes(b)));
-  const batch=plan.batches[0];assert.throws(()=>parseRelationships(JSON.stringify({requestId:plan.id,digest:plan.digest,batchId:batch.batchId,processedIds:[],relations:[]}),batch),/cover/);
+  for(const a of items)for(const b of items)assert.ok(plan.batches.some(batch=>relationshipBatch(plan,batch).items.includes(a)&&relationshipBatch(plan,batch).items.includes(b)));
+  const batch=relationshipBatch(plan,plan.batches[0]);assert.throws(()=>parseRelationships(JSON.stringify({requestId:plan.id,digest:plan.digest,batchId:batch.batchId,processedIds:[],relations:[]}),batch),/cover/);
   assert.equal(await tenderDigest(items),await tenderDigest(structuredClone(items)));
+});
+
+for(const started of [false,true])test(`a ${started?'started':'never-started'} schema1 relationship plan keeps appropriate immutable bindings after upgrade`,async()=>{
+  const f=fixture();f.files.splice(1);await start(f);
+  let state;
+  for(let i=0;i<12;i++){await f.create().tick();state=await f.create().view();if(state.run.files[0].state==='verified')break;}
+  const controller=f.create();await controller.load();
+  const candidates=await controller.candidates();
+  const items=candidates.map(({row,file,historical})=>({id:row.evidence.candidateId,text:row.text,quote:row.quote,category:row.category,fileId:file.id,fileName:file.name,role:file.role,scope:row.evidence.scope,historical:!!historical,sourceProvenance:file.provenance||null}));
+  const compact=await relationshipPlan(items,state.run.scope,f.ports.policy);
+  const plan={schema:1,id:compact.id,digest:compact.digest,batches:compact.batches.map(batch=>relationshipBatch(compact,batch))};
+  const key='bid_tender_relation_'+plan.id,doc={id:key,revision:1,markdown:JSON.stringify(plan)};f.docs.set(key,doc);
+  const spec={id:plan.id,label:'Tender cross-source relationships',sources:[{id:key,revision:1}],steps:plan.batches.map(batch=>({id:batch.batchId,taskId:'reconcile_tender_requirements',context:{id:'bid_tender_relation_context',markdown:JSON.stringify(batch)}}))};
+  if(started){
+    f.docs.set('bid_tender_relations_'+plan.id,{revision:1,markdown:JSON.stringify({spec})});
+    await f.ports.request('POST','/jobs',spec);
+  }
+  const saved=f.docs.get(TENDER_EXECUTION),run=JSON.parse(saved.markdown);run.relationship={id:plan.id,digest:plan.digest};f.docs.set(TENDER_EXECUTION,{...saved,revision:saved.revision+1,markdown:JSON.stringify(run)});
+  const oldJob=structuredClone(f.jobs.get(plan.id)),oldSize=f.jobs.size;
+  state=await drive(f);assert.equal(state.run.state,'completed',state.run.error);
+  if(started){assert.deepEqual(f.jobs.get(plan.id),oldJob);assert.equal(f.jobs.size,oldSize);assert.deepEqual(f.docs.get(key),doc);}
+  else{assert.equal(JSON.parse(f.docs.get(key).markdown).schema,2);assert.equal(f.jobs.size,oldSize+1);assert.ok(f.jobs.get(plan.id));}
 });
 
 test('adding an addendum reuses old extraction jobs, keeps requirement identities and only analyzes the new source',async()=>{

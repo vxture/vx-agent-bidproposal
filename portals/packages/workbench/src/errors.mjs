@@ -10,5 +10,6 @@ export class DocumentError extends Error {
   constructor(reply) {
     super(reply.error?.message || 'Runtime request failed');
     this.status = reply.status;
+    this.code = reply.error?.code;
   }
 }
