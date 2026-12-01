@@ -783,6 +783,15 @@ export class BidRuntime {
     await this.production.recoverStops();
     await this.planning.recoverStops();
     await this.manuscript.recoverStops();
+    // Generic kernel recovery can repeat a paid turn after process loss. The
+    // product cannot know whether an already dispatched upstream call settled.
+    for (const project of await this.runtime.listProjects()) {
+      for (const task of await this.runtime.listInterruptedTasks(project.id)) {
+        // Missing/old diagnostics cannot prove a paid turn was never sent.
+        if (["executing", "verifying", "suspended"].includes(task.state))
+          await this.stopTask(project.id, task.id, "startup_interrupted");
+      }
+    }
     await this.tasks.recoverAll();
     await this.jobs.recoverAll();
     await this.tender.recover();

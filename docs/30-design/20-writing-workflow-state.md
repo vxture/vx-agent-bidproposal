@@ -96,3 +96,10 @@ Responsive observation attaches when an asynchronously gated workspace actually
 mounts, and reattaches when its region changes. Narrow navigation collapses and
 the assistant becomes a modal drawer with existing focus management; no second
 page layout is introduced.
+Before the host's generic interrupted-task recovery, an interrupted executing,
+verifying or suspended task is stopped with
+`startup_interrupted`. The upstream outcome is unknown: no automatic replay is
+allowed. Existing explicit residual/retry controls own continuation. Completed
+task/output records are unchanged, and the original request correlation remains
+available for reconciliation. This policy belongs to the product host, not a
+change to the shared runtime/kernel recovery policy.

@@ -52,7 +52,7 @@ export function safeExecutionTrace(value: unknown, now = Date.now()): ExecutionT
   };
 }
 
-export const taskStopReasons = ["inactivity_timeout", "explicit_retry", "startup_paused", "production_failure", "production_pause", "production_cancel", "user_cancel"] as const;
+export const taskStopReasons = ["inactivity_timeout", "explicit_retry", "startup_paused", "startup_interrupted", "production_failure", "production_pause", "production_cancel", "user_cancel"] as const;
 export type TaskStopReason = typeof taskStopReasons[number];
 export const taskStopKey = (taskId: string) => "runtime_auth_execution_stop_" + taskId;
 export function safeTaskStop(value: unknown): { reason: TaskStopReason; at: string } | undefined {

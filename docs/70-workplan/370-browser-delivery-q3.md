@@ -94,3 +94,18 @@ ruleset/SCA guardrails pass. Initial three browser scenarios passed before the
 additional process-loss/narrow/template assertions; final four-scenario and
 Linux production-build/real-file evidence remain pending at this checkpoint.
 No live model or Qinling project has been exercised.
+
+The fourth real-browser scenario reproduced silent model replay after process
+loss. Product startup now stops interrupted executing/verifying/suspended tasks
+before generic runtime recovery, including old/missing diagnostics; explicit
+retry alone resumes the saved goal. The focused process-loss browser regression
+passes after repair. Original correlations remain available, with a distinct
+Chinese automatic-stop reason. Created/selecting/finalizing safe recovery and
+completed history retain their existing handling.
+
+Initial remote build/five required checks passed. Browser setup revealed that
+ubuntu-latest had moved to26.04, unsupported by pinned Playwright1.58.2; the
+browser job now pins supported Ubuntu24.04. Sonar also identified overlapping
+scope-evidence regex scans in the combined Q2 baseline. Linear ordered scans and
+an adversarial100k-character regression replace them without widening scope or
+crossing source lines. Fresh final-head checks remain required.

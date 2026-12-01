@@ -17,13 +17,22 @@ export function lotLabels(text='') {
   const values=[];
   for (const pattern of [
     /\u7b2c\s*([0-9A-Za-z\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341]+)\s*(?:\u6807\u5305|\u91c7\u8d2d\u5305|\u5305|\u6807\u6bb5)/g,
-    /(?:\u91c7\u8d2d\u5305|\u5305\u53f7|\u6807\u5305|\u6807\u6bb5)\s*[:\uff1a]?\s*([0-9A-Za-z\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341]+)/g,
+    /(?:\u91c7\u8d2d\u5305|\u5305\u53f7|\u6807\u5305|\u6807\u6bb5)\s*(?:[:\uff1a]\s*)?([0-9A-Za-z\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341]+)/g,
     /\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\d+|[a-z])\s+lot\b/gi,
     /\blot\s+([a-z]|\d+)\b/gi,
   ]) for (const match of text.matchAll(pattern)) {const v=label(match[1]);if(v)values.push(v);}
   return [...new Set(values)];
 }
 export const allLots = text => /all tender lots|\u5168\u90e8\u6807\u5305|\u6240\u6709\u6807\u5305/i.test(text);
+export function explicitCommonRule(text) {
+  if (/common (?:rules|requirements|clauses)|all bidders|all (?:tender )?lots|\u901a\u7528\u6761\u6b3e/i.test(text)) return true;
+  return text.split(/\r\n?|\n|\u2028|\u2029/).some(line => {
+    const start = line.indexOf('\u9002\u7528\u4e8e');
+    if (start < 0) return false;
+    const rest = line.slice(start + 3), qualifier = /\u6240\u6709|\u5168\u90e8|\u5404/.exec(rest);
+    return !!qualifier && /\u6807\u5305|\u6295\u6807\u4eba/.test(rest.slice(qualifier.index + qualifier[0].length));
+  });
+}
 export function assertScopeBasis(decision,issue,plan,segments,positions) {
   const basis=decision.scopeBasis;
   if (!basis || !['heading','common_rule'].includes(basis.kind) ||
@@ -36,7 +45,7 @@ export function assertScopeBasis(decision,issue,plan,segments,positions) {
   if (!primary || !anchor || !heading || basis.quote.trim()===primary.quote.trim())
     throw Error('Scope basis must be distinct from the disputed clause');
   if (basis.kind==='common_rule') {
-    if (decision.scope!=='shared' || !/common (?:rules|requirements|clauses)|all bidders|all (?:tender )?lots|\u901a\u7528\u6761\u6b3e|\u9002\u7528\u4e8e.*(?:\u6240\u6709|\u5168\u90e8|\u5404).*(?:\u6807\u5305|\u6295\u6807\u4eba)/i.test(basis.quote))
+    if (decision.scope!=='shared' || !explicitCommonRule(basis.quote))
       throw Error('Common scope requires an explicit common rule');
     return;
   }
