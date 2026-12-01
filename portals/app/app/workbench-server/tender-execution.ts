@@ -22,6 +22,7 @@ type Command = {
   revision: number;
   action?: string;
   issueId?: string;
+  issueIds?: string[];
   choice?: string;
   note?: string;
   matrixRevision?: number;
@@ -133,6 +134,12 @@ export class TenderWorkflows {
       recoverVerification: principal ? (job: Parameters<VerificationRecovery["recover"]>[1]) => this.verificationRecovery.recover(pid, job, principal) : undefined,
       automaticReview: principal ? (plan: Parameters<TenderAutomaticReview["review"]>[1], objective: string, constraints: string[], id?: string) =>
         this.automaticReview.review(pid,plan,objective,constraints,principal,id) : undefined,
+      assertReviewRetry: async () => {
+        const tasks=await service.runtime.listTaskInstances(pid);
+        const busy=this.jobRecovery.list(pid).some(job=>['running','queued'].includes(tenderTaskProgress(job,tasks,service.tasks)?.current?.driver || ''));
+        if(service.production.active(pid) || this.automaticReview.busy(pid) || busy)throw new WorkbenchError(409,'TASK_STILL_SETTLING',
+          '\u5f53\u524d\u4ecd\u6709 AI \u4efb\u52a1\u5728\u6267\u884c\uff0c\u8bf7\u5f85\u5176\u7ed3\u675f\u540e\u91cd\u8bd5\u6240\u9009\u4e8b\u9879');
+      },
       checkpoint: async (
         issue: { taskId: string; jobId: string },
         approve: boolean,

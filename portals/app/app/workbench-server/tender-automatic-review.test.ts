@@ -13,6 +13,8 @@ import type {BidRuntime} from './service';
 for (const mode of ['pass','wrong-quote','negative','pause']) test(`durable source second review uses exact evidence without replaying extraction: ${mode}`,async t=>{
   const root=mkdtempSync(join(tmpdir(),'bid-auto-review-'));
   let service:BidRuntime,extractions=0,reviews=0,verifications=0,release!:()=>void,entered!:()=>void;
+  let retrying=false;
+  const reviewedIds:string[][]=[];
   const gate=new Promise<void>(resolve=>{release=resolve;}),started=new Promise<void>(resolve=>{entered=resolve;});
   const options={transform:async(request:any,output:any)=>{
     if(request.capability==='verify:tender_exception_check') {verifications++;return{kind:'verdict',passed:mode!=='negative',reason:'Independent evidence assessment'};}
@@ -25,12 +27,13 @@ for (const mode of ['pass','wrong-quote','negative','pause']) test(`durable sour
         {segmentId:input.segments[0].id,detail:'Missing image needs original material'}];
     } else if(input.reviewId) value.reviews.forEach((r:any)=>{r.scope='uncertain';r.support='needs_review';});
     else if(input.policy==='source-exception-v2') {
+      reviewedIds.push(input.issues.map((issue:any)=>issue.id));
       reviews++;entered();if(mode==='pause')await gate;
       value.decisions=input.issues.map((issue:any)=>({id:issue.id,action:issue.detail.includes('Missing image')?'human':'resolve',
         kind:issue.detail.includes('Missing image')?'missing_material':issue.type==='source'?'scope':'structure',
         scope:issue.detail.includes('Missing image')?'uncertain':'shared',reason:'The exact common clause is supported by the original evidence',
         ...(issue.type==='source' ? {scopeBasis:{kind:'common_rule',segmentId:issue.segmentId,quote:'Common rules apply to all bidders.'}} : {}),
-        references:issue.detail.includes('Missing image')?[]:[{segmentId:issue.segmentId,quote:mode==='wrong-quote'?'invented 500 hours':'Monitoring must run for 24 hours.'},
+        references:issue.detail.includes('Missing image')?[]:[{segmentId:issue.segmentId,quote:mode==='wrong-quote'&&!retrying?'invented 500 hours':'Monitoring must run for 24 hours.'},
           ...(issue.type==='source'?[{segmentId:issue.segmentId,quote:'Common rules apply to all bidders.'}]:[])]}));
     }
     return{kind:'content',content:JSON.stringify(value)};
@@ -109,11 +112,44 @@ for (const mode of ['pass','wrong-quote','negative','pause']) test(`durable sour
       else {
         assert.ok(issues.every((i:any)=>i.review?.state==='blocked'));
         const issue=issues[0];assert.ok(issue.choices.includes('retry-review'));
-        await call(['projects',pid,'tender-execution','decision'],'POST',{requestId:randomUUID(),revision:state.revision,issueId:issue.id,
-          choice:'retry-review',note:'Explicitly retry the failed source review only'});
+        const selected=issues.slice(0,mode==='wrong-quote'?2:1).map((i:any)=>i.id);
+        const untouched=JSON.stringify(issues.filter((i:any)=>!selected.includes(i.id)));
+        const retry={requestId:randomUUID(),revision:state.revision,issueId:issue.id,issueIds:selected,
+          choice:'retry-review',note:'Explicitly retry only the pinned source review items'};
+        for(const issueIds of ['bad-shape',[],[issue.id,issue.id],Array.from({length:7},(_,i)=>'id-'+i),[issue.id,'missing']])
+          await assert.rejects(call(['projects',pid,'tender-execution','decision'],'POST',{...retry,requestId:randomUUID(),issueIds}));
+        const busy=t.mock.method(service.tender.automaticReview,'busy',()=>true);
+        await assert.rejects(call(['projects',pid,'tender-execution','decision'],'POST',retry),{code:'TASK_STILL_SETTLING'});
+        busy.mock.restore();
+        assert.deepEqual((await view()).run.issues,issues,'invalid or busy retries preserve every issue');
+        retrying=true;
+        await call(['projects',pid,'tender-execution','decision'],'POST',retry);
         const next=(await view()).run.issues.find((i:any)=>i.id===issue.id);
         assert.equal(next.state,'open');assert.equal(next.review,undefined);assert.equal(next.reviewHistory[0].state,'blocked');
         assert.equal(extractions,1);assert.equal(reviews,1,'a decision records intent; it does not synchronously replay extraction');
+        await call(['projects',pid,'tender-execution','decision'],'POST',retry);
+        assert.equal((await view()).run.issues[0].reviewHistory.length,1,'repeating one request is idempotent');
+        const parent={schemaVersion:1,id:randomUUID(),owner:principal.sub,state:'paused',phase:'analysis',commands:[],approvals:[],started:{analysis:true},revisionRounds:0};
+        service.documents.put(pid,'bidproposal','bid_production_execution',JSON.stringify(parent),0);
+        await assert.rejects(call(['projects',pid,'production-execution'],'POST',{requestId:randomUUID(),revision:1,action:'resume'}),{code:'TASK_STILL_SETTLING'});
+        const jobsBefore=JSON.stringify(service.jobs.list(pid,'bidproposal'));
+        // Restart before first dispatch: the selected scope is durable, not a UI-only filter.
+        service.close();service=syntheticRuntime(root,options);manual();
+        for(let i=0;i<30;i++) {
+          await service.tender.advance(pid);await service.tender.automaticReview.settled();
+          if((await view()).run.reviewRetry.state!=='running')break;
+        }
+        const recovered=await view();
+        assert.equal(recovered.run.state,'waiting');
+        assert.equal(JSON.parse(service.documents.get(pid,'bidproposal','bid_production_execution')!.markdown).state,'paused');
+        assert.equal(recovered.run.reviewRetry.state,mode==='wrong-quote'?'completed':'blocked');
+        assert.deepEqual(reviewedIds[1],selected);
+        assert.equal(reviews,2);assert.equal(extractions,1);
+        assert.equal(JSON.stringify(recovered.run.issues.filter((i:any)=>!selected.includes(i.id))),untouched);
+        assert.equal(JSON.stringify(service.jobs.list(pid,'bidproposal')),jobsBefore,'a scoped retry cannot start relationships or another workflow');
+        for(let i=0;i<3;i++)await service.tender.advance(pid);
+        assert.equal(reviews,2,'a settled scope never replays AI');
+        assert.equal((await view()).run.phase,'source-review','full-flow continuation remains explicit');
       }
     }
     assert.doesNotMatch(JSON.stringify(state.progress),/runtime_auth_|content|local-w2-session/);

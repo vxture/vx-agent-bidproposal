@@ -1,0 +1,66 @@
+# Q4 live workflow walkthrough and AI interaction improvement
+
+Owner authorized live task execution, issue recording and continued optimization
+on2026-12-02. Use the existing small inquiry acceptance project and saved progress,
+six-page standard-quality text draft. Preserve Qinling and every original/paid
+output. Draft scoring follows detailed20/50/30, with40/30/30 source conflict kept.
+Missing supplier facts are not permission to fabricate identity, price or proof.
+
+## Method and acceptance
+
+Observe actual UI actions, server-saved completion and model activity together.
+Record trigger, observed result, impact, fix and verification for each incident.
+Resume only incomplete work; test bounded fixes offline before another paid call.
+Respect service restart boundaries. Keep source, model and business documents
+out of the public repository; private correlations live under the Git directory.
+AI owns interpretation and drafting; humans supply facts and material choices.
+
+## Observed issues
+
+| ID | Trigger and observation | Impact | State |
+| --- | --- | --- | --- |
+| L01 | Failed review items show identical generic cards, hiding title, original issue and exact cause | Users cannot choose a targeted recovery | Grouped by saved operation and failure, details retained |
+| L02 | Direct source-item retry starts a real child AI call while the parent production goal still shows paused | Mixed status implies no work despite ongoing model use | Scoped recovery and separate activity indication implemented |
+| L03 | One-item recovery continues other automatic reviews and relationships | More work and AI usage than the control promises | Selected IDs persist; completion stops at an explicit checkpoint |
+| L04 | Existing session gate can recover via re-confirm without a fresh sign-in, preserving the paused goal | Positive recovery evidence | Passed |
+| L05 | Child goal says waiting for human while a real relationship verification is streaming | Users cannot tell what AI is doing | Actual driver activity precedes human-queue copy |
+| L06 | Parent source count stays at1/1 while child advances relationship batches | Different units appear to contradict each other | Both surfaces use the current phase meter; applying uses requirements |
+| L07 | A real model resolution lacks a direct quotation of the disputed source block | Whole bounded review is correctly rejected | Explicit per-resolution instruction added; source safety check retained |
+
+Validate diagnostics/labels without exposing model reasoning. Check AI progress,
+remaining decisions, navigation persistence and final actual DOCX/PDF downloads.
+Software test success is separate from real-model quality and live acceptance.
+
+## Scoped recovery correction
+
+Direct source review recovery must pin the selected one-to-six open failed issue
+IDs, actor/request and return state. It may create only those review operations,
+must not replay a historical operation or advance relationships/writing, and
+returns to paused/waiting when all selected outcomes settle. Refuse recovery
+while another real operation/job is active. Preserve unselected issues and all
+paid outputs. A group action is bounded to six failures from the same file.
+Show an explicit scoped recovery status alongside the unchanged paused parent.
+Group technical incidents by saved operation while retaining individual details.
+
+## Live checkpoint
+
+The small project's original extraction2/2 and original verification2/2 were
+retained. A targeted recovery produced one accepted disposition; the old release
+also continued relationships3/3 and consolidation38/38. This revealed L03 rather
+than proving the retry control correct. The parent stays paused, with23 system
+items and seven human decision groups visible. No further paid retry or service
+restart was issued while the final relationship verification was active.
+
+The next live gate is a bounded recovery from the corrected UI: no unselected
+issue changes, no relationship/production start, and an explicit settled status.
+Then continue actual business acceptance with the owner's scoring disposition,
+retaining unresolved bidder facts. Synthetic tests are not model acceptance.
+
+## Verification
+
+Local durable/API, production coordination and UI projection suites passed36
+tests; the workbench suite passed192 tests. The final pinned-evidence-unavailable
+regression is an additional gate. App type checking and strict docs numbering
+passed. Tests cover success/blocked return, restart-before-dispatch, request
+idempotency, same-file/size validation, busy refusal, parent pause preservation,
+no unselected issue changes and no relationship job creation.

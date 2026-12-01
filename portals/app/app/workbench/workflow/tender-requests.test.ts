@@ -6,6 +6,22 @@ import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {TenderReviewQueue} from './tender-page.jsx';
 
+test('technical groups retain exact membership across retries and ignore obsolete-basis operations',()=>{
+  const issues=['a','b','c'].map(id=>({id,fileId:'main',state:'open',type:'source',review:{state:'blocked',code:'REVIEW_DISPOSITION_INVALID'}}));
+  const data={run:{basisDigest:'current',files:[],issues,automaticReviews:[
+    {id:'old',basisDigest:'current',state:'blocked',issueIds:['a','b','c']},
+    {id:'retry',basisDigest:'current',state:'blocked',issueIds:['a']},
+    {id:'obsolete',basisDigest:'previous',state:'blocked',issueIds:['a','b','c']},
+  ]}};
+  const before=JSON.stringify(data),queue=tenderReviewQueue(data);
+  assert.deepEqual(queue.systemGroups.map(group=>group.items.map((i:{id:string})=>i.id)),[['a'],['b','c']]);
+  assert.equal(JSON.stringify(data),before);
+  const html=renderToStaticMarkup(createElement(TenderReviewQueue,{session:{tender:data,snapshot:{},runtime:{}}}));
+  assert.equal((html.match(/data-system-review-group/g)||[]).length,2);
+  assert.doesNotMatch(html,/data-issue=|<select|<textarea/);
+  assert.match(html,/\u590d\u6838\u7ed3\u679c\u5b57\u6bb5\u4e0d\u7b26\u5408\u8981\u6c42/);
+});
+
 test('eligible legacy doubts in a cancelled goal are pending automation, never active model work',()=>{
   const data={run:{state:'cancelled',issues:[{id:'one',type:'coverage',state:'open'}],files:[]},
     progress:{autoReviewEnabled:true,automatic:[]}};

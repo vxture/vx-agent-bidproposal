@@ -65,6 +65,7 @@ export function canStartProduction(session) {
 export function activeProductionAction(session) {
   const run = session.production?.run;
   if (!run || ["completed", "cancelled"].includes(run.state)) return null;
+  if (session.tender?.run?.reviewRetry?.state==='running') return {action:'pause',label:'\u6682\u505c\u7591\u70b9\u590d\u6838'};
   if (session.production.recovery) return session.production.recovery;
   if (run.state === "running") return { action: "pause", label: "\u6682\u505c\u81ea\u52a8\u7f16\u5236" };
   if (run.state === "paused") return { action: "resume", label: "\u7ee7\u7eed\u81ea\u52a8\u7f16\u5236" };
@@ -73,6 +74,7 @@ export function activeProductionAction(session) {
 export function tenderPrimaryAction(data) {
   const run = data?.run, progress = tenderProgress(data);
   if (run?.state === "cancelled") return { action: "restart", label: "\u91cd\u542f\u89e3\u8bfb\uff08\u4fdd\u7559\u5df2\u5b8c\u6210\u7ed3\u679c\uff09" };
+  if(run?.reviewRetry?.state==='running') return {action:'pause',label:'\u6682\u505c\u7591\u70b9\u590d\u6838'};
   if (!run || ["completed", "cancelled"].includes(run.state)) return { action: "start", label: "\u4ea4\u7ed9\u5c0f\u745c\u81ea\u52a8\u5904\u7406" };
   if (progress?.timeout) return { action: "inspect", label: "\u67e5\u770b\u8d85\u65f6\u4efb\u52a1" };
   const issues = tenderRequests(data);
@@ -122,8 +124,12 @@ export function tenderProgress(data) {
   else if (run.state === "running" && !current && ["analysis", "verification", "relationships"].includes(run.phase)) state = activeJob?.state === "completed" ? "\u672c\u9636\u6bb5\u6279\u6b21\u5df2\u4fdd\u5b58\uff0c\u7b49\u5f85\u6838\u9a8c" : "\u5c1a\u672a\u83b7\u53d6\u5f53\u524d\u4efb\u52a1\u8bb0\u5f55";
   if (timeout) state = stopping ? "\u672c\u6279\u5df2\u8d85\u65f6\uff0c\u6b63\u5728\u5b89\u5168\u505c\u6b62" : "\u672c\u6279\u5df2\u8d85\u65f6\u505c\u6b62";
   if (missingMain) state = '\u4e3b\u62db\u6807\u6587\u4ef6\u5f85\u6062\u590d\uff0c\u5df2\u5b8c\u6210\u7ed3\u679c\u4fdd\u7559';
+  if (['running','waiting'].includes(run.state) && !missingMain && !timeout && current?.driver==='running')
+    state=tenderStates.running;
   if (['running','waiting'].includes(run.state) && !missingMain && !timeout && current?.driver==='running' && (current.operationId || run.issues?.some(i=>i.systemReview?.state==='processing')))
     state='\u5c0f\u745c\u6b63\u5728\u81ea\u52a8\u590d\u6838';
+  if(run.reviewRetry?.state==='running' && !missingMain && !timeout)
+    state='\u6b63\u5728\u590d\u6838\u6240\u9009\u7591\u70b9\uff0c\u5b8c\u6210\u540e\u505c\u4e0b';
   const queue=tenderReviewQueue(data);
   const count = (done, total, unit) => done + "/" + total + " " + unit;
   const all = (n) => files.length > 0 && n === files.length;
@@ -142,7 +148,7 @@ export function tenderProgress(data) {
     title: tenderStages.find(([id]) => id === run.phase)?.[1] || tenderStates[run.state],
     state,
     missingMain,
-    stateKey: missingMain ? 'waiting' : timeout ? stopping ? "stopping" : "timed_out" : run.state !== "running" ? run.state
+    stateKey: missingMain ? 'waiting' : timeout ? stopping ? "stopping" : "timed_out" : ['running','waiting'].includes(run.state) && current?.driver==='running' ? run.phase : run.state !== "running" ? run.state
       : current?.taskState === "suspended" ? "suspended"
       : stopped ? "waiting"
       : idle ? "unclaimed"
@@ -162,6 +168,7 @@ export function tenderProgress(data) {
       : run.phase === "verification" && verification.total ? { ...verification, label: "\u4e2a\u539f\u6587\u6838\u9a8c\u6279\u6b21\u5df2\u5b8c\u6210" }
       : run.phase === "relationships" && relations?.total ? { ...relations, label: "\u4e2a\u6761\u6b3e\u6838\u5bf9\u6279\u6b21\u5df2\u5b8c\u6210" }
       : run.phase === "reading" ? { completed: read, total: files.length, label: "\u4efd\u539f\u6587\u5df2\u8bfb\u53d6" }
+      : run.phase === 'applying' && run.summary ? {completed:run.summary.confirmed,total:run.summary.total,label:'\u9879\u9700\u6c42\u5df2\u6838\u9a8c'}
       : { completed: verified, total: files.length, label: "\u4efd\u4f9d\u636e\u5df2\u5b8c\u6210\u6838\u9a8c" },
     issues: tenderRequests(data).length,
   };
