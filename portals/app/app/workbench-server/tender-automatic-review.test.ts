@@ -83,7 +83,7 @@ for (const mode of ['pass','wrong-quote','negative','pause']) test(`durable sour
       else {
         assert.ok(issues.every((i:any)=>i.review?.state==='blocked'));
         const issue=issues[0];assert.ok(issue.choices.includes('retry-review'));
-        await call(['projects',pid,'tender-execution'],'POST',{requestId:randomUUID(),revision:state.revision,issueId:issue.id,
+        await call(['projects',pid,'tender-execution','decision'],'POST',{requestId:randomUUID(),revision:state.revision,issueId:issue.id,
           choice:'retry-review',note:'Explicitly retry the failed source review only'});
         const next=(await view()).run.issues.find((i:any)=>i.id===issue.id);
         assert.equal(next.state,'open');assert.equal(next.review,undefined);assert.equal(next.reviewHistory[0].state,'blocked');
