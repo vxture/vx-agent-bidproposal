@@ -302,16 +302,19 @@ export class ProductionWorkflows {
         } else if (run.phase === "output") {
           if (!run.started.output || run.intent) await this.launch(pid, run, "render", principal);
           else {
-            const readiness = await this.service.manuscript.delivery(pid, run.renderId);
             const job = run.renderId && this.service.renders.get(pid, PRODUCT, run.renderId);
-            if (readiness.ready && job && job.state === "completed") {
+            const readiness = job && job.state === "completed" ? await this.service.manuscript.delivery(pid, run.renderId) : undefined;
+            if (readiness?.ready && job && job.state === "completed") {
               for (const format of ["docx", "pdf"]) {
                 const file = this.service.renders.file(pid, PRODUCT, run.renderId!, format), bytes = Buffer.from(file.base64, "base64");
                 if (bytes.length !== file.size || createHash("sha256").update(bytes).digest("hex") !== file.sha256 || !bytes.subarray(0, format === "pdf" ? 5 : 2).equals(Buffer.from(format === "pdf" ? "%PDF-" : "PK"))) throw Error("Invalid retained output");
               }
               run.state = "completed"; run.message = "\u6807\u4e66\u5df2\u751f\u6210\uff0c\u53ef\u4e0b\u8f7d Word \u548c PDF \u9a8c\u6536"; this.save(pid, run);
             } else if (job && job.state === "failed") this.wait(pid, run, "\u6392\u7248\u5931\u8d25\uff0c\u6b63\u6587\u5df2\u4fdd\u7559", true);
-            else if (job && job.state === "completed") this.wait(pid, run, "\u6210\u679c\u68c0\u67e5\u672a\u901a\u8fc7\uff0c\u8bf7\u5904\u7406\u4ea4\u4ed8\u6761\u4ef6");
+            else if (job && job.state === "completed") {
+              console.warn("[bid-delivery-not-ready]", JSON.stringify({ renderId: run.renderId, checks: readiness?.checks.filter(check => !check.ok).map(check => check.id) }));
+              this.wait(pid, run, "\u6210\u679c\u68c0\u67e5\u672a\u901a\u8fc7\uff0c\u8bf7\u5904\u7406\u4ea4\u4ed8\u6761\u4ef6");
+            }
           }
         }
       } catch { this.wait(pid, run, "\u7f16\u5236\u9047\u5230\u95ee\u9898\uff0c\u8bf7\u67e5\u770b\u672c\u9636\u6bb5\u4efb\u52a1\u8bb0\u5f55\u540e\u91cd\u8bd5", true); }

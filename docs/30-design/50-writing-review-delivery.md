@@ -72,6 +72,20 @@ bytes, current immutable render bindings and readiness checks; do not automatica
 create a human bid_delivery_confirmation. Generated output is for user acceptance.
 All stages preserve pause/cancel, task liveness/timeout and explicit paid retry.
 
+## Completion snapshot ordering (2026-12-01)
+
+Real Linux Writer acceptance exposed a boundary where a delivery-readiness
+snapshot can still contain a running render while the later render read is
+already completed. Do not combine those snapshots and treat it as a failed
+delivery check. Observe the retained render first; compute readiness only after
+that same render is completed. Running/queued work stays running until the next
+tick. Completed output still requires every existing delivery check and actual
+DOCX/PDF size/hash/signature validation; no readiness rule is relaxed.
+
+Keep safe failed-check IDs in operational diagnostics when a completed render
+really fails readiness. Test by completing a held render between the old reads:
+the old code must falsely wait and the corrected ordering must finish normally.
+
 DOCX previews for library versions and internal materials reuse sourcePreview and
 OriginalFile. GET library/{resource}/versions/{version}/preview and project files/
 {file}/preview authorize the same fixed bytes as download, verify hash and format,
