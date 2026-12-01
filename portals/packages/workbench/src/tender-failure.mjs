@@ -1,9 +1,10 @@
-const known = new Set(['RELATION_ITEM_LIMIT','RELATION_PAGE_LIMIT','RELATION_PLAN_LIMIT','TENDER_STATE_LIMIT','MAIN_SOURCE_REQUIRED','MAIN_SOURCE_CHANGED']);
+const known = new Set(['RELATION_ITEM_LIMIT','RELATION_PAGE_LIMIT','RELATION_PLAN_LIMIT','TENDER_STATE_LIMIT','MAIN_SOURCE_REQUIRED','MAIN_SOURCE_CHANGED','PROJECT_CONTRACT_BUSY','PROJECT_CONTRACT_INCOMPATIBLE']);
 const legacy = new Map([
   ['A requirement is too large for bounded relationship review','RELATION_ITEM_LIMIT'],
   ['Relationship review exceeds the current capacity; narrow the response scope without dropping evidence','RELATION_GROUP_LIMIT'],
   ['Relationship input exceeds the saved task budget','RELATION_PLAN_LIMIT'],
   ['Invalid background job','RELATION_JOB_INPUT_INVALID'],
+  ['Task not declared by this product','PROJECT_TASK_UNDECLARED'],
 ]);
 /** Safe controller evidence, never arbitrary error prose or document contents. */
 export function tenderFailure(error, phase) {

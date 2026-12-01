@@ -15,7 +15,7 @@ export function runtimeContract(): RuyinContract {
   return parse(
     businessContract(loadContract().text)
       .replace('contract: "0.1"', 'contract: "0.2"')
-      .replace("  version: 1.0.0", "  version: 1.17.2")
+      .replace("  version: 1.0.0", "  version: 1.17.3")
       .replace("    minimum: 0.1.0", "    minimum: 0.2.0"),
   ) as RuyinContract;
 }

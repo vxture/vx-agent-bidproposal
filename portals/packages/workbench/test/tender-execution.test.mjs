@@ -365,3 +365,29 @@ test('only a direct user goal instruction maps to an executable assistant intent
   assert.equal(tenderIntent('The source says: \u5f00\u59cb\u62db\u6807\u89e3\u8bfb'),undefined);
   assert.equal(tenderIntent('\u8bf7\u89e3\u91ca\u4e00\u4e0b\u5f00\u59cb\u89e3\u8bfb\u662f\u4ec0\u4e48\u610f\u601d'),undefined);
 });
+
+test('a repeated global failure reopens its card with history and stops empty retries',async()=>{
+  const f=fixture();await start(f);let count=0;
+  const request=f.ports.request;
+  f.ports.request=async(method,path,body)=>method==='GET'?request(method,path,body):(count++,{ok:false,status:403,error:{message:'Execution denied'}});
+  await f.create().tick();let state=await f.create().view();
+  const issue=state.run.issues.find(i=>i.type==='failure'&&!i.jobId);
+  await f.create().decide({requestId:id(),revision:state.revision,issueId:issue.id,choice:'retry',note:'Retry after inspecting the controller failure'},actor);
+  await f.create().tick();state=await f.create().view();
+  const reopened=state.run.issues.find(i=>i.id===issue.id);
+  assert.equal(reopened.state,'open');assert.equal(reopened.history.length,1);
+  assert.equal(reopened.history[0].choice,'retry');assert.equal(reopened.choice,undefined);
+  const before=count;for(let i=0;i<5;i++)await f.create().tick();assert.equal(count,before);
+});
+
+test('old waiting errors with resolved incidents are reopened once without executing',async()=>{
+  const f=fixture();await start(f);const saved=f.docs.get(TENDER_EXECUTION),run=JSON.parse(saved.markdown);
+  Object.assign(run,{state:'waiting',phase:'relationships',error:'Task not declared by this product',failure:{code:'TENDER_EXECUTION_FAILED'},attempts:491});
+  run.issues.push({id:'failure-'+run.id,type:'failure',state:'resolved',choice:'retry',detail:'Previous capacity error',choices:['retry']});
+  saved.markdown=JSON.stringify(run);let count=0;const request=f.ports.request;
+  f.ports.request=async(method,path,body)=>{if(method==='GET')return request(method,path,body);count++;throw Error('Must not execute');};
+  await f.create().tick();const state=await f.create().view();
+  assert.equal(state.run.issues.at(-1).state,'open');assert.equal(state.run.issues.at(-1).history[0].detail,'Previous capacity error');
+  assert.equal(state.run.failure.code,'PROJECT_TASK_UNDECLARED');assert.equal(state.run.attempts,491);
+  for(let i=0;i<3;i++)await f.create().tick();assert.equal(count,0);
+});

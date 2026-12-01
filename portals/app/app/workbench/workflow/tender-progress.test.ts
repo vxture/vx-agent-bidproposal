@@ -21,6 +21,7 @@ test("old source explanations retain exact evidence and distinguish bookmark dou
   assert.deepEqual(tenderSourceExplanation("\u8bf7\u6838\u5bf9\u539f\u6587"), { text: "\u8bf7\u6838\u5bf9\u539f\u6587" });
   assert.match(tenderSourceExplanation("Other historical English explanation needs review").text, /\u5386\u53f2\u8bf4\u660e/);
   assert.match(tenderMessage("terminated"), /\u8fde\u63a5\u4e2d\u65ad.*\u4fdd\u7559/);
+  assert.match(tenderMessage("Task not declared by this product"), /\u4efb\u52a1\u5b9a\u4e49.*\u5c1a\u672a\u53d1\u8d77 AI.*\u4fdd\u7559/);
 });
 
 test("execution problems precede source questions and known capacity errors explain that no relationship call started", () => {

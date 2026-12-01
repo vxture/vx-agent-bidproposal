@@ -74,6 +74,7 @@ import { StorageAccounting } from "./storage-accounting";
 import { AssistantSessions } from "./assistant";
 import { continueGoal, isContinueCommand } from './continue-goal';
 import { TenderWorkflows } from "./tender-execution";
+import { ensureProjectTaskContract } from "./project-task-contract";
 import { ProductionWorkflows, productionIntent } from "./production-execution";
 import { ManuscriptWorkflows } from "./manuscript-execution";
 import { manuscriptIntent } from "@bidproposal/workbench/manuscript";
@@ -1597,6 +1598,9 @@ export class BidRuntime {
     await this.checkProject(id, true);
     if (!/^[a-f0-9-]{36}$/.test(body.id))
       throw new WorkbenchError(400, "INVALID_INPUT", "Invalid job ID");
+    const steps = (body as { steps?: { taskId: string }[] }).steps;
+    await ensureProjectTaskContract(this.runtime, this.jobs, id, this.contract,
+      Array.isArray(steps) ? steps.map(step => step?.taskId) : []);
     const store = this.storage.openHostStore(id)!,
       key = internalAuth + "job_" + body.id,
       old = store.getProductDocument("bidproposal", key);
