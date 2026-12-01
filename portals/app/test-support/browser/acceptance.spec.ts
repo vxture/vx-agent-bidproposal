@@ -69,7 +69,12 @@ test.describe.serial("Q3 actual application and delivery", () => {
     await expect(progress.getByRole("alert")).toContainText("\u6682\u65f6\u65e0\u6cd5\u8bfb\u53d6");
     await expect.poll(async () => (await progress.innerText()).includes("\u6682\u505c")).toBe(true);
     await page.unroute("**/production-execution"); await progress.getByRole("button", { name: "\u6682\u505c", exact: true }).click();
-    await expect.poll(async () => (await production()).run.state).toBe("paused"); app.fixture.hold(false);
+    await expect.poll(async () => (await production()).run.state).toBe("paused");
+    // Pause acknowledges intent before the in-flight provider reaches its safe
+    // cancellation point. Fingerprint only genuinely settled task records.
+    await expect.poll(async () => (await api(`host/projects/${pid}/tasks`)).items.every((task: any) =>
+      ["completed", "cancelled", "failed", "rejected", "waiting_human"].includes(task.state))).toBe(true);
+    app.fixture.hold(false);
     const calls = app.fixture.metrics.calls.length, before = await production();
     const tasks = await api(`host/projects/${pid}/tasks`);
     await app.restart(); await page.reload();
