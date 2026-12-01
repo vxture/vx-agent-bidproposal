@@ -409,3 +409,62 @@ The observed large output usage remains a separate optimization question.
 Tests must cover delayed success past the old deadline, full-body deadline,
 exactly one model request for ambiguous timeout through the real Harness,
 explicit recovery retaining the first four outputs, and genuine503 retries.
+
+## Stream progress instead of a total-duration guess (2026-12-01)
+
+Owner rejected the240s approach before publication: any longer healthy task
+would hit the same artificial boundary. PR78 merged but NO v0.3.26 tag was cut;
+v0.3.25 remains live. This section supersedes the proposed task-call total limit.
+
+The actual Atlas repository is vxture-foundation/vxture-atlas, not vxture.
+Verified authoritative source854e3fd9c40420ec4beeb1762e9cbfdd22b453d0:
+docs/20-specs/10-http-surface.md, service/src/types/runtime.types.ts and
+service/src/runtime/runtime.controller.ts. POST/v1/chat with stream:true emits
+SSE data JSON: text/reasoning deltas, complete tool_call, done metadata and
+typed error. A final data:[DONE] closes a successful stream. Done carries the
+resolved model, usage and full opaque reasoning envelope. Omit timeoutMs:
+Atlas explicitly defines omitted as no total deadline for streaming. Streaming
+client disconnect cancels Atlas's upstream through its existing abort signal.
+
+Runtime task/verification calls use that stream and add NO elapsed-total timer.
+Reset a120s inactivity timer only for nonempty valid text/reasoning deltas or
+a valid tool_call; comments, empty events, partial network bytes and page polls
+are not model progress. Complete silence fails once with the retained request
+UUID; never automatically repay an ambiguous timeout/abort. Keep a bounded
+header/first-output wait using that same inactivity guard. Generic debug chat's
+one-shot interface remains separate and bounded; do not silently downgrade a
+failed task stream to another paid JSON call.
+
+Accumulate body text/tools privately and accept it only after valid done plus
+[DONE], followed by existing output/verification validation. Preserve the full
+done.reasoning object for tool continuation; never merge reasoning deltas into
+business content or reveal raw reasoning in progress/logs. Bound untrusted SSE
+frame/result memory with explicit failure, not truncation or silent completion.
+
+Existing traces retain only counts, last real-data time and activity kind. Persist
+progress at most once per2s plus phase/terminal transitions; per-token data never
+becomes a log or document. The existing10-minute batch watchdog may reset only
+from those server-observed activity counts/timestamps, never elapsed display,
+polls or header heartbeat. Wire user cancellation through the existing task
+cancel state to AbortController so both the product reader and Atlas stop.
+
+Acceptance: a live local stream crosses240s while real deltas continue without
+abort; inactivity expires despite heartbeats/empty frames; split UTF-8/SSE,
+reasoning/tools/opaque envelope, error/missing done, actual cancellation and
+first-four recovery pass. Main/detailed UI shows real received progress rather
+than an assumed spinner. Do not change model routes/thinking, credentials,
+platform source, original materials or completed results.
+
+Owner additionally requires visible character feedback in the actual work page.
+Show received body characters, separately counted thinking characters and the
+last genuine data timestamp in both main workspace and Xiaoyu detail. State
+labels distinguish thinking/generation/verification and settled output. Use
+Unicode code-point counts, not byte length or a model-completion percentage.
+No raw chain of thought is displayed. Remove the spinning mark while real
+stream activity is present; terminal validation, not character count, completes
+a batch. Intermediate text remains private until validation succeeds.
+
+Whole-production progress uses the same safe counts for planning, evidence,
+writing and review. Its inactivity signature must explicitly select stable
+task state/count/time, not serialize an elapsed-duration trace. Analysis keeps
+its existing dedicated activity card to avoid duplicate counters on one page.

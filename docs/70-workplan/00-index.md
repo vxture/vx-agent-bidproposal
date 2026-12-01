@@ -1,5 +1,13 @@
 # 70-workplan - Build plan and batch tracker
 
+Owner superseded the240s proposal before release. PR78 merged but was NOT
+published; v0.3.25 remains live. Batch330s29 registers actual Atlas SSE contract,
+no total deadline while real output continues,120s real-data inactivity,
+cancel propagation and visible character feedback across production. Actual
+260s single-request local stream and614 baseline/final18 tests passed; exact
+CI/Writer/protected publication remain required. Current branch
+codex/atlas-progress-timeout fromc18867cc.
+
 Current2026-12-01: v0.3.25 LIVEb1d52a7b with603 checks/tests and29 public
 checks. Owner exact Atlas record proves fifth request succeeded137.4s after
 the product90s abort; three same-task successes show repeated paid work.

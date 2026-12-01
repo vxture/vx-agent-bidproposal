@@ -6,6 +6,7 @@ const phases = { authorizing: "\u6838\u5bf9\u767b\u5f55\u4e0e\u6743\u9650", call
 const stops = { inactivity_timeout: "\u6279\u6b21\u65e0\u8fdb\u5c55\u81ea\u52a8\u505c\u6b62", explicit_retry: "\u660e\u786e\u91cd\u8bd5\u524d\u505c\u6b62\u65e7\u4efb\u52a1", startup_paused: "\u91cd\u542f\u65f6\u4fdd\u6301\u539f\u6682\u505c", production_failure: "\u81ea\u52a8\u7f16\u5236\u6545\u969c\u6536\u5c3e", production_pause: "\u81ea\u52a8\u7f16\u5236\u6682\u505c", production_cancel: "\u81ea\u52a8\u7f16\u5236\u53d6\u6d88", user_cancel: "\u7528\u6237\u53d6\u6d88" };
 const states = { not_started: "\u672a\u5f00\u59cb", created: "\u5f85\u542f\u52a8", selecting: "\u51c6\u5907\u4e2d", executing: "\u6267\u884c\u4e2d", verifying: "\u6838\u9a8c\u4e2d", finalizing: "\u4fdd\u5b58\u4e2d", waiting_human: "\u7b49\u5f85\u786e\u8ba4", suspended: "\u5df2\u6302\u8d77", failed: "\u6267\u884c\u5931\u8d25", cancelled: "\u5df2\u53d6\u6d88", completed: "\u5df2\u5b8c\u6210" };
 const drivers = { running: "\u8fd0\u884c\u4e2d", queued: "\u6392\u961f", idle: "\u7a7a\u95f2", unknown: "\u672a\u8bb0\u5f55" };
+phases.streaming = "\u6b63\u5728\u63a5\u6536\u6a21\u578b\u8f93\u51fa";
 const time = (value) => new Date(value).toLocaleString("zh-CN", { hour12: false });
 
 /** Explicit fields only: never copy the session, original material or raw response. */
@@ -30,6 +31,9 @@ export function taskDebugText(current) {
     if (trace.capability) lines.push("\u8c03\u7528\u80fd\u529b\uff1a" + trace.capability);
     if (trace.endpointCode) lines.push("\u6a21\u578b\u8def\u7531\uff1a" + trace.endpointCode);
     if (trace.requestBytes !== undefined) lines.push("\u8bf7\u6c42\u5927\u5c0f\uff1a" + trace.requestBytes + " B");
+    if (trace.stream) lines.push("\u5df2\u6536\u5230\u6b63\u6587\uff1a" + trace.stream.textChars + " \u5b57",
+      "\u601d\u8003\u8f93\u51fa\uff1a" + trace.stream.reasoningChars + " \u5b57",
+      "\u6700\u8fd1\u6536\u5230\u6570\u636e\uff1a" + time(trace.stream.lastDataAt));
   } else lines.push("\u8be5\u4efb\u52a1\u5c1a\u65e0\u53ef\u7528\u7684\u8c03\u7528\u8c03\u8bd5\u8bb0\u5f55");
   if (current.failure) {
     lines.push("\u9519\u8bef\u4ee3\u7801\uff1a" + current.failure.code);
@@ -38,6 +42,31 @@ export function taskDebugText(current) {
   }
   if (current.stop) lines.push("\u505c\u6b62\u539f\u56e0\uff1a" + stops[current.stop.reason], "\u505c\u6b62\u65f6\u95f4\uff1a" + time(current.stop.at));
   return lines.join("\n");
+}
+
+/** Counts come from validated model events, never elapsed time or a fake percentage. */
+export function StreamActivity({ current }) {
+  const trace = current?.trace, stream = trace?.stream;
+  if (!stream && current?.driver === "running" && ["requesting", "receiving"].includes(trace?.phase)) return <div className="rounded-md border border-border bg-muted/40 p-lg" data-stream-activity aria-live="polite">
+    <strong>{trace.phase === "receiving" ? "\u6a21\u578b\u8fde\u63a5\u5df2\u5efa\u7acb" : "\u6b63\u5728\u8fde\u63a5\u6a21\u578b"}</strong>
+    <p className="mt-sm text-body-sm text-muted-foreground">{"\u7b49\u5f85\u9996\u6279\u8f93\u51fa\uff0c\u5c1a\u672a\u6536\u5230\u6b63\u6587"}</p>
+  </div>;
+  if (!stream) return null;
+  const active = current.driver === "running" && trace.phase === "streaming";
+  const quietSeconds = Math.max(0, Math.floor((Date.now() - Date.parse(stream.lastDataAt)) / 1000));
+  const fresh = quietSeconds < 15;
+  const verifying = trace.capability?.startsWith("verify:");
+  const title = !active ? "\u672c\u6b21\u5df2\u63a5\u6536\u8f93\u51fa" : !fresh ? "\u7b49\u5f85\u540e\u7eed\u8f93\u51fa" : stream.kind === "reasoning" ? "\u5c0f\u745c\u6b63\u5728\u601d\u8003"
+    : verifying ? "\u5c0f\u745c\u6b63\u5728\u6838\u9a8c" : "\u5c0f\u745c\u6b63\u5728\u751f\u6210";
+  return <div className="rounded-md border border-border bg-muted/40 p-lg" data-stream-activity aria-live="polite" aria-atomic="true">
+    <div className="flex flex-wrap items-center justify-between gap-md"><strong>{title}</strong>
+      <span className="text-muted-foreground text-body-sm">{active ? fresh ? "\u6b63\u5728\u6301\u7eed\u63a5\u6536" : quietSeconds + " \u79d2\u672a\u6536\u5230\u65b0\u6570\u636e" : "\u4ee5\u672c\u6279\u6838\u9a8c\u7ed3\u679c\u4e3a\u51c6"}</span></div>
+    <div className="mt-md flex flex-wrap items-baseline gap-xl">
+      <span className="text-body-sm">{"\u5df2\u6536\u5230\u6b63\u6587 "}<strong className="font-mono text-xl tabular-nums">{stream.textChars.toLocaleString("zh-CN")}</strong>{" \u5b57"}</span>
+      {stream.reasoningChars ? <span className="text-body-sm text-muted-foreground">{"\u601d\u8003\u8f93\u51fa " + stream.reasoningChars.toLocaleString("zh-CN") + " \u5b57"}</span> : null}
+    </div>
+    <p className="mt-sm text-body-sm text-muted-foreground">{"\u6700\u8fd1\u6536\u5230\uff1a"}<time dateTime={stream.lastDataAt}>{time(stream.lastDataAt)}</time></p>
+  </div>;
 }
 
 export function TaskDiagnostics({ current }) {

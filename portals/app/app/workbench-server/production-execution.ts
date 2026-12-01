@@ -4,6 +4,7 @@ import { parseChapter, EvidenceSession } from "@bidproposal/workbench/models";
 import type { BidRuntime } from "./service";
 import { samePrincipal, WorkbenchError, type Principal } from "./identity";
 import { tenderTaskProgress } from "./tender-task-progress";
+import { taskTraceKey } from "./execution-trace";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 export const PRODUCTION_EXECUTION = "bid_production_execution";
@@ -13,6 +14,15 @@ const words = { analysis: "\u62db\u6807\u89e3\u8bfb", planning: "\u7f16\u5199\u8
 export function productionIntent(message: string) {
   const match = /^(?:\u8bf7|\u5e2e\u6211)?(\u5f00\u59cb|\u6682\u505c|\u7ee7\u7eed|\u53d6\u6d88)(?:\u672c\u7248)?\u81ea\u52a8\u7f16\u5236\u5230\u6210\u679c[\u3002!\uff01]*$/.exec(message.trim());
   return match ? ({ "\u5f00\u59cb": "start", "\u6682\u505c": "pause", "\u7ee7\u7eed": "resume", "\u53d6\u6d88": "cancel" } as Record<string, string>)[match[1]!] : undefined;
+}
+
+/** Only stable task state and genuine model arrivals extend inactivity. */
+export function productionActivityToken(progress: NonNullable<ReturnType<typeof tenderTaskProgress>>[]) {
+  return JSON.stringify(progress.map(entry => {
+    const current = entry.current;
+    return [entry.completed, current?.taskInstanceId, current?.taskState, current?.driver,
+      current?.updatedAt, current?.outputs, current?.trace?.stream?.chunks, current?.trace?.stream?.lastDataAt];
+  }));
 }
 
 /** Coordinates existing durable workflows. It never executes model jobs itself. */
@@ -53,10 +63,17 @@ export class ProductionWorkflows {
     }
     return this.service.jobs.list(pid, PRODUCT).filter((job) => ids.has(job.id));
   }
+  private async tasksWithProgress(pid: string) {
+    return (await this.service.runtime.listTaskInstances(pid)).map(task => {
+      const saved = this.service.documents.get(pid, PRODUCT, taskTraceKey(task.id));
+      try { return saved ? { ...task, executionTrace: JSON.parse(saved.markdown) as unknown } : task; }
+      catch { return task; } // Corrupt optional diagnostics cannot change execution.
+    });
+  }
   async view(pid: string) {
     await this.service.checkProject(pid);
     const run = this.run(pid);
-    const tasks = run ? await this.service.runtime.listTaskInstances(pid) : [];
+    const tasks = run ? await this.tasksWithProgress(pid) : [];
     return { revision: this.doc(pid)?.revision || 0, run: run || null, title: words[run?.phase as keyof typeof words],
       progress: run ? this.jobs(pid, run).map((job) => tenderTaskProgress(job, tasks, this.service.tasks)) : [],
       files: run?.state === "completed" && run.renderId ? ["docx", "pdf"].map((format) => ({ format, requestPath: `/renders/${run.renderId}/downloads/${format}` })) : [] };
@@ -175,7 +192,7 @@ export class ProductionWorkflows {
   }
   private async checkActivity(pid: string, run: Run) {
     if (["analysis", "output"].includes(run.phase)) return false;
-    const tasks = await this.service.runtime.listTaskInstances(pid);
+    const tasks = await this.tasksWithProgress(pid);
     const progress = this.jobs(pid, run).filter((job) => !["completed", "cancelled"].includes(job.state)).map((job) => tenderTaskProgress(job, tasks, this.service.tasks)!);
     const current = progress.find((entry) => entry.current)?.current;
     if (!current) { delete run.watch; return false; }
@@ -187,7 +204,7 @@ export class ProductionWorkflows {
       }
       return false;
     }
-    const token = JSON.stringify(progress.map((entry) => [entry.completed, entry.current]));
+    const token = productionActivityToken(progress);
     if (run.watch?.token !== token) { run.watch = { token, since: new Date().toISOString() }; this.save(pid, run); }
     const timeout = Date.now() - Date.parse(run.watch!.since) > (current.driver === "queued" ? 900000 : 600000);
     if (current.taskState !== "suspended" && !timeout) return false;

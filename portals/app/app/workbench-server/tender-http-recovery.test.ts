@@ -9,7 +9,8 @@ import { randomUUID } from "node:crypto";
 import { syntheticRuntime, tenderAccess as access, tenderPrincipal as principal } from "../../test-support/tender-runtime";
 import { firstVersion, EMPTY_PROPOSAL } from "@bidproposal/shared/proposal-configuration";
 import { AtlasTurnResolver } from "../capability/turn";
-import { ATLAS_CALL_TIMEOUT_MS } from "../chat/atlas-client";
+import { ATLAS_STREAM_IDLE_MS } from "../chat/atlas-stream";
+import { atlasFixtureSse } from "../../test-support/atlas-sse";
 import { resetS2STokenCache } from "../lib/s2s-token";
 import { executionGateway } from "./execution-gateway";
 import { authorizeExecution } from "./identity";
@@ -23,8 +24,8 @@ import type { BidRuntime } from "./service";
 // The upstream and identity are local synthetic ports, never live credentials.
 for (const mode of ["suspended", "timeout", "ambiguous"]) test(`four completed batches survive a fifth-batch HTTP outage; ${mode} recovery completes the original job`, async (t) => {
   if (mode === "ambiguous") {
-    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
-    t.mock.method(AbortSignal, "timeout", (ms: number) => realTimeout(ms === ATLAS_CALL_TIMEOUT_MS ? 1000 : ms));
+    const realTimeout = globalThis.setTimeout;
+    t.mock.method(globalThis, "setTimeout", (callback: (...args: any[]) => void, ms?: number, ...args: any[]) => realTimeout(callback, ms === ATLAS_STREAM_IDLE_MS ? 1000 : ms, ...args));
   }
   const root = mkdtempSync(join(tmpdir(), "bid-http-recovery-"));
   const keys = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET"];
@@ -46,6 +47,7 @@ for (const mode of ["suspended", "timeout", "ambiguous"]) test(`four completed b
       const body = JSON.parse(Buffer.concat(chunks).toString());
       assert.match(body.taskId, /^(?:task|ti)_/);
       assert.equal(body.endpointCode, "chat/default");
+      assert.equal(body.stream, true); assert.equal(body.timeoutMs, undefined);
       const line = body.messages[0].content.split("\n").find((line: string) => line.startsWith('{"kind":"text","text":'));
       assert.ok(line, "the actual wire contains the pinned source context");
       const input = JSON.parse(JSON.parse(line).text);
@@ -76,7 +78,8 @@ for (const mode of ["suspended", "timeout", "ambiguous"]) test(`four completed b
         else result = { requestId: input.requestId, digest: input.digest, batchId: input.batchId, processedIds: input.items.map((item: { id: string }) => item.id), relations: [] };
         message = { role: "assistant", content: JSON.stringify(result) };
       }
-      res.end(JSON.stringify({ id: randomUUID(), modelCode: "synthetic-model", message, finishReason: verification ? "tool_calls" : "stop", usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 }, latencyMs: 1 }));
+      res.setHeader("content-type", "text/event-stream");
+      res.end(atlasFixtureSse({ modelCode: "synthetic-model", message, finishReason: verification ? "tool_calls" : "stop", usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 } }));
     } catch (error) { httpErrors.push(error instanceof Error ? error.stack : error); res.statusCode = 500; res.end(JSON.stringify({ code: "FIXTURE_FAILED", message: "Synthetic fixture failure", retryable: false })); }
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

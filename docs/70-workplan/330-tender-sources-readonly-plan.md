@@ -679,3 +679,48 @@ First CI run correctly blocked publication: the new ambiguous-timeout test read
 task failed before the independent background-job tick had persisted job error.
 Wait for both real states before asserting recovery readiness; retain the error
 assertion and all request-count checks. No product code or release gate weakened.
+
+## 29. Owner correction: streaming progress, not total-time cutoff
+
+Before publication owner rejected inferring240s from the observed174s. PR78
+merged toc18867cc but no release tag/deployment occurred; production remains
+v0.3.25. Full authorization continues for the corrected implementation.
+
+Found current authoritative Atlas repo vxture-foundation/vxture-atlas at854e3fd9.
+POST/v1/chat stream:true emits typed SSE; omittedtimeoutMs means no total
+deadline. Read its actual runtime.types/controller/http-surface before coding.
+User need not supply developer API documentation. Use stream for business
+tasks and verification, retain explicit recovery without automatic replay of
+unknown outcomes.120s of no real valid delta/tool event is an inactivity failure;
+there is no task-call elapsed-total cap while output continues. Heartbeats,
+transport fragments and page polls do not reset it. User stop aborts the active
+reader/Atlas upstream through the existing cancellation state. Full done metadata
+and [DONE], then existing output validation, are required before adoption.
+
+Safe count/timestamp/kind observations feed existing detailed/main progress and
+the batch inactivity watchdog; do not expose raw reasoning or change saved
+materials/results. Do not change platform/model configuration or silently
+fallback to a second paid nonstreaming request. Detailed design and acceptance
+are registered in design30 Stream progress instead of a total-duration guess.
+
+Owner further requests real output feedback on the work page. Main and detailed
+progress show body-character count, separate thinking-output count, current
+thinking/generation/verification state and last genuine arrival. Counters come
+from validated SSE events; no fake percent, heartbeats or raw reasoning text.
+The activity mark replaces continuous spinning only while real data is observed.
+
+The whole-production watchdog also consumes genuine stream progress while
+excluding elapsed/poll time, so a healthy long writing/review call cannot be
+killed by an outer10-minute no-progress check. Shared activity UI covers those
+later production stages; analysis uses its existing dedicated card once.
+
+Local verification: complete614 tests (461 app+146 models+7 desktop) passed
+before the final whole-production activity integration; final18 production/
+cancel/UI cases,9 stream/UI cases and all workspace types passed afterward.
+Actual real-time SSE acceptance ran260271ms, received26 real deltas on one
+request, omittedtimeoutMs and started only the10s identity timer, not a total
+model timer. Heartbeat/empty-delta silence expires; cancellation closes the real
+connection; split UTF-8, opaque reasoning, tools, terminal validation and12-batch
+explicit recovery pass. These are local synthetic-model tests, not a claim that
+the real project's generated requirements have been accepted. Exact CI/Writer
+and protected publication remain required. No v0.3.26 tag exists yet.

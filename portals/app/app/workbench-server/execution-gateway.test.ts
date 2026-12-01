@@ -93,3 +93,18 @@ test("gateway retains the observed route and payload count without inferring the
   assert.equal(traces.at(-1)!.requestBytes, 25903);
   assert.doesNotMatch(JSON.stringify(traces), /private result|deepseek|subjectToken/);
 });
+
+test("existing task cancellation aborts its in-flight resolver signal", async () => {
+  let cancelled = false;
+  const gateway = executionGateway({ principal: () => principal, diagnostic() {}, cancelled: () => cancelled }, {
+    authorize: async () => tenderAccess.caller,
+    resolver: () => ({ mode: "atlas", turn: async (_input, _capability, _caller, _observe, signal) => {
+      cancelled = true;
+      return new Promise((_resolve, reject) => signal!.addEventListener("abort", () => reject(new DOMException("Stopped", "AbortError")), { once: true }));
+    } }),
+  });
+  let limit: ReturnType<typeof setTimeout>;
+  const guard = new Promise((_resolve, reject) => { limit = setTimeout(() => reject(Error("Cancellation was not forwarded")), 3000); });
+  try { await assert.rejects(Promise.race([gateway.turn(request), guard]), error => error instanceof TransientError && error.cause instanceof DOMException && error.cause.name === "AbortError"); }
+  finally { clearTimeout(limit!); }
+});

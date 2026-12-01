@@ -228,6 +228,7 @@ export class BidRuntime {
       listProjectIds: () => this.storage.listProjectIds(),
     };
     const gateway: AIGatewayPort = options.gateway ?? executionGateway({
+      cancelled: (request) => this.cancelled.has(request.taskId),
       principal: (request) => {
         const saved = this.storage
           .openHostStore(request.workspace)

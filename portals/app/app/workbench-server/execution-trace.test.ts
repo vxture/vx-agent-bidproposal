@@ -54,3 +54,12 @@ test("diagnostic projection never mutates actual task timestamps", () => {
   assert.equal(first.updatedAt, start); assert.equal(next.updatedAt, start);
   task.executionTrace = sample; assert.equal(JSON.stringify(task), before);
 });
+
+test("stream projection keeps only real counters and a valid received timestamp", () => {
+  const stream = { chunks: 3, textChars: 120, reasoningChars: 450, kind: "text", lastDataAt: start, raw: "private chain" };
+  const value = safeExecutionTrace({ ...sample, phase: "streaming", stream }, at+999)!;
+  assert.equal(value.elapsedMs, 999); assert.equal(value.stream!.textChars, 120);
+  assert.doesNotMatch(JSON.stringify(value), /private chain|raw/);
+  for (const bad of [{ ...stream, chunks: -1 }, { ...stream, kind: "heartbeat" }, { ...stream, lastDataAt: "2099-01-01T00:00:00.000Z" }, { ...stream, textChars: 1.5 }])
+    assert.equal(safeExecutionTrace({ ...sample, stream: bad })!.stream, undefined);
+});
