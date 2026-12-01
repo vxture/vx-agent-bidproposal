@@ -6,6 +6,44 @@ import { tenderMessage, tenderSourceExplanation, tenderProgress, tenderPrimaryAc
 import { ProductionProgressContent } from "./production-progress.jsx";
 import { TenderProgress } from "./tender-progress.jsx";
 
+test('a live relationship task overrides waiting-human copy and shares actual batch counts with its parent',()=>{
+  const data=fixture() as any;
+  Object.assign(data.run,{state:'waiting',phase:'relationships'});
+  data.progress.relationships={state:'running',completed:2,total:3,current:{driver:'running',taskState:'verifying',batch:3}};
+  const progress=tenderProgress(data)!;
+  assert.equal(progress.processing,true);assert.equal(progress.stateKey,'relationships');
+  assert.equal(progress.state,'\u5c0f\u745c\u6b63\u5728\u5904\u7406');
+  assert.equal(progress.meter.completed,2);assert.equal(progress.meter.total,3);
+  data.progress.relationships.current.driver='idle';
+  assert.equal(tenderProgress(data)!.processing,false);
+});
+test('selected recovery is explicit beside a paused parent and never offers whole-flow resume',()=>{
+  const session={production:{run:{state:'paused',phase:'analysis'},files:[],progress:[]},
+    tender:{run:{state:'running',phase:'source-review',files:[],issues:[],reviewRetry:{state:'running'}}}};
+  for(const detailed of [false,true]) {
+    const html=renderToStaticMarkup(createElement(ProductionProgressContent,{session,snapshot:{},detailed}));
+    assert.match(html,/\u6240\u9009\u7591\u70b9\u590d\u6838\u4e2d/);assert.match(html,/\u6682\u505c/);
+    assert.doesNotMatch(html,/\u5904\u7406\u540e\u7ee7\u7eed/);
+  }
+  assert.equal(tenderPrimaryAction(session.tender).action,'pause');
+});
+test('the completed-source stage shows consolidated requirement counts rather than another source count',()=>{
+  const data=fixture() as any;Object.assign(data.run,{phase:'applying',appliedDigest:'fixed',summary:{confirmed:38,total:38,pending:2}});
+  const progress=tenderProgress(data)!;
+  assert.equal(progress.meter.completed,38);assert.equal(progress.meter.total,40);
+  assert.notEqual(progress.steps.find(step=>step.id==='applying')!.state,'done');
+});
+test('paused review retains actual in-flight evidence and says stopping until its call settles',()=>{
+  const data={run:{state:'paused',phase:'source-review',files:[],issues:[]},progress:{automatic:[
+    {state:'blocked',active:true,operationId:'ar_stopping',issues:1,phase:'generation'},
+  ]}};
+  const progress=tenderProgress(data)!;
+  assert.equal(progress.processing,false);assert.equal(progress.current.driver,'running');
+  assert.match(progress.state,/\u7b49\u5f85\u5f53\u524d\u590d\u6838\u8c03\u7528\u7ed3\u675f/);
+  data.progress.automatic[0]!.active=false;
+  assert.equal(tenderProgress(data)!.state,'\u5df2\u6682\u505c');
+});
+
 function fixture() {
   return {
     run: { state: "running", phase: "analysis", basisDigest: "fixed", files: [{ id: "main", name: "Original.pdf", state: "analyzing", units: 89 }], issues: [] },

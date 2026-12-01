@@ -1,5 +1,10 @@
 # 70-workplan - Build plan and batch tracker
 
+Active: [Live workflow walkthrough](390-live-workflow-walkthrough.md), owner
+authorized2026-12-02. Preserve the small-file project and paid results; implement
+selected-only recovery, informative failure groups and actual AI activity status.
+Livev0.3.32; candidate fixes require protected checks and live scoped acceptance.
+
 Active: [Q3 browser and delivery acceptance](370-browser-delivery-q3.md),
 approved2026-12-01. Integrated Q1+Q2 full-page/interaction/file validation.
 Publication and live recovery remain Q4; existing draft PR85/86 stay held.

@@ -234,9 +234,12 @@ export class TenderExecution {
           status: 403,
         });
       if (this.value.state === "cancelled") throw Error("Start a new goal after cancellation");
+      if (this.value.reviewRetry?.state === 'running' && ['resume','retry'].includes(input.action))
+        throw Object.assign(Error('Wait for the selected review to settle'), {status:409,code:'TASK_STILL_SETTLING'});
       if (["resume", "retry"].includes(input.action) && this.value.issues.some((i) => i.type === "timeout" && i.state === "open"))
         throw Object.assign(Error("\u8bf7\u5148\u67e5\u770b\u8d85\u65f6\u4efb\u52a1\uff0c\u518d\u660e\u786e\u9009\u62e9\u91cd\u8bd5\u672a\u5b8c\u6210\u6279\u6b21"), { status: 409 });
       if (["resume", "retry"].includes(input.action)) {
+        if(this.value.reviewRetry)this.value.reviewRetry.continuedAt=now();
         const ids = this.jobIds();
         let failed = this.value.issues.some((issue) => issue.state === "open" && issue.type === "failure" && ids.has(issue.jobId));
         for (const jobId of ids) {
@@ -251,6 +254,8 @@ export class TenderExecution {
       delete this.value.batchWatch;
       this.value.state =
         input.action === "pause" ? "paused" : input.action === "cancel" ? "cancelled" : "running";
+      if (['pause','cancel'].includes(input.action) && this.value.reviewRetry?.state === 'running')
+        this.finishReviewRetry('REVIEW_INTERRUPTED');
       if (["resume", "retry"].includes(input.action)) {
         this.value.attempts = 0;
         delete this.value.error;
@@ -492,6 +497,23 @@ export class TenderExecution {
       return;
     }
     if (!this.value || ["paused", "cancelled", "failed"].includes(this.value.state)) return;
+    if (this.value.reviewRetry?.state==='running') {
+      const scope=this.value.reviewRetry;
+      try {
+        if(!await this.automaticReview()) this.finishReviewRetry('REVIEW_INPUT_CHANGED');
+        const selected=this.value.issues.filter(issue=>scope.issueIds.includes(issue.id));
+        if(selected.length!==scope.issueIds.length || selected.every(issue=>issue.state!=='open' ||
+            issue.review && issue.review.state!=='processing')) {
+          scope.state=selected.some(issue=>issue.review?.state==='blocked')?'blocked':'completed';
+          scope.completedAt=now();this.value.state=scope.returnState;
+        }
+      } catch(error) {
+        this.finishReviewRetry(automaticReviewFailure(error).code);this.value.state=scope.returnState;
+      }
+      await this.save();return;
+    }
+    // A settled local recovery is a checkpoint, never an implicit whole-flow resume.
+    if(this.value.reviewRetry && !this.value.reviewRetry.continuedAt && this.value.state==='waiting') return;
     // Repair an older resolved incident that hid a later deterministic failure.
     if (this.value.state === "waiting" && this.value.error && this.value.failure &&
         !this.value.issues.some(issue => issue.type === "failure" && !issue.jobId && issue.state === "open")) {
@@ -888,14 +910,17 @@ export class TenderExecution {
   }
   async automaticReview() {
     if (!this.ports.automaticReview) return false;
-    const pending = this.value.issues.filter(i=>i.state==='open' && ['coverage','source'].includes(i.type) && !i.review);
-    const active = (this.value.automaticReviews || []).find(r=>r.basisDigest===this.value.basisDigest && r.state==='processing');
+    const scope=this.value.reviewRetry?.state==='running' ? this.value.reviewRetry : null;
+    const pending = this.value.issues.filter(i=>i.state==='open' && ['coverage','source'].includes(i.type) && !i.review &&
+      (!scope || scope.issueIds.includes(i.id)));
+    const active = (this.value.automaticReviews || []).find(r=>r.basisDigest===this.value.basisDigest && r.state==='processing' &&
+      (!scope || r.retryRequestId===scope.requestId));
     if (!pending.length && !active) return false;
     // A previous relationship page keeps its exact paid task/context binding.
     // Finish that page before a source disposition can change its candidate set.
     for (const id of relationshipJobIds(this.value.relationship)) {
       const response = await this.bridge.request('GET','/jobs/'+id);
-      if (response.ok && !terminal(response.body)) return false;
+      if (!scope && response.ok && !terminal(response.body)) return false;
       if (!response.ok && response.status!==404) checked(response);
     }
     const file = this.value.files.find(f=>f.id===(active?.fileId || pending[0]?.fileId));
@@ -911,7 +936,7 @@ export class TenderExecution {
       if (!built.plan.issues.length) { await this.save(); return true; }
       plan = built.plan;
       entry = {id:crypto.randomUUID(),fileId:file.id,basisDigest:this.value.basisDigest,inputDigest:plan.inputDigest,
-        issueIds:plan.issues.map(i=>i.id),state:'processing',createdAt:now()};
+        issueIds:plan.issues.map(i=>i.id),state:'processing',createdAt:now(),...(scope?{retryRequestId:scope.requestId}:{})};
       entry.operationId='ar_'+entry.id.replaceAll('-','');
       checked(await this.bridge.request('PUT','/documents/bid_tender_auto_'+entry.id,{revision:0,markdown:JSON.stringify(plan)}));
       this.value.automaticReviews = [...(this.value.automaticReviews || []),entry];
@@ -947,13 +972,24 @@ export class TenderExecution {
       for (const id of entry.issueIds) {
         const issue=this.value.issues.find(i=>i.id===id && i.state==='open');
         if (issue) {
-          issue.review={state:'blocked',code:entry.code,reason:'\u81ea\u52a8\u590d\u6838\u672a\u5f97\u51fa\u53ef\u91c7\u7528\u7684\u7ed3\u8bba\uff0c\u539f\u95ee\u9898\u4e0e\u8bc1\u636e\u4fdd\u7559'};
+          issue.review={state:'blocked',operation:entry.id,code:entry.code,reason:'\u81ea\u52a8\u590d\u6838\u672a\u5f97\u51fa\u53ef\u91c7\u7528\u7684\u7ed3\u8bba\uff0c\u539f\u95ee\u9898\u4e0e\u8bc1\u636e\u4fdd\u7559'};
           if (!issue.choices.includes('retry-review')) issue.choices.push('retry-review');
         }
       }
     }
     await this.save();
     return true;
+  }
+  finishReviewRetry(code) {
+    const scope=this.value.reviewRetry;
+    scope.state='blocked';scope.code=code;scope.completedAt=now();
+    for (const entry of this.value.automaticReviews || [])
+      if(entry.retryRequestId===scope.requestId && entry.state==='processing') Object.assign(entry,{state:'blocked',code});
+    for (const issue of this.value.issues)
+      if(scope.issueIds.includes(issue.id) && issue.state==='open' && (!issue.review || issue.review.state==='processing')) {
+        issue.review={state:'blocked',code};
+        if(!issue.choices.includes('retry-review'))issue.choices.push('retry-review');
+      }
   }
   async consolidate() {
     this.value.phase = "relationships";
@@ -1213,6 +1249,8 @@ export class TenderExecution {
     if (!this.assertCommand(input)) return this.view();
     if (!this.value || this.value.owner !== actor.sub)
       throw Object.assign(Error("Only the goal owner can decide"), { status: 403 });
+    if(this.value.reviewRetry?.state==='running')
+      throw Object.assign(Error('Wait for the selected review to settle'),{status:409,code:'TASK_STILL_SETTLING'});
     await this.discoverStoppedJobs();
     const issue = this.value.issues.find((i) => i.id === input.issueId && i.state === "open");
     if (
@@ -1235,9 +1273,21 @@ export class TenderExecution {
       return this.view();
     }
     if (input.choice==='retry-review' && issue.review?.state==='blocked') {
-      issue.reviewHistory=[...(issue.reviewHistory || []),{...issue.review,at:now(),retriedBy:actor.sub}];
-      delete issue.review;
-      issue.choices=issue.choices.filter(choice=>choice!=='retry-review');
+      const ids=input.issueIds ?? [issue.id];
+      if(!Array.isArray(ids) || !ids.length || ids.length>6 || ids.some(id=>typeof id!=='string') || new Set(ids).size!==ids.length || !ids.includes(issue.id))
+        throw Error('Invalid scoped review retry');
+      const selected=this.value.issues.filter(item=>ids.includes(item.id));
+      if(selected.length!==ids.length || selected.some(item=>item.state!=='open' || item.fileId!==issue.fileId ||
+            !['coverage','source'].includes(item.type) || item.review?.state!=='blocked' || !item.choices.includes('retry-review')))
+        throw Error('Invalid scoped review retry');
+      if(this.value.reviewRetry?.state==='running') throw Object.assign(Error('A scoped review is still running'),{status:409,code:'TASK_STILL_SETTLING'});
+      await this.ports.assertReviewRetry?.();
+      this.value.reviewRetry={issueIds:ids,requestId:input.requestId,by:actor.sub,state:'running',
+        returnState:this.value.state==='paused'?'paused':'waiting',createdAt:now()};
+      for(const item of selected) {
+        item.reviewHistory=[...(item.reviewHistory || []),{...item.review,at:now(),retriedBy:actor.sub}];
+        delete item.review;item.choices=item.choices.filter(choice=>choice!=='retry-review');
+      }
       this.value.state='running';
       this.remember(input,actor);await this.save();return this.view();
     }
@@ -1318,6 +1368,7 @@ export class TenderExecution {
       await matrix.save();
     }
     if (this.value.state !== "paused") this.value.state = "running";
+    if(this.value.reviewRetry)this.value.reviewRetry.continuedAt=now();
     this.remember(input, actor);
     await this.save();
     return this.view();

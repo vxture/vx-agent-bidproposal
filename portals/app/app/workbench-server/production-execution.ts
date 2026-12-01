@@ -133,6 +133,8 @@ export class ProductionWorkflows {
         delete run.stopPending;
       } else if (["resume", "retry"].includes(input.action) && !["completed", "cancelled"].includes(run.state)) {
         const child = run.phase === "analysis" ? await this.service.tender.view(pid) : undefined;
+        if(child?.run?.reviewRetry?.state==='running') throw new WorkbenchError(409,'TASK_STILL_SETTLING',
+          '\u6240\u9009\u7591\u70b9\u4ecd\u5728\u590d\u6838\uff0c\u8bf7\u5f85\u5176\u5b8c\u6210\u540e\u7ee7\u7eed\u603b\u6d41\u7a0b');
         if (child?.run?.state === "cancelled" || run.intent?.action === "restart") run.state = "waiting";
         else {
           await this.context.run(pid, () => this.controlChild(pid, run!, input.action, principal));
