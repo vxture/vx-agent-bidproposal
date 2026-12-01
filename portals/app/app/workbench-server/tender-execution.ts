@@ -385,7 +385,7 @@ export class TenderWorkflows {
           .map((entry: {id:string;operationId?:string;state:string;issueIds:string[]})=>{
             const op = entry.operationId && this.automaticReview.read(pid,entry.operationId);
             const trace = entry.operationId && this.document(pid,taskTraceKey(entry.operationId));
-            return {id:entry.id,operationId:entry.operationId,state:entry.state,issues:entry.issueIds.length,
+            return {id:entry.id,operationId:entry.operationId,state:entry.state==='processing' && op ? op.state : entry.state,issues:entry.issueIds.length,
               phase:op && op.phase,active:!!entry.operationId && this.automaticReview.isActive(entry.operationId),
               trace:trace ? safeExecutionTrace(JSON.parse(trace.markdown)) : undefined};
           }),

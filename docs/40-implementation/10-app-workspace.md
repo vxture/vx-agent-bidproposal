@@ -268,3 +268,12 @@ Macro/external-resource updates are disabled and active content is rejected.
 The canonical fixed reader and hash-locked dependencies are copied from the
 published runtime at build time. The production image installs their dependencies,
 Noto CJK/Carlito and the layout engine; it never installs customer-supplied code.
+## Q4 source review diagnostic read
+
+The existing authenticated GET project `tender-execution` accepts an optional
+`reviewDiagnostic=<review UUID>` query. It revalidates a saved review output
+against its pinned plan and current source/scope without generating, adopting
+or writing data. The response contains safe operation metadata, independent
+verdict (when retained), and a validation code with issue/reference position.
+It never exports private operation documents, source quotes or model content.
+This diagnostic does not resume paused goals or replay paid calls.
