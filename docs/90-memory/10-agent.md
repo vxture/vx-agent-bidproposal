@@ -1,5 +1,19 @@
 # Agent entry point
 
+Final held candidate2026-12-01: PR81 draft, code head26b19d382d292f2db131926ab2848444209439f3,
+treea868b8fe045119058b96b5fd8015ae19c669d98c. Local622tests(469app+146models+7desktop),
+types/frozeninstall/staticguards passed. Exact-head CI46575847819 five required
+checks plus Sonar passed; originalconversion and actual Linux Writer Word/PDF
+production/download acceptance steps passed. cross-spawn7.1.0 fixes the initial
+critical audit block. Final documentation-only checkpoint follows this code.
+Owner explicitly requests HOLD publication: no merge/tag/deploy/restart. Live
+remainsv0.3.26db56ca53. Real screenshots confirm12/12extraction and17/17source
+verification complete, but phase5relationships hasnotstarted with262requests
+andgenericerror. Exact livecontrollercause/inputsize UNKNOWN; static capacity
+limits are possible, not proven. Do not autoacknowledge source doubts, invent
+larger budgets or claim end-to-end completion. Browser control unavailable.
+PR81 body/checks hold final evidence; earlier checkpoints below are historical.
+
 Current2026-12-01: v0.3.26 LIVEdb56ca53; protected46564611523/deployment8184873030,
 digest23dcbbf0532f74bb53ed5f9da8966ec04f58c91b805bd8dae0362b17ca03fb5c;
 exact-main fivechecks/Sonar/616tests/Writer/29publicchecks passed. Earlier

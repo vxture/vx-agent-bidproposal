@@ -816,3 +816,13 @@ execution failures before source questions in Xiaoyu. Do not guess new limits,
 silently truncate evidence, launch more paid tasks or alter business decisions.
 Record larger-scale relationship planning as unresolved until real input and
 failure evidence are obtained. Publication remains on hold.
+
+Final software result: code head26b19d382d292f2db131926ab2848444209439f3,
+treea868b8fe045119058b96b5fd8015ae19c669d98c;622 distinct local tests passed
+(469app+146models+7desktop), all workspace types/frozen install passed. Exact
+CI46575847819 passed quality-gate/build/test-coverage/audit/gitleaks plus Sonar.
+Its real original conversion and automatic Linux Writer Word/PDF download checks
+also passed. The patched dependency passes audit without exception. DraftPR81
+retains the candidate; no merge/tag/deploy/production restart. Final docs-only
+checkpoint records these verified code checks. Actual phase5 cause and business
+quality remain open, separately from this repaired transport/UI/security scope.
