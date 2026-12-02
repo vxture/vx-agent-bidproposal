@@ -83,6 +83,13 @@ test("six direct stage sessions open existing artifacts without mounting UI or s
   assert.deepEqual([...f.docs], before);
   assert.ok(f.calls.every((call) => call.startsWith("GET ")));
 });
+test('opening writing without a confirmed outline explains its prerequisite in Chinese and performs no writes',async()=>{
+  const f=fixture();f.docs.delete('bid_plan');f.docs.delete('bid_writing');
+  await f.session.activate('chapters');
+  assert.match(f.session.models.chapters!.sourceError,/\u786e\u8ba4\u5e76\u4fdd\u5b58\u76ee\u5f55/);
+  assert.doesNotMatch(f.session.models.chapters!.sourceError,/Save and confirm/);
+  assert.ok(f.calls.every(call=>call.startsWith('GET ')));
+});
 test("failed-batch footer recovery submits the current exact decision once and never calls generic resume", async () => {
   const f = fixture(), requests: { path: string; body: any }[] = [];
   let resolveDecision: ((value: any) => void) | undefined, opened = 0;

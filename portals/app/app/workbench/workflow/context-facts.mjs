@@ -35,12 +35,12 @@ export function workflowContextFacts(section, session) {
           " \u4efd";
     } else {
       const rows = data.requirements.filter(
-        (row) => !row.structure || row.structure.state === "active",
+        (row) => !row.structure || ["active","pending"].includes(row.structure.state),
       );
       if (rows.length)
         facts.metric =
           "\u5df2\u786e\u8ba4 " +
-          rows.filter((row) => row.confirmed).length +
+          rows.filter((row) => row.confirmed && row.structure?.state!=="pending").length +
           "/" +
           rows.length +
           " \u9879";

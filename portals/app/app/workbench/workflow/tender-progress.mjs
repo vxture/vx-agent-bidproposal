@@ -133,6 +133,13 @@ export function tenderProgress(data) {
   if(['paused','cancelled'].includes(run.state) && automatic?.active)
     state='\u5df2\u8bf7\u6c42\u505c\u6b62\uff0c\u7b49\u5f85\u5f53\u524d\u590d\u6838\u8c03\u7528\u7ed3\u675f';
   const queue=tenderReviewQueue(data);
+  const retry=Array.isArray(run.reviewRetry?.issueIds) ? run.reviewRetry : null;
+  const selection=retry && !retry.continuedAt ? (run.issues || []).filter(issue=>retry.issueIds.includes(issue.id)) : [];
+  const recovery=retry && !retry.continuedAt ? {state:retry.state,total:retry.issueIds.length,
+    resolved:selection.filter(issue=>issue.state==='resolved').length,
+    human:selection.filter(issue=>issue.state==='open' && issue.review?.state==='human').length,
+    blocked:selection.filter(issue=>issue.state==='open' && issue.review?.state==='blocked').length} : null;
+  if(recovery)recovery.settled=recovery.resolved+recovery.human+recovery.blocked;
   const requirementTotal=run.summary ? run.summary.total+(run.summary.pending || 0) : 0;
   const count = (done, total, unit) => done + "/" + total + " " + unit;
   const all = (n) => files.length > 0 && n === files.length;
@@ -158,6 +165,7 @@ export function tenderProgress(data) {
       : current?.driver === "queued" ? "queued" : run.phase,
     current,
     queue,
+    recovery,
     timeout,
     watch: run.batchWatch,
     currentTotal: activeJob?.total,
@@ -165,7 +173,7 @@ export function tenderProgress(data) {
     processing: ['running','waiting'].includes(run.state) && !missingMain && !timeout && !stopped && !idle && (current?.driver === "running" || run.state==='running' && ["basis", "reading"].includes(run.phase)),
     blocked: missingMain || !!timeout || !!stopped || !!idle,
     steps, files: facts, verified, total: files.length,
-    meter: run.phase==='source-review' ? {completed:queue.processed.length+queue.human.filter(i=>i.review?.state==='human').length,
+    meter: recovery ? {completed:recovery.settled,total:recovery.total,label:'\u9879\u6240\u9009\u7591\u70b9\u5df2\u5904\u7406'} : run.phase==='source-review' ? {completed:queue.processed.length+queue.human.filter(i=>i.review?.state==='human').length,
       total:queue.processed.length+queue.human.filter(i=>i.review?.state==='human').length+queue.automatic.length+queue.system.filter(i=>i.review).length,
       label:'\u9879\u7591\u70b9\u5df2\u590d\u6838'} : run.phase === "analysis" && analysis.total ? { ...analysis, label: "\u4e2a\u63d0\u53d6\u6279\u6b21\u5df2\u5b8c\u6210" }
       : run.phase === "verification" && verification.total ? { ...verification, label: "\u4e2a\u539f\u6587\u6838\u9a8c\u6279\u6b21\u5df2\u5b8c\u6210" }

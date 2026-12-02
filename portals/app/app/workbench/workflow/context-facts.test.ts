@@ -2,6 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { workflowContextFacts } from "./context-facts.mjs";
 
+test('requirements header includes pending rows and never counts their stale confirmed flag',()=>{
+  const session={snapshot:{},tender:{run:{state:'waiting',files:[],issues:[]},requirements:[
+    {confirmed:true,structure:{state:'active'}},{confirmed:true,structure:{state:'pending'}},
+    {confirmed:false,structure:{state:'pending'}},{confirmed:true,structure:{state:'excluded'}},
+    {confirmed:true,structure:{state:'superseded'}},
+  ]}};
+  const before=JSON.stringify(session);
+  assert.equal(workflowContextFacts('requirements',session).metric,'\u5df2\u786e\u8ba4 1/3 \u9879');
+  assert.equal(JSON.stringify(session),before);
+});
+
 test("tender metric uses selected evidence and effective requirements while requests follow the version", () => {
   const session = {
     snapshot: {},
