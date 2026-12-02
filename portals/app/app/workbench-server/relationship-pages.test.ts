@@ -33,6 +33,11 @@ test('real Harness pages a long relationship plan and retry/restart retain earli
     },
   };
   let service=syntheticRuntime(root,options);
+  // This test explicitly advances tender and jobs. A second accelerated host
+  // timer can change the goal revision between its read and pause/retry command.
+  // Actual host scheduling remains exercised by the browser acceptance suite.
+  const manual=()=>t.mock.method(service.tender as unknown as {schedule:()=>void},'schedule',()=>{});
+  manual();
   const call=(path:string[],method='GET',body?:unknown)=>service.run(access,()=>dispatch(service,access,path,new Request('https://local.test/api/workbench/'+path.join('/'),{method,...(body?{headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})})));
   try{
     const created=await(await call(['projects'],'POST',{requestId:randomUUID(),project:{...EMPTY_PROPOSAL,name:'Long relationship pages',ownerId:principal.sub},version:firstVersion(principal.sub),inputs:{selections:[],files:[{name:'Tender.md',role:'tender',base64:Buffer.from('Monitoring must run for 24 hours. '.repeat(8000).slice(0,249200)).toString('base64')}]}})).json();
@@ -62,7 +67,7 @@ test('real Harness pages a long relationship plan and retry/restart retain earli
     const before=fingerprint(),priorCalls=new Map(calls);
     const issue=state.run.issues.find((item:any)=>item.type==='failure'&&item.state==='open');assert.ok(issue);
     await call(['projects',pid,'tender-execution'],'POST',{requestId:randomUUID(),revision:state.revision,action:'pause'});
-    service.close();service=syntheticRuntime(root,options);
+    service.close();service=syntheticRuntime(root,options);manual();
     state=await view();assert.equal(state.run.state,'paused');assert.deepEqual(fingerprint(),before);
     restore=true;
     await call(['projects',pid,'tender-execution','decision'],'POST',{requestId:randomUUID(),revision:state.revision,issueId:issue.id,choice:'retry-job',note:'Retry the failed pair, retain all completed pages'});
