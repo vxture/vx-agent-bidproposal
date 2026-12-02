@@ -17,6 +17,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { writingPath } from './routes';
 import { retainDraftOnHistoryNavigation } from "./history-guard.mjs";
 import { inspectTask } from "./task-inspection.mjs";
+import { navigationNotice } from "./navigation-notice.mjs";
 const Context = createContext(
   /** @type {{session:WritingWorkspaceSession,snapshot:ReturnType<WritingWorkspaceSession['getSnapshot']>,ready:boolean,failure:string,rootId:string,versionId:string,retry:()=>void}|null} */ (
     null
@@ -111,14 +112,14 @@ export function WritingWorkspaceProvider({
     if (ready) await session.activate(session.active);
   });
   useRefreshGuard(snapshot.dirty || snapshot.busy, () =>
-    session.emit({ notice: "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u5f53\u524d\u64cd\u4f5c" }),
+    session.emit({ notice: navigationNotice(session.snapshot) }),
   );
   useEffect(() => {
     const guard = (event) => {
       if (session.snapshot.dirty || session.snapshot.busy) {
         event.preventDefault();
         session.emit({
-          notice: "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u5f53\u524d\u64cd\u4f5c",
+          notice: navigationNotice(session.snapshot),
         });
       }
     };
@@ -144,7 +145,7 @@ export function WritingWorkspaceProvider({
         () => session.snapshot.dirty || session.snapshot.busy,
         () =>
           session.emit({
-            notice: "\u8bf7\u5148\u4fdd\u5b58\u6216\u53d6\u6d88\u5f53\u524d\u4fee\u6539",
+            notice: navigationNotice(session.snapshot),
           }),
       ),
     [session, pathname],

@@ -72,3 +72,33 @@ between the read revision and pause/retry command. The resulting legitimate409
 failed the test despite exact-tree PR acceptance. Give this manually driven
 test one scheduler owner, including after restart. Keep actual scheduling under
 the browser suite. Do not weaken optimistic concurrency or retry business writes.
+
+## Released and live accepted
+
+PR92 and test isolation PR93 shipped asv0.3.33, commitf562e4d8, protected
+deploy46795027906. All five main required checks and identical-tree PR browser
+acceptance passed. The redundant main browser run was cancelled during document
+engine installation, before executing browser tests; this is not a failed app
+assertion. PR93's first browser attempt had an isolated read ECONNRESET with no
+app fatal error; the full four-case rerun passed, including actual downloads.
+
+One real-model five-item structural recovery passed deterministic original-source
+validation and an independent AI verdict. All five became resolved; exactly one
+new review operation was created. Exact JSON comparisons confirmed unselected
+issues, old operations, saved relationships and requirement contents unchanged.
+The child returned to waiting and the parent remained paused. No extraction,
+relationship or full-production replay occurred. Private correlations stay in Git.
+
+## Follow-up UI scope
+
+| ID | Actual observation | Authorized correction |
+| --- | --- | --- |
+| L09 | Requirements header still shows38/38 while table has two pending rows | Include pending rows in the shared header denominator |
+| L10 | Finished local recovery returns to generic needs-human copy without its own result summary | Show selected resolved/human/blocked counts and explicit stop |
+| L11 | Navigation during a read shows a save/cancel warning despite no edit | Distinguish loading or an in-flight operation from unsaved changes; keep the guard |
+| L12 | Unstarted planning dumps all38 uncovered requirements as repeated warnings | Collapse the coverage detail list and show a concise count |
+
+These corrections change presentation only. They must not dispatch AI, alter
+requirements, clear drafts or weaken navigation/mutation protection. Validate
+pending/excluded counts, settled recovery outcomes, dirty-vs-busy notices and
+bounded planning markup before publication.

@@ -28,6 +28,25 @@ import { useWritingWorkspace } from "./provider";
 import { TenderAssistant } from "./tender-page";
 import { ManuscriptAssistant } from "./manuscript-assistant";
 import { ProductionProgress } from "./production-progress";
+/** Coverage detail is available on demand; an empty plan is not a wall of errors. */
+export function PlanningIssues({report}) {
+  const [visited,setVisited]=useState(false),[shown,setShown]=useState(6);
+  const entries=[...report.missing.map(row=>({id:'missing-'+row.id,text:'\u5f85\u8986\u76d6\uff1a'+row.text})),
+    ...report.duplicates.map(row=>({id:'duplicate-'+row.id,text:'\u8de8\u7ae0\u8986\u76d6 '+row.chapters.length+' \u5904\uff1a'+row.text}))];
+  if(!entries.length && !report.invalid.length && !report.empty.length)return null;
+  return <details className="jadera-planning-issues" data-planning-issues onToggle={event=>{if(event.currentTarget.open)setVisited(true);}}>
+    <summary className="cursor-pointer rounded-md p-md hover:bg-muted/50 focus-visible:outline-2">
+      {'\u9700\u6c42\u8986\u76d6\u660e\u7ec6\uff1a'+report.missing.length+' \u9879\u5f85\u8986\u76d6\uff0c'+report.invalid.length+' \u9879\u65e0\u6548\u5173\u8054\uff0c'+report.empty.length+' \u7ae0\u5f85\u5173\u8054\uff0c'+report.duplicates.length+' \u9879\u8de8\u7ae0\u8986\u76d6'}
+    </summary>
+    {visited?<div className="flex flex-col gap-md p-lg">
+      {report.invalid.length?<p>{report.invalid.length+' \u9879\u5173\u8054\u5df2\u5931\u6548\u6216\u4e0d\u5c5e\u4e8e\u672c\u7248\u8303\u56f4'}</p>:null}
+      {report.empty.length?<p>{report.empty.length+' \u7ae0\u5c1a\u672a\u5173\u8054\u9700\u6c42'}</p>:null}
+      {entries.slice(0,shown).map(entry=><p key={entry.id}>{entry.text}</p>)}
+      {shown<entries.length?<Button variant="secondary" onClick={()=>setShown(n=>n+6)}>{'\u67e5\u770b\u66f4\u591a\u8981\u6c42'}</Button>:null}
+    </div>:null}
+  </details>;
+}
+
 const openAssistant = () => window.dispatchEvent(new Event("jadera:open-assistant"));
 const states = {
   running: "\u6b63\u5728\u89c4\u5212",
@@ -429,30 +448,7 @@ export function PlanningPage() {
           }
         />
       )}
-      {report.missing.length ||
-      report.invalid.length ||
-      report.empty.length ||
-      report.duplicates.length ? (
-        <div className="jadera-planning-issues">
-          {report.missing.map((r) => (
-            <p key={r.id}>{"\u5f85\u8986\u76d6\uff1a" + r.text}</p>
-          ))}
-          {report.invalid.length ? (
-            <p>
-              {report.invalid.length +
-                " \u9879\u5173\u8054\u5df2\u5931\u6548\u6216\u4e0d\u5c5e\u4e8e\u672c\u7248\u8303\u56f4\u3002"}
-            </p>
-          ) : null}
-          {report.empty.length ? (
-            <p>{report.empty.length + " \u7ae0\u5c1a\u672a\u5173\u8054\u9700\u6c42\u3002"}</p>
-          ) : null}
-          {report.duplicates.map((r) => (
-            <p key={r.id} title={r.text}>
-              {"\u8de8\u7ae0\u8986\u76d6 " + r.chapters.length + " \u5904\uff1a" + r.text}
-            </p>
-          ))}
-        </div>
-      ) : null}
+      <PlanningIssues report={report}/>
       {data.report.affected.length ||
       (proposed && (data.candidate?.removed.length || proposalChanged.length)) ||
       (!data.report.baselineKnown && data.plan.outline.length) ? (
