@@ -33,6 +33,20 @@ test('eligible legacy doubts in a cancelled goal are pending automation, never a
   assert.match(html,/\u5c1a\u672a\u542f\u52a8|\u5df2\u505c\u6b62/);
 });
 
+test('accepted scoped recovery shows evidence preparation before a real AI operation starts',()=>{
+  const data={run:{state:'running',reviewRetry:{state:'running',issueIds:['selected']},
+    files:[],issues:[{id:'selected',type:'coverage',state:'open'}]},progress:{autoReviewEnabled:true,automatic:[]}};
+  const before=JSON.stringify(data),queue=tenderReviewQueue(data);
+  assert.equal(queue.preparing,true);assert.equal(queue.activeAutomatic.length,0);
+  const html=renderToStaticMarkup(createElement(TenderReviewQueue,{session:{tender:data,snapshot:{},runtime:{}}}));
+  assert.match(html,/\u6b63\u5728\u51c6\u5907\u539f\u6587\u4f9d\u636e/);
+  assert.doesNotMatch(html,/\u5df2\u505c\u6b62|\u660e\u786e\u91cd\u542f/);
+  assert.equal(JSON.stringify(data),before);
+  data.run.state='paused';assert.equal(tenderReviewQueue(data).preparing,false);
+  data.run.state='running';data.run.reviewRetry.issueIds=['unrelated'];
+  assert.equal(tenderReviewQueue(data).preparing,false);
+});
+
 test('a long legacy queue separates automatic work, completed reviews and actual grouped human decisions without dropping IDs',()=>{
   const issues=Array.from({length:253},(_,n)=>({id:'i'+n,type:n<182?'coverage':'source',fileId:'main',state:'open',
     ...(n<100?{review:{state:'processing'}}:n<180?{review:{state:'human',kind:'missing_material'}}:n<200?{state:'resolved',resolvedBy:'xiaoyu:source-exception-v1'}:{})}));

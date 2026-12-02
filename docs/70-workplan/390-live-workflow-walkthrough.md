@@ -103,3 +103,39 @@ These corrections change presentation only. They must not dispatch AI, alter
 requirements, clear drafts or weaken navigation/mutation protection. Validate
 pending/excluded counts, settled recovery outcomes, dirty-vs-busy notices and
 bounded planning markup before publication.
+
+## Continued live walkthrough and bounded recovery
+
+PR94's display corrections are present in the live UI:38/40 requirements,
+the five-item settled outcome and collapsed planning coverage. The five selected
+structural reviews remain resolved. Eighteen system incidents and seven human
+groups remain; do not interpret that as eighteen new model failures.
+
+| ID | Observed evidence | Correction and acceptance |
+| --- | --- | --- |
+| L14 | Planning remained loading across navigation attempts, disabling all actions; it eventually settled without a console error | Bound only browser GET reads, including response decoding, with a Chinese retryable notice. Never time-limit model jobs or replay writes; a stalled read must release the UI and a later explicit read must recover |
+| L15 | A source review says the conflicting candidate's original was not supplied; the planner only includes adjacent units | Include explicitly linked conflicting candidates and their original context in the same bounded, hashed review plan. Preserve quotation checks, conflict gates and whole-issue byte limits; never guess relationships from prose or drop evidence to fit |
+| L16 | A newly accepted one-item retry says both preparing and stopped before the first operation record exists | Project accepted scoped preparation separately from actual active model work; never offer a restart just because dispatch has not yet appeared |
+
+Use deterministic delayed/hung-transport tests and distant linked-clause fixtures
+before any additional paid review. Keep existing source, paid outcomes and Qinling
+unchanged. Implementation is pending publication approval; live checks refer to
+the deployed code, not these local corrections.
+
+Livev0.3.34 is commitdf0e17d0, protected deployment46800319307. A further
+one-item structural recovery completed with an independently accepted verdict.
+It added exactly one review operation and changed only the selected issue;
+exact JSON comparisons retained every unselected issue, old review operation,
+requirement, relationship and original extraction/verification progress. The
+UI shows1/1 completed and7 automatically resolved in total; open issues fell
+from33 to32. The child returned to waiting; full production remains paused.
+
+L14 is a recovery guard, not a measured improvement to server latency. Slow
+source/status reads still need timing evidence before claiming their root cause.
+No additional extraction, relationship or full-production call was started.
+
+Local validation passed195 workbench tests,48 UI/session/projection tests and4
+durable review integration tests, plus app type checking and strict docs
+numbering. These include hung headers/body, explicit read recovery, no mutation
+timeout/replay, distant linked evidence, budget refusal and real-conflict gates.
+No new service restart or publication was performed for these corrections.

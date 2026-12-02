@@ -81,6 +81,48 @@ test('bounded second review includes neighboring pages and table rows and keeps 
   assert.equal(JSON.stringify(f.units),original);
 });
 
+async function linkedConflictFixture() {
+  const f=await fixture(),candidate=f.verifier.candidates[0];
+  const unit={index:6,text:'The detailed schedule requires 60 days.',location:{page:7},tables:[],flags:[]};
+  const remote={...f.plan.segments.find(s=>s.id===f.issue.segmentId),id:'remote-clause',unit:6,
+    text:unit.text,start:0,end:unit.text.length,location:unit.location};
+  f.units[6]=unit;f.reading.units=7;f.verifier.analysis.unitCount=7;
+  f.verifier.segments.set(remote.id,remote);
+  const linked={id:'linked-candidate',text:unit.text,quote:unit.text,segmentId:remote.id,review:{conflicts:[candidate.id]},status:'review'};
+  const ready=[{...candidate,review:{conflicts:[linked.id]},status:'review'},linked];
+  f.verifier.ready=async()=>ready;
+  f.issue={...f.issue,type:'source',candidateId:candidate.id};
+  return {...f,remote,ready};
+}
+
+test('targeted review pins distant conflict counterparts without adding decisions or changing originals',async()=>{
+  const f=await linkedConflictFixture(),before=JSON.stringify(f.units);
+  const {plan,declined}=await buildAutomaticReview(f.run,f.file,f.verifier,[f.issue]);
+  assert.deepEqual(declined,[]);assert.equal(plan.issues.length,1);
+  assert.equal(plan.issues[0].relatedCandidates[0].id,'linked-candidate');
+  assert.deepEqual(plan.segments.find(s=>s.id===f.remote.id).text,f.units[6].text);
+  assert.ok(Buffer.byteLength(JSON.stringify(plan))<30000);
+  const human={...f.decision,id:f.issue.id,action:'human',kind:'conflict',scope:'uncertain',
+    reason:'The two exact clauses state different delivery periods; an owner decision remains required',
+    references:[...f.decision.references,{segmentId:f.remote.id,quote:f.remote.text}]};
+  await validateAutomaticReview(result(plan,[human]),plan,f.verifier);
+  await assert.rejects(validateAutomaticReview(result(plan,[{...human,action:'resolve',kind:'quotation'}]),plan,f.verifier),/material decision/);
+  assert.equal(JSON.stringify(f.units),before);assert.deepEqual(f.verifier.decisions,{});
+});
+
+test('missing or oversized linked evidence declines the whole issue before any paid review',async()=>{
+  const f=await linkedConflictFixture();
+  const {plan}=await buildAutomaticReview(f.run,f.file,f.verifier,[f.issue]);
+  const bounded=await buildAutomaticReview(f.run,f.file,f.verifier,[f.issue],{budget:Buffer.byteLength(JSON.stringify(plan))-100});
+  assert.equal(bounded.plan.issues.length,0);assert.equal(bounded.declined[0].id,f.issue.id);
+  f.verifier.segments.delete(f.remote.id);
+  const missing=await buildAutomaticReview(f.run,f.file,f.verifier,[f.issue]);
+  assert.equal(missing.plan.issues.length,0);assert.equal(missing.declined[0].id,f.issue.id);
+  f.verifier.segments.set(f.remote.id,f.remote);f.ready.pop();
+  const candidateMissing=await buildAutomaticReview(f.run,f.file,f.verifier,[f.issue]);
+  assert.equal(candidateMissing.plan.issues.length,0);assert.equal(candidateMissing.declined[0].id,f.issue.id);
+});
+
 test('assistant source decisions preserve candidate text and retain their citation and actor',async()=>{
   const f=await fixture(),candidate=f.verifier.candidates[0];
   f.issue={...f.issue,type:'source',candidateId:candidate.id};

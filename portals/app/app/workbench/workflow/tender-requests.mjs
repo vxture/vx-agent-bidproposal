@@ -46,5 +46,7 @@ export function tenderReviewQueue(data) {
       fileName:data?.run?.files?.find(f=>f.id===issue.fileId)?.name,items:[]});
     groups.get(key).items.push(issue);
   }
-  return {automatic,pendingAutomatic,activeAutomatic,human,system,processed,groups:[...groups.values()],systemGroups:[...systemGroups.values()]};
+  const preparing=live && data?.run?.reviewRetry?.state==='running' &&
+    pendingAutomatic.some(issue=>data.run.reviewRetry.issueIds?.includes(issue.id));
+  return {automatic,pendingAutomatic,activeAutomatic,preparing,human,system,processed,groups:[...groups.values()],systemGroups:[...systemGroups.values()]};
 }
