@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Requirements, PlanSession, DraftSession } from "@bidproposal/workbench/models";
 import { WritingWorkspaceSession } from "./session.mjs";
+import { workflowRuntime, WORKFLOW_READ_TIMEOUT_MS } from "./runtime.mjs";
 
 function fixture() {
   const docs = new Map<string, { markdown: string; revision: number }>(),
@@ -190,6 +191,29 @@ test("in-flight stage reads do not change the active action target", async () =>
   await pending;
   await f.session.activate("chapters");
   assert.equal(f.session.loadedStage, "chapters");
+});
+
+test('a stalled planning read releases navigation and can be retried without AI or writes',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const f=fixture(),versionId='00000000-0000-4000-a000-000000000777';
+  let stall=true;
+  const runtime=workflowRuntime(versionId,{
+    fetcher:async(url:string,options:RequestInit)=>{
+      const path=url.split(versionId)[1]!;
+      if(stall && path==='/documents/bid_plan')return new Promise<Response>(()=>{});
+      const reply=await f.runtime.request(options.method!,path);
+      return new Response(JSON.stringify(reply.body || {}),{status:reply.ok?200:reply.status});
+    },review(){},configure(){},
+  });
+  const session=new WritingWorkspaceSession(runtime);
+  const pending=session.activate('planning');
+  assert.equal(session.snapshot.loading,true);
+  t.mock.timers.tick(WORKFLOW_READ_TIMEOUT_MS);await pending;
+  assert.equal(session.snapshot.loading,false);assert.equal(session.snapshot.busy,false);
+  assert.match(session.snapshot.error,/\u8d85\u65f6/);
+  stall=false;await session.activate('planning');
+  assert.equal(session.loadedStage,'planning');assert.equal(session.snapshot.error,'');
+  assert.ok(f.calls.every(call=>call.startsWith('GET ')));
 });
 
 test("unreadable milestone history does not hide saved chapters or overwrite the history", async () => {

@@ -3,7 +3,9 @@
 Active: [Live workflow walkthrough](390-live-workflow-walkthrough.md), owner
 authorized2026-12-02. Preserve the small-file project and paid results; implement
 selected-only recovery, informative failure groups and actual AI activity status.
-Livev0.3.32; candidate fixes require protected checks and live scoped acceptance.
+Livev0.3.34; scoped recovery passed real-model acceptance. Continued walkthrough
+records L14-L16 read recovery, linked evidence and dispatch status corrections;
+the next candidate remains pending protected checks and publication approval.
 
 Active: [Q3 browser and delivery acceptance](370-browser-delivery-q3.md),
 approved2026-12-01. Integrated Q1+Q2 full-page/interaction/file validation.
