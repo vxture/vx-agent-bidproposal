@@ -21,7 +21,7 @@ export function TenderProgress({ session, detailed = false }) {
         {!detailed ? <Button variant="secondary" onClick={() => session.runtime.openAssistant?.()}>{"\u67e5\u770b\u8be6\u7ec6\u8fdb\u5c55"}</Button> : null}
       </div>
       {progress ? <>
-        {progress.recovery && progress.recovery.state!=='running' ? <div role="status" data-scoped-review-result className="rounded-md border border-border p-lg">
+        {progress.recovery && progress.recovery.state!=='running' && !['running','queued'].includes(progress.current?.driver) ? <div role="status" data-scoped-review-result className="rounded-md border border-border p-lg">
           <strong>{'\u672c\u6b21\u590d\u6838\u5df2\u7ed3\u675f\uff0c\u6d41\u7a0b\u5df2\u505c\u4e0b'}</strong>
           <p>{'\u6240\u9009 '+progress.recovery.total+' \u9879\uff1a\u5df2\u81ea\u52a8\u89e3\u51b3 '+progress.recovery.resolved+' \u9879\uff0c\u9700\u4f60\u51b3\u5b9a '+progress.recovery.human+' \u9879\uff0c\u672a\u5b8c\u6210 '+progress.recovery.blocked+' \u9879'}</p>
           <p>{'\u5176\u4ed6\u4e8b\u9879\u4fdd\u7559\uff1b\u7ee7\u7eed\u6574\u4efd\u6807\u4e66\u8bf7\u4f7f\u7528\u603b\u6d41\u7a0b\u64cd\u4f5c'}</p>

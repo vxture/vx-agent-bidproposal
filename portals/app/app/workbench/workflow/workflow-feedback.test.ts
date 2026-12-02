@@ -36,6 +36,11 @@ test('a selected recovery shows its own outcomes and stop checkpoint without cou
     assert.match(html,/\u5df2\u81ea\u52a8\u89e3\u51b3 1.*\u9700\u4f60\u51b3\u5b9a 1.*\u672a\u5b8c\u6210 1/);
   }
   assert.equal(JSON.stringify(data),before);
+  Object.assign(data.run,{state:'paused'});
+  Object.assign(data,{progress:{automatic:[{state:'blocked',active:true,operationId:'ar_stopping',issues:3}]}});
+  const stopping=renderToStaticMarkup(createElement(TenderProgress,{session:{tender:data,snapshot:{},runtime:{}}}));
+  assert.doesNotMatch(stopping,/data-scoped-review-result|\u6d41\u7a0b\u5df2\u505c\u4e0b/);
+  assert.match(stopping,/\u7b49\u5f85\u5f53\u524d\u590d\u6838\u8c03\u7528\u7ed3\u675f/);
   data.run.reviewRetry.continuedAt='2026-12-02T02:00:00Z';assert.equal(tenderProgress(data)!.recovery,null);
 });
 test('a paused whole-flow goal has one control owner while its real human checkpoint remains actionable',()=>{
