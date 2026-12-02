@@ -436,7 +436,9 @@ export class WritingWorkspaceSession {
         await writer.sources();
         if (!this.manuscript && writer.value?.jobId) await writer.step();
       } catch (error) {
-        sourceError = error.message;
+        sourceError = error.message==='Save and confirm the outline before writing'
+          ? '\u8bf7\u5148\u5728\u7f16\u5199\u89c4\u5212\u4e2d\u786e\u8ba4\u5e76\u4fdd\u5b58\u76ee\u5f55\uff0c\u518d\u5f00\u59cb\u7f16\u5199'
+          : tenderMessage(error.message);
       }
       this.models.chapters = { writer, sourceError };
       const notes = await this.optional("bid_writing_notes");

@@ -97,6 +97,7 @@ relationship or full-production replay occurred. Private correlations stay in Gi
 | L10 | Finished local recovery returns to generic needs-human copy without its own result summary | Show selected resolved/human/blocked counts and explicit stop |
 | L11 | Navigation during a read shows a save/cancel warning despite no edit | Distinguish loading or an in-flight operation from unsaved changes; keep the guard |
 | L12 | Unstarted planning dumps all38 uncovered requirements as repeated warnings | Collapse the coverage detail list and show a concise count |
+| L13 | Direct writing shows English missing-outline text and offers an independent start beneath the paused parent goal | Explain the prerequisite in Chinese and reserve stage start/control for standalone goals; keep human checkpoint actions |
 
 These corrections change presentation only. They must not dispatch AI, alter
 requirements, clear drafts or weaken navigation/mutation protection. Validate

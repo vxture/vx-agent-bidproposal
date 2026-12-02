@@ -6,6 +6,7 @@ import {navigationNotice} from './navigation-notice.mjs';
 import {PlanningIssues} from './planning-page.jsx';
 import {TenderProgress} from './tender-progress.jsx';
 import {tenderProgress} from './tender-progress.mjs';
+import {ManuscriptAssistantContent} from './manuscript-assistant.jsx';
 
 test('navigation notices distinguish read loading, a confirming operation and real unsaved edits',()=>{
   assert.match(navigationNotice({dirty:false,loading:true,busy:true}),/\u6b63\u5728\u8bfb\u53d6/);
@@ -36,4 +37,15 @@ test('a selected recovery shows its own outcomes and stop checkpoint without cou
   }
   assert.equal(JSON.stringify(data),before);
   data.run.reviewRetry.continuedAt='2026-12-02T02:00:00Z';assert.equal(tenderProgress(data)!.recovery,null);
+});
+test('a paused whole-flow goal has one control owner while its real human checkpoint remains actionable',()=>{
+  const session={active:'chapters',selection:{},manuscript:{run:null,writing:[] as any[]},production:{run:{state:'paused'}}};
+  let html=renderToStaticMarkup(createElement(ManuscriptAssistantContent,{session,snapshot:{}}));
+  assert.doesNotMatch(html,/>\u5f00\u59cb\u7f16\u5199</);
+  session.manuscript.writing=[{id:'chapter',title:'A',checkpoints:[{taskId:'task',title:'Check',candidate:{summary:'Actual candidate'}}],materialGaps:[]}];
+  html=renderToStaticMarkup(createElement(ManuscriptAssistantContent,{session,snapshot:{}}));
+  assert.match(html,/>\u786e\u8ba4\u672c\u8282</);
+  session.production.run.state='completed';session.manuscript.writing=[];
+  html=renderToStaticMarkup(createElement(ManuscriptAssistantContent,{session,snapshot:{}}));
+  assert.match(html,/>\u5f00\u59cb\u7f16\u5199</);
 });

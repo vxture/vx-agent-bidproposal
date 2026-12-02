@@ -2,6 +2,7 @@
 import React, { useState } from "react";
 import { Badge, Button, Icon, Textarea } from "@vxture/design-system";
 import { useWritingWorkspace } from "./provider";
+import { activeProductionAction } from "./tender-progress.mjs";
 const labels = {
   running: "\u6b63\u5728\u63a8\u8fdb",
   waiting: "\u5f85\u4f60\u786e\u8ba4",
@@ -12,7 +13,10 @@ const labels = {
   cancelled: "\u5df2\u53d6\u6d88",
 };
 export function ManuscriptAssistant() {
-  const { session, snapshot } = useWritingWorkspace();
+  const context=useWritingWorkspace();
+  return context?<ManuscriptAssistantContent session={context.session} snapshot={context.snapshot}/>:null;
+}
+export function ManuscriptAssistantContent({session,snapshot}) {
   const [note, setNote] = useState("");
   const data = session.manuscript,
     run = data?.run;
@@ -125,7 +129,7 @@ export function ManuscriptAssistant() {
               </Button>
             </div>
           ) : null}
-          {!waiting.length && !legacy ? (
+          {!waiting.length && !legacy && !activeProductionAction(session) ? (
             <div className="jadera-tender-controls">
               {stage !== "export" &&
               (!run ||
